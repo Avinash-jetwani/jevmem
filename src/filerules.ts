@@ -26,7 +26,7 @@ import type { JevmemConfig } from "./types.js";
 /** Bumped when the question changes, so answers to an older wording are asked again. */
 export const FILE_RULES_VERSION = 1;
 /** Jev's probability at or above which a statement is a rule the guard checks (tuned on eval/guard-files-dev.jsonl). */
-export const FILE_RULE_MIN = 0.5;
+export const FILE_RULE_MIN = 0.7;
 /** Statements asked about in one request. */
 const BATCH = 40;
 
@@ -129,7 +129,7 @@ export function fileRuleNoul(id: string) {
       examples: ["Never hand-edit the lockfile under vendor/; regenerate it with the sync script.", "Schema changes go through a migration in db/changes, never a direct ALTER TABLE."],
     },
     false: {
-      what: "The statement describes the project, explains how to build, run or test it, gives advice or a preference without a checkable act, or sets a rule about process or how the assistant should behave that no single call shows.",
+      what: "The statement describes the project or what a file or folder holds, explains which command builds, runs, tests, formats or regenerates something, gives advice or a preference without a checkable act, or sets a rule about process or how the assistant should behave (what to read, run or check first, when to ask) that no single call shows.",
       examples: ["The worker pulls jobs from a Redis list and retries each one three times.", "Ask before starting a refactor that touches more than one package."],
     },
   });

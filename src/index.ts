@@ -70,3 +70,7 @@ export { ALWAYS_KINDS } from "./decide.js";
 export type { AlwaysOnConfig, AlwaysOnMode } from "./types.js";
 export { ALWAYS_ON_MODES } from "./types.js";
 export type { Candidate, ImportRow, ImportSource } from "./import.js";
+export { classifyFileRules, instructionStatements, fileRuleStates, readFileVerdicts, fileRuleNoul, fileRuleKey, fileRulesOn, cursorRuleScope, statementSha, FILE_RULE_MIN, FILE_RULES_VERSION } from "./filerules.js";
+export type { FileStatement, FileVerdict, FileRuleState } from "./filerules.js";
+export { runToolGuardHook, toolInputs, toolOutput, toolRoot, parsePatch, writeAsEdit, callKey, stopCode, allowStop, takePass, stopReason } from "./guardtools.js";
+export type { GuardHost } from "./guardtools.js";
