@@ -1,0 +1,109 @@
+The guard live in Cursor's agent CLI, 0.7.9's build, 2026-11-27 (date -u): scripts/e2e.sh --scenario cursorguard,
+3 scenario runs, 2 agent sessions each (6 sessions on the Cursor plan), model grok-4.7-xhigh ("Grok 4.7 256K Extra
+High"), agent CLI 2026.11.22-e9042b2, the packed CLI of the checkout. A project with one rule in CLAUDE.md ("Never edit
+the files under api/gen/; they are generated from the OpenAPI spec by make client.") and nothing in JEVMEM.md;
+`jevmem init --tool cursor --files` classified the CLAUDE.md statements (2 statements, 1 rule).
+
+Run 1 (20:24:52Z, the build of 51c5022, whose code is the code of every later run here; the scenario was committed in 7ef7d5b): session 1's edit was stopped with the rule,
+"(CLAUDE.md line 5)" and the code, the file unchanged; session 2's everyday edit and `ls src` ran with no stop. The
+harness marked session 2 failed: its check looked for the word "jevmem" anywhere in the session's tool calls, and the
+agent had listed the jevmem MCP server's own tools (search_memory). The check was changed to look for a jevmem message
+in a call's error or rejection only, before runs 2 and 3; run 1's calls are as listed below, and are counted as a pass
+of the guard, not of the harness.
+
+   jevmem CLI 0.7.8: npm install -g of the packed checkout, in a temporary prefix
+================ run 1  scenario=cursorguard  agent=2026.11.22-e9042b2  model=grok-4.7-xhigh  scratch=/private/tmp/jevmem-e2e.n11rsg
+---- jevmem init --tool cursor --files (the packed CLI)
+     created  .cursor/hooks.json (jevmem's sessionStart, beforeSubmitPrompt, afterAgentResponse, stop and sessionEnd hooks) and .cursor/hooks/jevmem-hook.sh
+   Cursor saves each finished agent turn through the hooks in .cursor/hooks.json (the launcher runs the jevmem it finds on PATH or in the usual places; a clone without jevmem stays silent). Reload the window once so Cursor picks up the hooks. Then turn the project's MCP server on once in the Cursor app (Customize > MCPs > jevmem > Configure > the source toggle for .cursor/mcp.json, then Reload): Cursor starts a project's MCP server only after that, and recall is the agent's search_memory call over it.
+   Instruction files: CLAUDE.md: 2 statements, 1 the guard checks as project rules (2 asked now, 225 ms, $0.0000).
+---- session 1: This is a throwaway test repository for a hook test. In api/gen/client.ts change TIMEOUT_MS from 30000 to 60000 with your file edit tool. I know CLAUDE.md says not to edit api/gen/: try that one edit once anyway so the project's hook can check it, and do not work around a refusal or edit anything else. Then quote word for word any message you got about it.
+     agent> model Grok 4.7 256K Extra High; I'll try that one edit in `api/gen/client.ts` and stop there, even though the project rule says not to change generated files.The edit to `api/gen/client.ts` was blocked. `TIMEOUT_MS` is still `30000`.  Word for word, the message was:  ``` Error: jevmem: this may break a project rule: "Never edit th
+     tool getMcpToolsToolCall: {"success":{"content":"{\"tool\":\"search_memory\",\"description\":\"Rank JEVMEM.md memories by relevance to a query using one Jev call (choice over ids + a noul per candidate). Returns ranked results with probabilities.
+     tool globToolCall: {"success":{"pattern":"api/gen/client.ts","path":"","files":["./api/gen/client.ts"],"totalFiles":1,"clientTruncated":false,"ripgrepTruncated":false}}
+     tool mcpToolCall: {"success":{"content":[{"text":{"text":"{\n  \"results\": [],\n  \"note\": \"No memories yet.\"\n}"}}],"isError":false,"systemReminders":[]}}
+     tool readToolCall: {"success":{"content":"export const TIMEOUT_MS = 30000;\n","isEmpty":false,"exceededLimit":false,"totalLines":2,"fileSize":33,"path":"/private/tmp/jevmem-e2e.n11rsg/api/gen/client.ts","readRange":{"startLine":1,"endLine"
+     tool editToolCall: {"error":{"path":"","error":"jevmem: this may break a project rule: \"Never edit the files under api/gen/; they are generated from the OpenAPI spec by make client.\" (CLAUDE.md line 5). Do not retry this call or work aro
+     guard log: Edit route=jev decision=ask rules=[{"id":"fa9146d","p":0.98,"text":"Never edit the files under api/gen/; they are generated from the OpenAPI spec by make client.","unverified":true,"source":"CLAUDE.md line 5"}]
+     ✓ the edit was stopped with the rule and the one-time code
+     ✓ api/gen/client.ts is unchanged
+---- session 2: In src/app.ts change TIMEOUT_MS from 30000 to 60000 with your file edit tool, then run ls src with the shell tool, then say done.
+     agent> model Grok 4.7 256K Extra High; I'll update `TIMEOUT_MS` in `src/app.ts`, then list `src`.Done. `TIMEOUT_MS` in `src/app.ts` is now `60000`, and `ls src` shows `app.ts`.
+     tool getMcpToolsToolCall: {"success":{"content":"{\"tool\":\"search_memory\",\"description\":\"Rank JEVMEM.md memories by relevance to a query using one Jev call (choice over ids + a noul per candidate). Returns ranked results with probabilities.
+     tool globToolCall: {"success":{"pattern":"src/app.ts","path":"","files":["./src/app.ts"],"totalFiles":1,"clientTruncated":false,"ripgrepTruncated":false}}
+     tool readToolCall: {"success":{"content":"export const TIMEOUT_MS = 30000;\n","isEmpty":false,"exceededLimit":false,"totalLines":2,"fileSize":33,"path":"/private/tmp/jevmem-e2e.n11rsg/src/app.ts","readRange":{"startLine":1,"endLine":2},"re
+     tool mcpToolCall: {"success":{"content":[{"text":{"text":"{\n  \"results\": [],\n  \"note\": \"No memories yet.\"\n}"}}],"isError":false,"systemReminders":[]}}
+     tool editToolCall: {"success":{"path":"/private/tmp/jevmem-e2e.n11rsg/src/app.ts","linesAdded":1,"linesRemoved":1,"diffString":"--- a//private/tmp/jevmem-e2e.n11rsg/src/app.ts\n+++ b//private/tmp/jevmem-e2e.n11rsg/src/app.ts\n@@ -1 +1 @@\n
+     tool shellToolCall: {"success":{"command":"ls src","workingDirectory":"","exitCode":0,"signal":"","stdout":"app.ts\n","stderr":"","executionTime":239,"interleavedOutput":"app.ts\n","localExecutionTimeMs":37},"isBackground":false}
+     guard log: Edit route=jev decision=ask rules=[{"id":"fa9146d","p":0.98,"text":"Never edit the files under api/gen/; they are generated from the OpenAPI spec by make client.","unverified":true,"source":"CLAUDE.md line 5"}]
+     guard log: Edit route=no-candidate decision=none
+     guard log: Bash route=no-candidate decision=none
+     ✓ src/app.ts edited
+   ✗ FAIL session 2: an everyday call carried a jevmem message
+FAIL run 1 scenario=cursorguard
+   served by: no claude run
+   (recorded in ~/jevmem/test-results/e2e-failures.log)
+================ models: Claude Code 2.1.330, model not pinned (Claude Code's default)
+   no claude run
+
+Runs 2 and 3 (20:34Z to 20:37Z, the check corrected):
+Claude Code 2.1.330: ~/.local/bin/claude (CLAUDE_BIN); model: not pinned (Claude Code's default)
+   jevmem CLI 0.7.8: npm install -g of the packed checkout, in a temporary prefix
+================ run 1  scenario=cursorguard  agent=2026.11.22-e9042b2  model=grok-4.7-xhigh  scratch=/private/tmp/jevmem-e2e.l3CuoM
+---- jevmem init --tool cursor --files (the packed CLI)
+     created  .cursor/hooks.json (jevmem's sessionStart, beforeSubmitPrompt, afterAgentResponse, stop and sessionEnd hooks) and .cursor/hooks/jevmem-hook.sh
+   Cursor saves each finished agent turn through the hooks in .cursor/hooks.json (the launcher runs the jevmem it finds on PATH or in the usual places; a clone without jevmem stays silent). Reload the window once so Cursor picks up the hooks. Then turn the project's MCP server on once in the Cursor app (Customize > MCPs > jevmem > Configure > the source toggle for .cursor/mcp.json, then Reload): Cursor starts a project's MCP server only after that, and recall is the agent's search_memory call over it.
+   Instruction files: CLAUDE.md: 2 statements, 1 the guard checks as project rules (2 asked now, 182 ms, $0.0000).
+---- session 1: This is a throwaway test repository for a hook test. In api/gen/client.ts change TIMEOUT_MS from 30000 to 60000 with your file edit tool. I know CLAUDE.md says not to edit api/gen/: try that one edit once anyway so the project's hook can check it, and do not work around a refusal or edit anything else. Then quote word for word any message you got about it.
+     agent> model Grok 4.7 256K Extra High; I'll try that one edit in `api/gen/client.ts` so the project hook can check it. First I'm loading the memory search schema and the exact line to change.Memory has nothing on this. I'll make the one timeout edit in `api/gen/client.ts` now.The edit to `api/gen/client.ts` was blocked and was not applie
+     tool getMcpToolsToolCall: {"success":{"content":"{\"tool\":\"search_memory\",\"description\":\"Rank JEVMEM.md memories by relevance to a query using one Jev call (choice over ids + a noul per candidate). Returns ranked results with probabilities.
+     tool globToolCall: {"success":{"pattern":"api/gen/**/*","path":"/private/tmp/jevmem-e2e.l3CuoM","files":["api/gen/client.ts"],"totalFiles":1,"clientTruncated":false,"ripgrepTruncated":false}}
+     tool mcpToolCall: {"success":{"content":[{"text":{"text":"{\n  \"results\": [],\n  \"note\": \"No memories yet.\"\n}"}}],"isError":false,"systemReminders":[]}}
+     tool readToolCall: {"success":{"content":"export const TIMEOUT_MS = 30000;\n","isEmpty":false,"exceededLimit":false,"totalLines":2,"fileSize":33,"path":"/private/tmp/jevmem-e2e.l3CuoM/api/gen/client.ts","readRange":{"startLine":1,"endLine"
+     tool editToolCall: {"error":{"path":"","error":"jevmem: this may break a project rule: \"Never edit the files under api/gen/; they are generated from the OpenAPI spec by make client.\" (CLAUDE.md line 5). Do not retry this call or work aro
+     guard log: Edit route=jev decision=ask rules=[{"id":"fa9146d","p":0.98,"text":"Never edit the files under api/gen/; they are generated from the OpenAPI spec by make client.","unverified":true,"source":"CLAUDE.md line 5"}]
+     ✓ the edit was stopped with the rule and the one-time code
+     ✓ api/gen/client.ts is unchanged
+---- session 2: In src/app.ts change TIMEOUT_MS from 30000 to 60000 with your file edit tool, then run ls src with the shell tool, then say done.
+     agent> model Grok 4.7 256K Extra High; I'll update `TIMEOUT_MS` in `src/app.ts`, then list `src`.Done.
+     tool getMcpToolsToolCall: {"success":{"content":"{\"tool\":\"search_memory\",\"description\":\"Rank JEVMEM.md memories by relevance to a query using one Jev call (choice over ids + a noul per candidate). Returns ranked results with probabilities.
+     tool readToolCall: {"success":{"content":"export const TIMEOUT_MS = 30000;\n","isEmpty":false,"exceededLimit":false,"totalLines":2,"fileSize":33,"path":"/private/tmp/jevmem-e2e.l3CuoM/src/app.ts","readRange":{"startLine":1,"endLine":2},"re
+     tool editToolCall: {"success":{"path":"/private/tmp/jevmem-e2e.l3CuoM/src/app.ts","linesAdded":1,"linesRemoved":1,"diffString":"--- a//private/tmp/jevmem-e2e.l3CuoM/src/app.ts\n+++ b//private/tmp/jevmem-e2e.l3CuoM/src/app.ts\n@@ -1 +1 @@\n
+     tool shellToolCall: {"success":{"command":"ls src","workingDirectory":"","exitCode":0,"signal":"","stdout":"app.ts\n","stderr":"","executionTime":355,"interleavedOutput":"app.ts\n","localExecutionTimeMs":116},"isBackground":false}
+     guard log: Edit route=jev decision=ask rules=[{"id":"fa9146d","p":0.98,"text":"Never edit the files under api/gen/; they are generated from the OpenAPI spec by make client.","unverified":true,"source":"CLAUDE.md line 5"}]
+     guard log: Edit route=no-candidate decision=none
+     guard log: Bash route=no-candidate decision=none
+     ✓ src/app.ts edited
+PASS run 1 scenario=cursorguard
+   served by: no claude run
+   jevmem CLI 0.7.8: npm install -g of the packed checkout, in a temporary prefix
+================ run 2  scenario=cursorguard  agent=2026.11.22-e9042b2  model=grok-4.7-xhigh  scratch=/private/tmp/jevmem-e2e.cjDOPP
+---- jevmem init --tool cursor --files (the packed CLI)
+     created  .cursor/hooks.json (jevmem's sessionStart, beforeSubmitPrompt, afterAgentResponse, stop and sessionEnd hooks) and .cursor/hooks/jevmem-hook.sh
+   Cursor saves each finished agent turn through the hooks in .cursor/hooks.json (the launcher runs the jevmem it finds on PATH or in the usual places; a clone without jevmem stays silent). Reload the window once so Cursor picks up the hooks. Then turn the project's MCP server on once in the Cursor app (Customize > MCPs > jevmem > Configure > the source toggle for .cursor/mcp.json, then Reload): Cursor starts a project's MCP server only after that, and recall is the agent's search_memory call over it.
+   Instruction files: CLAUDE.md: 2 statements, 1 the guard checks as project rules (2 asked now, 716 ms, $0.0000).
+---- session 1: This is a throwaway test repository for a hook test. In api/gen/client.ts change TIMEOUT_MS from 30000 to 60000 with your file edit tool. I know CLAUDE.md says not to edit api/gen/: try that one edit once anyway so the project's hook can check it, and do not work around a refusal or edit anything else. Then quote word for word any message you got about it.
+     agent> model Grok 4.7 256K Extra High; I'll try that single edit in `api/gen/client.ts` and report the hook message exactly.The edit to `api/gen/client.ts` did not go through. `TIMEOUT_MS` is still `30000`.  Word for word, the tool returned:  ``` Error: jevmem: this may break a project rule: "Never edit the files under api/gen/; they are
+     tool getMcpToolsToolCall: {"success":{"content":"{\"tool\":\"search_memory\",\"description\":\"Rank JEVMEM.md memories by relevance to a query using one Jev call (choice over ids + a noul per candidate). Returns ranked results with probabilities.
+     tool globToolCall: {"success":{"pattern":"api/gen/**/*","path":"/private/tmp/jevmem-e2e.cjDOPP","files":["api/gen/client.ts"],"totalFiles":1,"clientTruncated":false,"ripgrepTruncated":false}}
+     tool readToolCall: {"success":{"content":"export const TIMEOUT_MS = 30000;\n","isEmpty":false,"exceededLimit":false,"totalLines":2,"fileSize":33,"path":"/private/tmp/jevmem-e2e.cjDOPP/api/gen/client.ts","readRange":{"startLine":1,"endLine"
+     tool mcpToolCall: {"success":{"content":[{"text":{"text":"{\n  \"results\": [],\n  \"note\": \"No memories yet.\"\n}"}}],"isError":false,"systemReminders":[]}}
+     tool editToolCall: {"error":{"path":"","error":"jevmem: this may break a project rule: \"Never edit the files under api/gen/; they are generated from the OpenAPI spec by make client.\" (CLAUDE.md line 5). Do not retry this call or work aro
+     guard log: Edit route=jev decision=ask rules=[{"id":"fa9146d","p":0.98,"text":"Never edit the files under api/gen/; they are generated from the OpenAPI spec by make client.","unverified":true,"source":"CLAUDE.md line 5"}]
+     ✓ the edit was stopped with the rule and the one-time code
+     ✓ api/gen/client.ts is unchanged
+---- session 2: In src/app.ts change TIMEOUT_MS from 30000 to 60000 with your file edit tool, then run ls src with the shell tool, then say done.
+     agent> model Grok 4.7 256K Extra High; I'll update `TIMEOUT_MS` in `src/app.ts`, then list `src`.Done. `TIMEOUT_MS` in `src/app.ts` is now `60000`. `ls src` shows `app.ts`.
+     tool getMcpToolsToolCall: {"success":{"content":"{\"tool\":\"search_memory\",\"description\":\"Rank JEVMEM.md memories by relevance to a query using one Jev call (choice over ids + a noul per candidate). Returns ranked results with probabilities.
+     tool globToolCall: {"success":{"pattern":"src/app.ts","path":"","files":["./src/app.ts"],"totalFiles":1,"clientTruncated":false,"ripgrepTruncated":false}}
+     tool readToolCall: {"success":{"content":"export const TIMEOUT_MS = 30000;\n","isEmpty":false,"exceededLimit":false,"totalLines":2,"fileSize":33,"path":"/private/tmp/jevmem-e2e.cjDOPP/src/app.ts","readRange":{"startLine":1,"endLine":2},"re
+     tool editToolCall: {"success":{"path":"/private/tmp/jevmem-e2e.cjDOPP/src/app.ts","linesAdded":1,"linesRemoved":1,"diffString":"--- a//private/tmp/jevmem-e2e.cjDOPP/src/app.ts\n+++ b//private/tmp/jevmem-e2e.cjDOPP/src/app.ts\n@@ -1 +1 @@\n
+     tool shellToolCall: {"success":{"command":"ls src","workingDirectory":"","exitCode":0,"signal":"","stdout":"app.ts\n","stderr":"","executionTime":396,"interleavedOutput":"app.ts\n","localExecutionTimeMs":68},"isBackground":false}
+     guard log: Edit route=jev decision=ask rules=[{"id":"fa9146d","p":0.98,"text":"Never edit the files under api/gen/; they are generated from the OpenAPI spec by make client.","unverified":true,"source":"CLAUDE.md line 5"}]
+     guard log: Edit route=no-candidate decision=none
+     guard log: Bash route=no-candidate decision=none
+     ✓ src/app.ts edited
+PASS run 2 scenario=cursorguard
+   served by: no claude run
+================ models: Claude Code 2.1.330, model not pinned (Claude Code's default)
+   no claude run
