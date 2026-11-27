@@ -1,6 +1,6 @@
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/brand/lockup/svg/jevmem-lockup-horizontal-dark.svg"><img alt="jevmem" src="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/brand/lockup/svg/jevmem-lockup-horizontal-light.svg" height="64"></picture>
 
-**Claude remembers you. jevmem makes your project's rules stick, across your agents and your teammates.** jevmem saves your project's decisions, rules and failed approaches from your chats to one file in your repo, JEVMEM.md, that Claude Code, Cursor and Codex read, and checks Claude's commands against those rules before they run. Your teammates get the same file through git. It works beside Claude Code's own auto memory and adds what that doesn't have: the guard, a shared file in git, and the other tools. It is open source (MIT), built on TypeSafe AI's Jev, in Anthropic's Claude plugin directory and on the MCP Registry, and it works with Claude Desktop over MCP.
+**Claude remembers you. jevmem makes your project's rules stick, across your agents and your teammates.** jevmem saves your project's decisions, rules and failed approaches from your chats to one file in your repo, JEVMEM.md, that Claude Code, Cursor and Codex read, and checks the agent's commands and edits against those rules before they run, in all three. Your teammates get the same file through git. It works beside Claude Code's own auto memory and adds what that doesn't have: the guard, a shared file in git, and the other tools. It is open source (MIT), built on TypeSafe AI's Jev, in Anthropic's Claude plugin directory and on the MCP Registry, and it works with Claude Desktop over MCP.
 
 You need a paid [TypeSafe API key](https://console.typesafe.ai/keys): your message text is sent to TypeSafe to be scored, with common secrets removed first. No telemetry. Opt-in per project.
 
@@ -30,11 +30,11 @@ Your team decided "don't hand-edit db/migrations/: those files are generated". T
 jevmem: this may break a saved rule: "Don't hand-edit db/migrations/: those files are generated." (JEVMEM.md)
 ```
 
-In our tests (0.7.7, checked by hand), a change a rule forbids was left in the code in 0 of 15 sessions with jevmem on. The guard checks Claude's commands, file edits and file writes in Claude Code, and `jevmem trust` lets a rule you wrote block the call instead of asking ([the guard](#the-guard)).
+In our tests (0.7.7, checked by hand), a change a rule forbids was left in the code in 0 of 15 sessions with jevmem on. The guard checks the agent's commands, file edits and file writes in Claude Code and, since 0.7.9, in Cursor and Codex, and `jevmem trust` lets a rule you wrote block the call instead of asking ([the guard](#the-guard)).
 
 ### 2. The team: one file, shared through git
 
-On Monday you tell Claude "we use pnpm, not npm". jevmem saves it as a line in JEVMEM.md, and you commit it with your code. On Tuesday your teammate pulls and opens the repo in Cursor: with the jevmem plugin, the agent looks up the project's rules before a task, and the pnpm line is there, because it travelled with the code through git. Codex reads the same file over MCP when the agent asks, and in Claude Code the guard checks an `npm install` against the rule before it runs.
+On Monday you tell Claude "we use pnpm, not npm". jevmem saves it as a line in JEVMEM.md, and you commit it with your code. On Tuesday your teammate pulls and opens the repo in Cursor: with the jevmem plugin, the agent looks up the project's rules before a task, and the pnpm line is there, because it travelled with the code through git. Codex reads the same file over MCP when the agent asks, and in Claude Code, Cursor and Codex the guard checks an `npm install` against the rule before it runs.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/team-dark.svg"><img alt="On Monday you tell Claude Code we use pnpm, not npm; jevmem saves it to JEVMEM.md, committed with your code; on Tuesday your teammate's Cursor agent looks up the rules and finds it." src="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/team-light.svg"></picture>
 
@@ -159,25 +159,27 @@ Real lines from 0.5.7's default writer, which 0.5.8 to 0.5.10 did not change ([t
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/guard-dark.svg"><img alt="The guard: Claude wants to run a command, jevmem checks it against your saved rules, and Claude Code asks you first." src="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/guard-light.svg"></picture>
 
-Before Claude runs a command or edits a file, jevmem checks it against your saved rules. If one might break, Claude Code asks you first:
+Before the agent runs a command or edits a file, jevmem checks it against your saved rules and, in a new project, the rules already in your `CLAUDE.md`, `AGENTS.md` and Cursor rules (0.7.9). If one might break, Claude Code asks you first:
 
 ```text
 jevmem: this may break a saved rule: "Never commit .env files" (JEVMEM.md)
 ```
 
 On a test of 274 tool calls, a set the guard was not tuned on, it caught 66 of 68 rule breaks and asked about 3 or 4 of the 206 calls that broke no rule (one run each on 0.6.0 and 0.6.1).
-It's a backstop, not a sandbox: it looks at the words a rule and a call share. Since 0.7.0, `jevmem trust` lets a rule you added by hand block a call in the guard's block mode, not only ask about it. [How the guard works](docs/guardrails.md).
+It's a backstop, not a sandbox: it looks at the words a rule and a call share. Since 0.7.0, `jevmem trust` lets a rule you added by hand block a call in the guard's block mode, not only ask about it.
+
+Since 0.7.9 the guard also runs in Cursor and Codex. The Cursor app asks you about a shell command, as Claude Code does. Where the tool can't ask (an edit in Cursor, the Cursor CLI, Codex), the guard stops the call: the agent is told the rule and asked to check with you, and `jevmem guard allow <code>` in your own terminal lets that one call through. In Codex you trust jevmem's hook once in `/hooks`. [How the guard works](docs/guardrails.md).
 
 ## Works with
 
 Saving is automatic in Claude Code and, since 0.7.4, in Cursor, where Cursor's hooks save each finished agent turn (since 0.7.6 from the jevmem plugin for Cursor, or from the files `jevmem init --tool cursor` writes); and in Codex while `jevmem watch` runs. Cursor, Codex and Claude Desktop reach jevmem over MCP, a standard way for an AI tool to call another program, when the agent asks for it; the Cursor plugin's server runs in every window, while a project's own `.cursor/mcp.json` server starts off until you turn it on once ([the step](docs/mcp.md#cursor)). In Cursor, on 10 held-out chats captured before the code (24 turns), the first run paired 21 of 24 turns whole, the prompt with the whole reply; a reader fix came from that run, and the second run paired 24 of 24, with what to save right in 21 of 24 ([measured](docs/hooks.md#cursor-hooks-074)).
 
-| | Saving | Bringing it back |
-|---|---|---|
-| **Claude Code** | Automatic, every turn | Automatic, every prompt |
-| **Codex** | Automatic while `jevmem watch` runs | When the agent asks, over MCP |
-| **Cursor** | Automatic, every finished agent turn (0.7.4; the plugin since 0.7.6) | When the agent asks, over MCP (the plugin's server runs in every window; a project's own server needs one toggle in the Cursor app, [the step](docs/mcp.md#cursor)) |
-| **Claude Desktop** | When you ask it to, over MCP | When you ask it to, over MCP |
+| | Saving | Bringing it back | The guard |
+|---|---|---|---|
+| **Claude Code** | Automatic, every turn | Automatic, every prompt | Asks before a call that may break a rule |
+| **Codex** | Automatic while `jevmem watch` runs | When the agent asks, over MCP | Stops the call and names the rule (0.7.9; `jevmem init --tool codex`, then trust the hook in `/hooks`; Codex 0.171 or newer) |
+| **Cursor** | Automatic, every finished agent turn (0.7.4; the plugin since 0.7.6) | When the agent asks, over MCP (the plugin's server runs in every window; a project's own server needs one toggle in the Cursor app, [the step](docs/mcp.md#cursor)) | Asks about a shell command in the app; stops an edit or a delete, and any call in the `agent` CLI (0.7.9) |
+| **Claude Desktop** | When you ask it to, over MCP | When you ask it to, over MCP | – |
 
 The MCP server is on the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Avinash-jetwani/jevmem) as `io.github.Avinash-jetwani/jevmem`. Client setup: [docs/mcp.md](docs/mcp.md) · [docs/install.md](docs/install.md#works-with).
 

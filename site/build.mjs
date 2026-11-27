@@ -36,7 +36,7 @@ export const HOME_TITLE = "jevmem: Claude Code memory for your project's rules, 
 // search entries and llms-full.txt still come from site/pages/index.md, the long version of the same page.
 const HOME = "site/home.html";
 const FILM = "https://github.com/user-attachments/assets/c8a7eced-c427-4ef6-85f2-124eb34ad291";
-export const SHORT = "jevmem saves your project's decisions, rules and failed approaches from your chats to one file in your repo, JEVMEM.md, that Claude Code, Cursor and Codex read, and checks Claude's commands against those rules before they run.";
+export const SHORT = "jevmem saves your project's decisions, rules and failed approaches from your chats to one file in your repo, JEVMEM.md, that Claude Code, Cursor and Codex read, and checks the agent's commands and edits against those rules before they run, in all three.";
 // The search engines' ownership checks, for the home page's <head> only: each proves to that engine that the site's
 // owner asked for its reports (Google Search Console; Bing imports the site from Google). They are not trackers: a tag
 // loads nothing, sets no cookie and sends nothing.

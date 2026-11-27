@@ -9,6 +9,8 @@ Run `jevmem init --tool codex` in your project, then keep `jevmem watch` running
 
 Saving is automatic in Codex only while `jevmem watch` runs; without it, a line is saved when Codex's agent calls `add_memory`. Bringing lines back is up to the agent: the `AGENTS.md` section tells it to call `search_memory`. The check behind each save is the one a Claude Code turn gets: on 66 held-out turns it was right on save or skip for 98.5% (jevmem 0.7.1, one run on 2026-10-13, [results](../../results/eval-heldout-2026-10-13-v071.json)). Those turns were given to the decider directly; nothing has been measured inside Codex.
 
+**The guard** (since 0.7.9): `jevmem init --tool codex` also writes `.codex/hooks.json` and a small launcher at `.codex/hooks/jevmem-hook.sh`, both free of any path of your computer, so they can be committed. Before Codex runs a command or applies a patch, jevmem checks it against the project's rules: `JEVMEM.md` and, in a new project, the rules in `CLAUDE.md`, `AGENTS.md` and Cursor rules. Codex can't ask you from a hook, so a call that may break a rule is stopped: the agent is told the rule and asked to check with you, and `jevmem guard allow <code>` in your own terminal lets that one call through. Codex runs a project's hooks only in a trusted project after you review them: open `/hooks` in the Codex CLI (or Settings → Hooks in the Codex app) and trust jevmem's hook once. Hooks need Codex 0.171 or newer, the one in the ChatGPT app; older Codex CLIs from npm run none ([the guard in Codex](../../docs/guardrails.md#cursor-and-codex-079)).
+
 ## Set it up
 
 1. Install the CLI:

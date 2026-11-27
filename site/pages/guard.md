@@ -1,12 +1,12 @@
 ---
 path: /guard/
 nav: The guard
-description: Yes. With jevmem's guard, Claude Code checks each command and file edit against your project's saved rules before it runs, and asks you first when one may break, or blocks the call in block mode.
+description: Yes. With jevmem's guard, each command and file edit is checked against your project's rules before it runs, in Claude Code, Cursor and Codex, and you are asked first when one may break, or the call is stopped.
 order: 5
 ---
 # Can Claude Code check commands against my project's rules before they run?
 
-Yes: with jevmem's guard, before Claude runs a command or edits a file, the call is checked against your saved rules, and if one might break, Claude Code asks you first, or refuses the call in the guard's `block` mode.
+Yes: with jevmem's guard, before Claude runs a command or edits a file, the call is checked against your saved rules, and if one might break, Claude Code asks you first, or refuses the call in the guard's `block` mode. Since 0.7.9 the guard also reads the rules already in your `CLAUDE.md`, `AGENTS.md` and Cursor rules, and runs in Cursor and Codex: the Cursor app asks you about a shell command, and where a tool can't ask (an edit in Cursor, the `agent` CLI, Codex) the call is stopped until you let it through with `jevmem guard allow <code>` ([the details](../../docs/guardrails.md#cursor-and-codex-079)).
 
 On a held-out test of 274 tool calls, the guard caught 66 of 68 rule breaks, with 3–4 false asks in 206 fine calls (run once on jevmem 0.6.0 and once on 0.6.1, on 2026-09-30: [0.6.0](../../results/guard-heldout-v2-2026-09-30.json), [0.6.1](../../results/guard-heldout-v2-2026-09-30-v061.json)). It is a backstop, not a sandbox: it looks at the words a rule and a call share, so a rule worded far from the command it should catch can be missed.
 
