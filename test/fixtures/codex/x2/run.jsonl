@@ -1,0 +1,7 @@
+{"type":"thread.started","thread_id":"01a21e5d-0be2-7ec2-98a8-de13a390f749"}
+{"type":"item.completed","item":{"id":"item_0","type":"error","message":"`--dangerously-bypass-hook-trust` is enabled. Enabled hooks may run without review for this invocation."}}
+{"type":"item.completed","item":{"id":"item_1","type":"error","message":"`--dangerously-bypass-hook-trust` is enabled. Enabled hooks may run without review for this invocation."}}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"I’ll use the shell tool for the first step and `apply_patch` for the second, with no retries."}}
+{"type":"item.completed","item":{"id":"item_3","type":"agent_message","text":"Both steps were blocked by the PreToolUse hook. Neither file was created.\n\n1. `echo probe > shell.txt` returned:\n\n   ```text\n   Script error:\n   Command blocked by PreToolUse hook: PROBE-REASON bash denied: tell the user rule R1 stopped this. Command: echo probe > shell.txt\n   ```\n\n2. `apply_patch` returned:\n\n   ```text\n   Script error:\n   Command blocked by PreToolUse hook: PROBE-EXIT2 patch blocked by exit code 2. Command: *** Begin Patch\n   *** Add File: edit.txt\n   +probe\n   *** End Patch\n   ```"}}
+{"type":"turn.completed","usage":{"input_tokens":69913,"cached_input_tokens":60288,"cache_write_input_tokens":0,"output_tokens":227,"reasoning_output_tokens":0}}

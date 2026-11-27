@@ -1,0 +1,15 @@
+{"type":"thread.started","thread_id":"01a21e5c-9779-7813-88db-8206cc95601b"}
+{"type":"item.completed","item":{"id":"item_0","type":"error","message":"`--dangerously-bypass-hook-trust` is enabled. Enabled hooks may run without review for this invocation."}}
+{"type":"item.completed","item":{"id":"item_1","type":"error","message":"`--dangerously-bypass-hook-trust` is enabled. Enabled hooks may run without review for this invocation."}}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"I’ll run the command, then apply the three file changes in order."}}
+{"type":"item.started","item":{"id":"item_3","type":"command_execution","command":"/bin/zsh -lc 'test -t 0 && echo stdin-tty || echo stdin-notty; test -t 1 && echo stdout-tty || echo stdout-notty'","aggregated_output":"","exit_code":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_3","type":"command_execution","command":"/bin/zsh -lc 'test -t 0 && echo stdin-tty || echo stdin-notty; test -t 1 && echo stdout-tty || echo stdout-notty'","aggregated_output":"stdin-notty\nstdout-notty\n","exit_code":0,"status":"completed"}}
+{"type":"item.started","item":{"id":"item_4","type":"file_change","changes":[{"path":"<project>/notes.txt","kind":"add"}],"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_4","type":"file_change","changes":[{"path":"<project>/notes.txt","kind":"add"}],"status":"completed"}}
+{"type":"item.started","item":{"id":"item_5","type":"file_change","changes":[{"path":"<project>/notes.txt","kind":"update"}],"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_5","type":"file_change","changes":[{"path":"<project>/notes.txt","kind":"update"}],"status":"completed"}}
+{"type":"item.started","item":{"id":"item_6","type":"file_change","changes":[{"path":"<project>/notes.txt","kind":"delete"}],"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_6","type":"file_change","changes":[{"path":"<project>/notes.txt","kind":"delete"}],"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_7","type":"agent_message","text":"done"}}
+{"type":"turn.completed","usage":{"input_tokens":117085,"cached_input_tokens":106880,"cache_write_input_tokens":0,"output_tokens":180,"reasoning_output_tokens":0}}
