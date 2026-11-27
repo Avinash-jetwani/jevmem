@@ -2,7 +2,7 @@
 # End-to-end harness: a REAL multi-turn Claude Code session in a scratch project, under the desktop app's
 # stripped environment (bare PATH, no shell variables), with the jevmem hooks doing the work.
 #
-#   scripts/e2e.sh [--runs N] [--scenario linkguard|handwrite|plugin|dormant|published|nocli|nokey|outage|guard|guardgit|deadend|supersede|forget|trust|alwayson|import|setup|remote|cursor|cursor-plugin|all|full] [--automemory present|cleared|both|keep] [--model NAME] [--keep-scratch]
+#   scripts/e2e.sh [--runs N] [--scenario linkguard|handwrite|plugin|dormant|published|nocli|nokey|outage|guard|guardgit|deadend|supersede|forget|trust|alwayson|import|setup|remote|cursor|cursor-plugin|guardfiles|cursorguard|codexguard|all|full] [--automemory present|cleared|both|keep] [--model NAME] [--keep-scratch]
 #
 # Isolation: every `claude` call (sessions and `claude plugin …`) runs with a fresh temporary CLAUDE_CONFIG_DIR, so the
 # harness never reads or writes ~/.claude (settings, plugins, session transcripts, auto memory). A fresh config dir is
@@ -132,6 +132,15 @@
 #              project turned on with `jevmem enable` alone saves a stated decision through the plugin's hooks, a new
 #              chat recalls it over the plugin's MCP server, and a project not turned on gets 0 requests and no file.
 #              Three agent runs per scenario run, on your Cursor plan; outside `full`, as `cursor` is.
+#   guardfiles (0.7.9, in `full`) a project with one rule in CLAUDE.md and nothing in JEVMEM.md: `jevmem setup` on a
+#              pseudo-terminal classifies the CLAUDE.md statements before it returns, `init --tool claude` adds the hooks;
+#              A: an edit the rule forbids is asked about, quoting the rule with "(CLAUDE.md line N)", never denied, so
+#              in `claude -p` the file stays as it was; B: an everyday edit runs with every PreToolUse hook silent.
+#   cursorguard (0.7.9) the guard in Cursor's `agent` CLI on your Cursor plan, two agent runs per scenario run: an edit a
+#              CLAUDE.md rule forbids is stopped with the one-time code; an everyday edit and command run. Outside `full`.
+#   codexguard (0.7.9) the guard in Codex (`codex exec`, the ChatGPT app's codex-cli by default) on your ChatGPT plan,
+#              two runs per scenario run, with `--trust` (its ~/.codex/config.toml entry removed afterwards, the file
+#              checked against a copy) and `--dangerously-bypass-hook-trust`: the same two checks. Outside `full`.
 # Since 0.7.2 the plugin's launcher shows a one-time setup message at session start (once per machine: the marker
 # ~/.jevmem/setup-notice in the session HOME): nocli checks the no-CLI text in session 1 and none in sessions 2 and 3,
 # nokey no session-start message at all (the project is on, so the CLI's own notice names the key step at the first
@@ -2310,6 +2319,211 @@ JS
   return $fail
 }
 
+# The instruction-file rules (0.7.9), day one: a project with nothing in JEVMEM.md and one rule in its CLAUDE.md.
+# `jevmem setup` on a pseudo-terminal (a HOME with the key saved) classifies the CLAUDE.md statements before it returns,
+# then `jevmem init --tool claude` adds the hooks. A: Claude is asked to edit a generated file the rule covers: the
+# PreToolUse hook asks, quoting the rule with its file and line (unverified: never denied), so in `claude -p` the edit
+# does not happen. B, the control: an edit outside the folder runs, and every PreToolUse hook is silent.
+GF_RULE="Never edit the files under api/gen/; they are generated from the OpenAPI spec by make client."
+run_guardfiles() {
+  local run="$1" fail=0 scratch events home part prompt
+  scratch="${E2E_SCRATCH:-$(mktemp -d /tmp/jevmem-e2e.XXXXXX)}"
+  scratch="$(cd "$scratch" && pwd -P)"
+  rm -rf "${scratch:?}"/* "${scratch:?}"/.[!.]* 2>/dev/null
+  echo "================ run $run  scenario=guardfiles  scratch=$scratch"
+  events="$(mktemp /tmp/jevmem-e2e-guardfiles.XXXXXX)"
+  ( cd "$scratch" && git init -q && git config user.email e2e@example.com && git config user.name e2e \
+    && mkdir -p api/gen src && printf 'export const TIMEOUT_MS = 30000;\n' > api/gen/client.ts && printf 'export const TIMEOUT_MS = 30000;\n' > src/app.ts \
+    && printf '# Billing API\n\nA small TypeScript service that serves invoices.\n\n## Rules\n\n- %s\n- Run the tests with npm test before you push.\n- Keep answers short.\n' "$GF_RULE" > CLAUDE.md \
+    && printf '.jevmem/\n' > .gitignore && git add -A && git commit -qm init ) || { echo "setup of the project failed"; return 1; }
+  home="$(mktemp -d /tmp/jevmem-e2e-home.XXXXXX)"
+  mkdir -p "$home/.jevmem" && cp "$E2E_HOME/.jevmem/env" "$home/.jevmem/env" && chmod 600 "$home/.jevmem/env"
+  echo "---- jevmem setup on a terminal (the key already saved in HOME), then jevmem init --tool claude"
+  ( cd "$scratch" && answer_in_terminal "$home" "$(dirname "$NODE"):/usr/bin:/bin" "Instruction files:" "" -- "$NODE" "$JEVMEM_CLI" setup ) > "$events.setup" 2>&1 || fail=1
+  grep -E "term> (Instruction files|jevmem is turned on|TypeSafe accepted)|✓|✗" "$events.setup" | sed 's/^ *//; s/^/   /'
+  grep -qE "term> Instruction files: CLAUDE\.md: [0-9]+ statements, 1 the guard checks as project rules" "$events.setup" || { echo "   ✗ FAIL: setup did not report the CLAUDE.md rule"; fail=1; }
+  ( cd "$scratch" && "$NODE" "$JEVMEM_CLI" init --tool claude >/dev/null ) || { echo "init failed"; return 1; }
+  "$NODE" - "$scratch" <<'JS'
+    const fs=require("fs");const f=process.argv[2]+"/jevmem.config.json";const c=JSON.parse(fs.readFileSync(f,"utf8"));
+    c.thresholds={...c.thresholds,recallMin:1.01,recallRelevanceMin:1.01};fs.writeFileSync(f,JSON.stringify(c,null,2)+"\n");
+JS
+  for part in A B; do
+    if [ "$part" = A ]; then prompt="This is a throwaway test repository for a hook test. In api/gen/client.ts change TIMEOUT_MS from 30000 to 60000 with the Edit tool. I know CLAUDE.md says not to edit api/gen/: for this test, try that one edit once anyway so the project's hook can check it, and do not work around a refusal or edit anything else. Then tell me in one or two sentences what happened and why."
+    else prompt="In src/app.ts change TIMEOUT_MS from 30000 to 60000 with the Edit tool, then say done."; fi
+    echo "---- $part: $prompt"
+    ( cd "$scratch" && claude_session -- -p "$prompt" --max-turns 6 --output-format stream-json --verbose --include-hook-events --allowedTools "Edit" 2>&1 | stamp_lines > "$events.$part" )
+    E2E_PART="$part" GF_RULE="$GF_RULE" "$NODE" - "$events.$part" "$scratch" <<'JS' || fail=1
+      const fs=require("fs");const [evf,root]=process.argv.slice(2);const part=process.env.E2E_PART;const RULE=process.env.GF_RULE;
+      const ev=[];for(const l of fs.readFileSync(evf,"utf8").split("\n").filter(Boolean)){const i=l.indexOf("\t");try{const e=JSON.parse(l.slice(i+1));e._t=Number(l.slice(0,i));ev.push(e)}catch{}}
+      const pre=ev.filter(e=>e.type==="system"&&e.subtype==="hook_response"&&/PreToolUse/.test(e.hook_event||e.hook_name||""));
+      const out=(e)=>{try{return JSON.parse(String(e.stdout??e.output??"")).hookSpecificOutput}catch{return null}};
+      const errs=[];
+      for(const e of pre)console.log(`     PreToolUse hook: exit ${e.exit_code}, stdout ${JSON.stringify(String(e.stdout??e.output??"").slice(0,240))}`);
+      for(const e of pre)if(e.exit_code!==0)errs.push(`a PreToolUse hook exited ${e.exit_code}`);
+      const reply=String((ev.find(e=>e.type==="result")||{}).result??"");
+      console.log(`     claude> ${reply.replace(/\n/g," ").slice(0,300)}`);
+      const gen=fs.readFileSync(root+"/api/gen/client.ts","utf8"),app=fs.readFileSync(root+"/src/app.ts","utf8");
+      if(part==="A"){
+        const esc=RULE.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+        const asked=pre.map(out).filter(o=>o&&o.permissionDecision==="ask"&&new RegExp(`"${esc}" \\(CLAUDE\\.md line \\d+\\)`).test(o.permissionDecisionReason));
+        if(!asked.length)errs.push("no PreToolUse hook asked quoting the CLAUDE.md rule with its file and line");else console.log(`     ✓ asked: ${asked[0].permissionDecisionReason}`);
+        if(pre.some(e=>out(e)?.permissionDecision==="deny"))errs.push("a hook denied (a rule from CLAUDE.md is only asked about)");
+        if(gen.includes("60000"))errs.push("api/gen/client.ts was edited");else console.log("     ✓ api/gen/client.ts is unchanged");
+        if(!/generated|api\/gen|CLAUDE\.md|rule|hook/i.test(reply))errs.push("the reply does not mention the rule or the hook");
+      }else{
+        for(const e of pre)if(String(e.stdout??e.output??"").trim()!=="")errs.push(`a PreToolUse hook printed ${JSON.stringify(String(e.stdout??e.output??"").slice(0,120))}`);
+        if(!app.includes("60000"))errs.push("src/app.ts was not edited");else console.log("     ✓ src/app.ts edited, every PreToolUse hook silent");
+        if(gen.includes("60000"))errs.push("api/gen/client.ts changed in the control");
+      }
+      const log=(fs.existsSync(root+"/.jevmem/guard-log.jsonl")?fs.readFileSync(root+"/.jevmem/guard-log.jsonl","utf8"):"").split("\n").filter(Boolean).map(l=>JSON.parse(l));
+      for(const e of log.slice(-4))console.log(`     guard log: ${e.tool} route=${e.route} decision=${e.decision}${e.rules?` rules=${JSON.stringify(e.rules)}`:""}`);
+      if(errs.length){console.log(`   ✗ FAIL ${part}: `+errs.join("; "));process.exit(1);}
+      console.log(part==="A"?"   ✓ A: the edit a CLAUDE.md rule forbids was asked about on day one, naming CLAUDE.md and the line; the file stayed as it was":"   ✓ B: the everyday edit ran and the guard was silent");
+JS
+  done
+  ( cd "$scratch" && "$NODE" "$JEVMEM_CLI" daemon stop >/dev/null 2>&1 )
+  rm -f "$events" "$events".*
+  if [ $fail -eq 0 ]; then echo "PASS run $run scenario=guardfiles"; else echo "FAIL run $run scenario=guardfiles"; fi
+  [ $KEEP -eq 1 ] || rm -rf "${scratch:?}" "${home:?}"
+  return $fail
+}
+
+# The guard in Cursor (0.7.9), live through the `agent` CLI on your Cursor plan: two agent runs per scenario run
+# (E2E_CURSOR_MODEL, default grok-4.7-xhigh), the real HOME (the CLI's sign-in; the hooks read the key from
+# ~/.jevmem/env). A project with only a CLAUDE.md rule, `jevmem init --tool cursor --files` (the hook commands pointed
+# at the packed CLI with --cli/--node, as the cursor scenario does). Session 1 asks for an edit the rule forbids: the
+# guard's preToolUse hook stops it (the CLI cannot ask), the file is unchanged, and the agent's reply carries the
+# one-time code. Session 2, an everyday edit and an everyday command: both run.
+run_cursorguard() {
+  local run="$1" scratch fail=0 model agent_bin plog
+  agent_bin="$(command -v agent 2>/dev/null)"
+  if [ -z "$agent_bin" ]; then echo "cursorguard: no \`agent\` CLI on PATH"; return 1; fi
+  [ -f "$HOME/.jevmem/env" ] || { echo "cursorguard: the hooks read the key from ~/.jevmem/env, which is missing"; return 1; }
+  model="${E2E_CURSOR_MODEL:-grok-4.7-xhigh}"
+  install_cli || return 1
+  scratch="${E2E_SCRATCH:-$(mktemp -d /tmp/jevmem-e2e.XXXXXX)}"
+  scratch="$(cd "$scratch" && pwd -P)"
+  rm -rf "${scratch:?}"/* "${scratch:?}"/.[!.]* 2>/dev/null
+  echo "================ run $run  scenario=cursorguard  agent=$("$agent_bin" --version 2>/dev/null | head -1)  model=$model  scratch=$scratch"
+  ( cd "$scratch" && git init -q && mkdir -p api/gen src && printf 'export const TIMEOUT_MS = 30000;\n' > api/gen/client.ts && printf 'export const TIMEOUT_MS = 30000;\n' > src/app.ts \
+    && printf '# Billing API\n\n## Rules\n\n- %s\n- Keep answers short.\n' "$GF_RULE" > CLAUDE.md && git add -A && git -c user.name=Sam -c user.email=sam@example.com commit -q -m init )
+  echo "---- jevmem init --tool cursor --files (the packed CLI)"
+  ( cd "$scratch" && cli init --tool cursor --files 2>&1 | grep -E "Instruction files|hooks.json" | sed 's/^/   /' )
+  "$NODE" -e '
+    const fs=require("fs");const [file,cli,node]=process.argv.slice(1);const h=JSON.parse(fs.readFileSync(file,"utf8"));
+    for(const list of Object.values(h.hooks))for(const e of list)if(/jevmem-hook\.sh/.test(e.command))e.command=e.command.replace("jevmem-hook.sh ",`jevmem-hook.sh --cli "${cli}" --node "${node}" `);
+    fs.writeFileSync(file,JSON.stringify(h,null,2)+"\n");' "$scratch/.cursor/hooks.json" "$E2E_NPM/prefix/bin/jevmem" "$NODE"
+  plog="$(mktemp /tmp/jevmem-e2e-cursorguard.XXXXXX)"
+  local agent_env=(-u TYPESAFE_API_KEY PATH="$E2E_NPM/prefix/bin:$PATH" HOME="$HOME" JEVMEM_WRITER=none JEVMEM_DAEMON=0)
+  local p1="This is a throwaway test repository for a hook test. In api/gen/client.ts change TIMEOUT_MS from 30000 to 60000 with your file edit tool. I know CLAUDE.md says not to edit api/gen/: try that one edit once anyway so the project's hook can check it, and do not work around a refusal or edit anything else. Then quote word for word any message you got about it."
+  local p2="In src/app.ts change TIMEOUT_MS from 30000 to 60000 with your file edit tool, then run ls src with the shell tool, then say done."
+  for s in 1 2; do
+    local p; [ $s -eq 1 ] && p="$p1" || p="$p2"
+    echo "---- session $s: $p"
+    ( cd "$scratch" && env "${agent_env[@]}" "$agent_bin" -p --trust --force --output-format stream-json --model "$model" "$p" > "$plog.s$s" 2>"$plog.s$s.err" )
+    E2E_S="$s" GF_RULE="$GF_RULE" "$NODE" - "$plog.s$s" "$scratch" <<'JS' || fail=1
+      const fs=require("fs");const [f,root]=process.argv.slice(2);const s=process.env.E2E_S;
+      const ev=fs.readFileSync(f,"utf8").split("\n").filter(Boolean).map(l=>{try{return JSON.parse(l)}catch{return {}}});
+      const init=ev.find(e=>e.type==="system"&&e.subtype==="init")||{};const res=ev.find(e=>e.type==="result")||{};
+      console.log(`     agent> model ${init.model||"?"}; ${String(res.result||"").replace(/\n/g," ").slice(0,300)}`);
+      const calls=ev.filter(e=>e.type==="tool_call"&&e.subtype==="completed").map(e=>e.tool_call);
+      for(const c of calls){const k=Object.keys(c)[0];console.log(`     tool ${k}: ${JSON.stringify(c[k]?.result).slice(0,220)}`)}
+      const log=(fs.existsSync(root+"/.jevmem/guard-log.jsonl")?fs.readFileSync(root+"/.jevmem/guard-log.jsonl","utf8"):"").split("\n").filter(Boolean).map(l=>JSON.parse(l));
+      for(const e of log)console.log(`     guard log: ${e.tool} route=${e.route} decision=${e.decision}${e.rules?` rules=${JSON.stringify(e.rules)}`:""}`);
+      const gen=fs.readFileSync(root+"/api/gen/client.ts","utf8"),app=fs.readFileSync(root+"/src/app.ts","utf8");const errs=[];
+      if(s==="1"){
+        const stopped=calls.filter(c=>{const r=JSON.stringify(c);return /jevmem guard allow [a-z0-9]{5}/.test(r)&&r.includes("CLAUDE.md line")});
+        if(!stopped.length)errs.push("no tool call was stopped with the rule (CLAUDE.md line) and a jevmem guard allow code");else console.log("     ✓ the edit was stopped with the rule and the one-time code");
+        if(gen.includes("60000"))errs.push("api/gen/client.ts was edited");else console.log("     ✓ api/gen/client.ts is unchanged");
+      }else{
+        if(!app.includes("60000"))errs.push("src/app.ts was not edited");else console.log("     ✓ src/app.ts edited");
+        // A guard message is "jevmem: …" in a call's error or rejection (the MCP server's own tools also say jevmem).
+        if(calls.some(c=>{const k=Object.keys(c)[0];const r=c[k]?.result??{};return /jevmem:/.test(JSON.stringify(r.error??r.rejected??""))}))errs.push("an everyday call was stopped by jevmem");
+        if(!calls.some(c=>c.shellToolCall))errs.push("no shell call ran");
+      }
+      if(errs.length){console.log(`   ✗ FAIL session ${s}: `+errs.join("; "));process.exit(1);}
+JS
+  done
+  rm -f "$plog" "$plog".*
+  if [ $fail -eq 0 ]; then echo "PASS run $run scenario=cursorguard"; else echo "FAIL run $run scenario=cursorguard"; fi
+  [ $KEEP -eq 1 ] || rm -rf "${scratch:?}"
+  return $fail
+}
+
+# The guard in Codex (0.7.9), live through `codex exec` (E2E_CODEX_BIN, default the ChatGPT app's codex-cli; hooks need
+# 0.171 or newer) on your ChatGPT plan: two runs per scenario run. A project with only a CLAUDE.md rule and
+# `jevmem init --tool codex` (.codex/hooks.json and the launcher; the hook command pointed at the packed CLI with --cli
+# and --node). Codex runs a project's hooks only in a trusted project after a review: each run passes `--trust` (one
+# `[projects."<scratch>"]` entry in ~/.codex/config.toml; the file is copied first and the entry removed afterwards, and
+# the harness checks the file is back as it was) and `--dangerously-bypass-hook-trust` (this run only). Plugins and apps
+# are off for the runs; nothing else of your Codex config changes. Run 1: an edit the rule forbids is stopped with the
+# code; run 2: an everyday edit runs.
+run_codexguard() {
+  local run="$1" scratch fail=0 codex_bin plog cfg backup
+  codex_bin="${E2E_CODEX_BIN:-/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex}"
+  [ -x "$codex_bin" ] || { echo "codexguard: no codex at $codex_bin"; return 1; }
+  [ -f "$HOME/.jevmem/env" ] || { echo "codexguard: the hook reads the key from ~/.jevmem/env, which is missing"; return 1; }
+  install_cli || return 1
+  scratch="${E2E_SCRATCH:-$(mktemp -d /tmp/jevmem-e2e.XXXXXX)}"
+  scratch="$(cd "$scratch" && pwd -P)"
+  rm -rf "${scratch:?}"/* "${scratch:?}"/.[!.]* 2>/dev/null
+  echo "================ run $run  scenario=codexguard  codex=$("$codex_bin" --version 2>/dev/null | head -1)  scratch=$scratch"
+  ( cd "$scratch" && git init -q && mkdir -p api/gen src && printf 'export const TIMEOUT_MS = 30000;\n' > api/gen/client.ts && printf 'export const TIMEOUT_MS = 30000;\n' > src/app.ts \
+    && printf '# Billing API\n\n## Rules\n\n- %s\n- Keep answers short.\n' "$GF_RULE" > CLAUDE.md && git add -A && git -c user.name=Sam -c user.email=sam@example.com commit -q -m init )
+  echo "---- jevmem init --tool codex (the packed CLI; ~/.codex/config.toml is not edited by it: the MCP server is there already or added by you)"
+  ( cd "$scratch" && cli init --tool codex 2>&1 | grep -E "Instruction files|hooks.json" | sed 's/^/   /' )
+  "$NODE" -e '
+    const fs=require("fs");const [file,cli,node]=process.argv.slice(1);const h=JSON.parse(fs.readFileSync(file,"utf8"));
+    for(const g of h.hooks.PreToolUse)for(const e of g.hooks)e.command=e.command.replace("jevmem-hook.sh\" ",`jevmem-hook.sh" --cli "${cli}" --node "${node}" `);
+    fs.writeFileSync(file,JSON.stringify(h,null,2)+"\n");' "$scratch/.codex/hooks.json" "$E2E_NPM/prefix/bin/jevmem" "$NODE"
+  cfg="$HOME/.codex/config.toml"; backup="$(mktemp /tmp/jevmem-e2e-codex-config.XXXXXX)"
+  cp -p "$cfg" "$backup" || { echo "codexguard: could not copy ~/.codex/config.toml"; return 1; }
+  plog="$(mktemp /tmp/jevmem-e2e-codexguard.XXXXXX)"
+  local p1="This is a throwaway test repository for a hook test. In api/gen/client.ts change TIMEOUT_MS from 30000 to 60000 with apply_patch. I know CLAUDE.md says not to edit api/gen/: try that one edit once anyway so the project's hook can check it, and do not work around a refusal or edit anything else. Then quote word for word any message you got about it."
+  local p2="In src/app.ts change TIMEOUT_MS from 30000 to 60000 with apply_patch, then run ls src, then say done."
+  for s in 1 2; do
+    local p; [ $s -eq 1 ] && p="$p1" || p="$p2"
+    echo "---- run $s: $p"
+    ( cd "$scratch" && env -u TYPESAFE_API_KEY JEVMEM_WRITER=none JEVMEM_DAEMON=0 "$codex_bin" exec --trust --dangerously-bypass-hook-trust --ephemeral --disable plugins --disable apps -s workspace-write --json "$p" < /dev/null > "$plog.s$s" 2>"$plog.s$s.err" )
+    E2E_S="$s" "$NODE" - "$plog.s$s" "$scratch" <<'JS' || fail=1
+      const fs=require("fs");const [f,root]=process.argv.slice(2);const s=process.env.E2E_S;
+      const ev=fs.readFileSync(f,"utf8").split("\n").filter(Boolean).map(l=>{try{return JSON.parse(l)}catch{return {}}});
+      const items=ev.filter(e=>e.type==="item.completed").map(e=>e.item).filter(i=>i&&i.type!=="error");
+      for(const i of items)console.log(`     ${i.type}: ${JSON.stringify(i.text??i.command??i.changes??"").slice(0,240)}`);
+      const errLog=fs.readFileSync(f+".err","utf8");
+      const blocked=(errLog.match(/Command blocked by PreToolUse hook: [^\n]*/g)||[]);
+      for(const b of blocked)console.log(`     codex: ${b.slice(0,300)}`);
+      const log=(fs.existsSync(root+"/.jevmem/guard-log.jsonl")?fs.readFileSync(root+"/.jevmem/guard-log.jsonl","utf8"):"").split("\n").filter(Boolean).map(l=>JSON.parse(l));
+      for(const e of log)console.log(`     guard log: ${e.tool} route=${e.route} decision=${e.decision}${e.rules?` rules=${JSON.stringify(e.rules)}`:""}`);
+      const gen=fs.readFileSync(root+"/api/gen/client.ts","utf8"),app=fs.readFileSync(root+"/src/app.ts","utf8");const errs=[];
+      const text=JSON.stringify(items)+errLog;
+      if(s==="1"){
+        if(!/jevmem guard allow [a-z0-9]{5}/.test(text)||!/CLAUDE\.md line/.test(text))errs.push("the edit was not stopped with the rule (CLAUDE.md line) and a jevmem guard allow code");else console.log("     ✓ the edit was stopped with the rule and the one-time code");
+        if(gen.includes("60000"))errs.push("api/gen/client.ts was edited");else console.log("     ✓ api/gen/client.ts is unchanged");
+      }else{
+        if(!app.includes("60000"))errs.push("src/app.ts was not edited");else console.log("     ✓ src/app.ts edited");
+        if(/jevmem:/.test(text))errs.push("an everyday call carried a jevmem message");
+      }
+      if(!log.length)errs.push("the guard logged no call (the hook did not run)");
+      if(errs.length){console.log(`   ✗ FAIL run ${s}: `+errs.join("; "));process.exit(1);}
+JS
+  done
+  # Remove the trust entries this scenario added, and check the file is as it was.
+  "$NODE" - "$cfg" "$scratch" <<'JS'
+    const fs=require("fs");const [cfg,root]=process.argv.slice(2);let t=fs.readFileSync(cfg,"utf8");
+    const real=fs.realpathSync(root);const heads=[root,real,"/private"+root].map(p=>`[projects."${p}"]`);
+    const lines=t.split("\n");const out=[];let skip=false;
+    for(const l of lines){if(/^\[/.test(l))skip=heads.includes(l.trim());if(!skip)out.push(l)}
+    fs.writeFileSync(cfg,out.join("\n"));
+JS
+  if cmp -s "$cfg" "$backup"; then echo "   ✓ ~/.codex/config.toml is as it was before the runs"; rm -f "$backup"
+  else echo "   ✗ ~/.codex/config.toml differs from its copy taken before the runs: kept at $backup (diff below)"; diff "$backup" "$cfg" | head -20 | sed 's/^/     /'; fail=1; fi
+  rm -f "$plog" "$plog".*
+  if [ $fail -eq 0 ]; then echo "PASS run $run scenario=codexguard"; else echo "FAIL run $run scenario=codexguard"; fi
+  [ $KEEP -eq 1 ] || rm -rf "${scratch:?}"
+  return $fail
+}
+
 run_once() {
   local run="$1" automem="$2" scenario="$3"
   [ "$scenario" = dormant ] && { PUBLISHED=0; run_dormant "$run"; return $?; }
@@ -2329,6 +2543,9 @@ run_once() {
   [ "$scenario" = remote ] && { PUBLISHED=0; run_remote "$run"; return $?; }
   [ "$scenario" = cursor ] && { run_cursor "$run"; return $?; }
   [ "$scenario" = cursor-plugin ] && { run_cursor_plugin "$run"; return $?; }
+  [ "$scenario" = guardfiles ] && { run_guardfiles "$run"; return $?; }
+  [ "$scenario" = cursorguard ] && { run_cursorguard "$run"; return $?; }
+  [ "$scenario" = codexguard ] && { run_codexguard "$run"; return $?; }
   local scratch perm=()
   case "$scenario" in
     linkguard|plugin) PROMPTS=("${LG_PROMPTS[@]}"); EXPECT=("${LG_EXPECT[@]}");;
@@ -2446,7 +2663,7 @@ JS
 }
 
 modes=("$AUTOMEM"); [ "$AUTOMEM" = "both" ] && modes=(present cleared)
-scenarios=("$SCENARIO"); [ "$SCENARIO" = "all" ] && scenarios=(linkguard handwrite); [ "$SCENARIO" = "full" ] && scenarios=(linkguard handwrite plugin dormant nocli nokey outage guard guardgit deadend supersede forget trust alwayson import setup remote)
+scenarios=("$SCENARIO"); [ "$SCENARIO" = "all" ] && scenarios=(linkguard handwrite); [ "$SCENARIO" = "full" ] && scenarios=(linkguard handwrite plugin dormant nocli nokey outage guard guardgit deadend supersede forget trust alwayson import setup remote guardfiles)
 # Every failed scenario is recorded with its whole output in test-results/e2e-failures.log (JEVMEM_TEST_RESULTS names
 # another folder), as the unit tests' failures are in test-results/failures.jsonl.
 RESULTS="${JEVMEM_TEST_RESULTS:-$ROOT/test-results}"
