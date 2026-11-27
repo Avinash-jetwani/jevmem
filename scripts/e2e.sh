@@ -2470,8 +2470,13 @@ run_codexguard() {
   echo "================ run $run  scenario=codexguard  codex=$("$codex_bin" --version 2>/dev/null | head -1)  scratch=$scratch"
   ( cd "$scratch" && git init -q && mkdir -p api/gen src && printf 'export const TIMEOUT_MS = 30000;\n' > api/gen/client.ts && printf 'export const TIMEOUT_MS = 30000;\n' > src/app.ts \
     && printf '# Billing API\n\n## Rules\n\n- %s\n- Keep answers short.\n' "$GF_RULE" > CLAUDE.md && git add -A && git -c user.name=Sam -c user.email=sam@example.com commit -q -m init )
-  echo "---- jevmem init --tool codex (the packed CLI; ~/.codex/config.toml is not edited by it: the MCP server is there already or added by you)"
-  ( cd "$scratch" && cli init --tool codex 2>&1 | grep -E "Instruction files|hooks.json" | sed 's/^/   /' )
+  # init --tool codex also adds jevmem's MCP server to ~/.codex/config.toml when it is not there: run with a scratch
+  # HOME (the key copied in) so the real file is never edited by init (found in 0.7.9's first codexguard run).
+  local ihome; ihome="$(mktemp -d /tmp/jevmem-e2e-codexhome.XXXXXX)"; mkdir -p "$ihome/.jevmem" "$ihome/.codex"
+  cp "$HOME/.jevmem/env" "$ihome/.jevmem/env" && chmod 600 "$ihome/.jevmem/env" && printf 'model = "x"\n' > "$ihome/.codex/config.toml"
+  echo "---- jevmem init --tool codex (the packed CLI, with a scratch HOME so ~/.codex/config.toml is left alone)"
+  ( cd "$scratch" && HOME="$ihome" cli init --tool codex 2>&1 | grep -E "Instruction files|hooks.json" | sed 's/^/   /' )
+  rm -rf "${ihome:?}"
   "$NODE" -e '
     const fs=require("fs");const [file,cli,node]=process.argv.slice(1);const h=JSON.parse(fs.readFileSync(file,"utf8"));
     for(const g of h.hooks.PreToolUse)for(const e of g.hooks)e.command=e.command.replace("jevmem-hook.sh\" ",`jevmem-hook.sh" --cli "${cli}" --node "${node}" `);
