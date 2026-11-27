@@ -15,7 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { main } from "../src/cli-main.js";
-import { CURSOR_HOOK_EVENTS } from "../src/cursor.js";
+import { CURSOR_GUARD_ENTRY, CURSOR_GUARD_EVENTS, CURSOR_HOOK_EVENTS } from "../src/cursor.js";
 import { init } from "../src/init.js";
 import { readQueue } from "../src/queue.js";
 import { CURSOR_RULE, setupCursor } from "../src/tools.js";
@@ -223,11 +223,12 @@ describe("the plugin's files (cursor-plugin/)", () => {
     expect(fs.statSync(LAUNCHER).mode & 0o111).not.toBe(0);
   });
 
-  it("hooks.json names the five events, each through the launcher with --plugin, and mcp.json the launcher's --mcp mode with the workspace as --root", () => {
+  it("hooks.json names the five events and the guard's two (0.7.9), each through the launcher with --plugin, and mcp.json the launcher's --mcp mode with the workspace as --root", () => {
     const h = JSON.parse(fs.readFileSync(path.join(PLUGIN, "hooks", "hooks.json"), "utf8"));
     expect(h.version).toBe(1);
-    expect(Object.keys(h.hooks).sort()).toEqual([...CURSOR_HOOK_EVENTS].sort());
+    expect(Object.keys(h.hooks).sort()).toEqual([...CURSOR_HOOK_EVENTS, ...CURSOR_GUARD_EVENTS].sort());
     for (const ev of CURSOR_HOOK_EVENTS) expect(h.hooks[ev]).toEqual([{ command: `sh "\${CURSOR_PLUGIN_ROOT}/hooks/jevmem-hook.sh" --plugin ${ev}`, timeout: expect.any(Number) }]);
+    for (const ev of CURSOR_GUARD_EVENTS) expect(h.hooks[ev]).toEqual([{ command: `sh "\${CURSOR_PLUGIN_ROOT}/hooks/jevmem-hook.sh" --plugin ${ev}`, ...CURSOR_GUARD_ENTRY[ev] }]);
     const m = JSON.parse(fs.readFileSync(path.join(PLUGIN, "mcp.json"), "utf8"));
     expect(m.mcpServers.jevmem).toEqual({ command: "sh", args: ["${CURSOR_PLUGIN_ROOT}/hooks/jevmem-hook.sh", "--plugin", "--mcp", "--root", "${workspaceFolder}"] });
   });
@@ -269,6 +270,39 @@ describe.skipIf(process.platform === "win32")("the launcher's --plugin and --mcp
     expect(r.status).toBe(0);
     expect(fs.existsSync(chosen.log)).toBe(true);
     expect(fs.existsSync(onPath.log)).toBe(false);
+  });
+
+  it("the guard's events (0.7.9): beforeShellExecution and preToolUse run `jevmem hook --cursor --plugin` in place; a project not turned on answers {} and runs nothing", () => {
+    const off = tmp();
+    const { bin, log } = fakeCli();
+    for (const ev of CURSOR_GUARD_EVENTS) {
+      const r = runLauncher(["--plugin", ev], { root: off, bin, input: `{"hook_event_name":"${ev}"}` });
+      expect(r.status).toBe(0);
+      expect(r.stdout.trim()).toBe("{}");
+    }
+    expect(fs.existsSync(log)).toBe(false);
+    const root = tmp();
+    init({ root, hooks: false });
+    const r = runLauncher(["--plugin", "preToolUse"], { root, bin, input: '{"hook_event_name":"preToolUse"}' });
+    expect(r.status).toBe(0);
+    expect(fs.readFileSync(log, "utf8")).toBe(`args: hook --cursor --plugin\nversion: ${VERSION}\n{"hook_event_name":"preToolUse"}\n`);
+  });
+
+  it("--codex PreToolUse (0.7.9) runs `jevmem hook --codex` in place, in the git root of the folder Codex runs it from; elsewhere it prints nothing and runs nothing", () => {
+    const { bin, log } = fakeCli();
+    const root = tmp();
+    init({ root, hooks: false });
+    spawnSync("git", ["init", "-q"], { cwd: root });
+    fs.mkdirSync(path.join(root, "src"));
+    const r = runLauncher(["--codex", "PreToolUse"], { root: "", cwd: path.join(root, "src"), bin, env: { CURSOR_PROJECT_DIR: "", CLAUDE_PROJECT_DIR: "" }, input: '{"hook_event_name":"PreToolUse"}' });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe("");
+    expect(fs.readFileSync(log, "utf8")).toContain("args: hook --codex\n");
+    const off = tmp();
+    spawnSync("git", ["init", "-q"], { cwd: off });
+    fs.writeFileSync(log, "");
+    expect(runLauncher(["--codex", "PreToolUse"], { root: "", cwd: off, bin, env: { CURSOR_PROJECT_DIR: "", CLAUDE_PROJECT_DIR: "" } }).stdout).toBe("");
+    expect(fs.readFileSync(log, "utf8")).toBe("");
   });
 
   it("in a project that is not turned on: a hook answers at once and runs nothing; --mcp still runs the server, which must say jevmem is off here", () => {

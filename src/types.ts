@@ -208,6 +208,12 @@ export interface GuardConfig {
   budgetMs: number;
   /** At most this many candidate rules per call are sent to Jev (the strongest prefilter matches). */
   maxCandidates: number;
+  /**
+   * 0.7.9: also check the rules in CLAUDE.md, .claude/CLAUDE.md, AGENTS.md and .cursor/rules/* (src/filerules.ts),
+   * as unverified rules. Written as true by `jevmem init`, `enable` and `setup` in a new project; a project set up by
+   * an earlier version has no key, which is off.
+   */
+  files?: boolean;
 }
 
 export interface BorderlineRule {
@@ -310,6 +316,7 @@ export const DEFAULT_CONFIG: JevmemConfig = {
     blockMin: 0.9,
     budgetMs: 2000,
     maxCandidates: 3,
+    files: false,
   },
   alwaysOn: {
     mode: "always",

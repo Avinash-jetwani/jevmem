@@ -73,6 +73,10 @@ export interface IndexedRule {
   features: Features;
   /** Written by jevmem on this machine (src/provenance.ts). Only a verified rule can make the guard deny. */
   verified?: boolean;
+  /** 0.7.9: a rule from an instruction file (src/filerules.ts), named by its file and line; absent for JEVMEM.md. */
+  source?: { file: string; line: number };
+  /** 0.7.9: a Cursor rule file's globs: the rule is a candidate for an Edit or Write of a matching path only. */
+  scope?: string[];
 }
 
 export interface Candidate {

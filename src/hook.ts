@@ -8,6 +8,7 @@ import { findDuplicate, normalizeForDupe } from "./dupe.js";
 import { loadEnvFallbacks } from "./env.js";
 import { appendLog, createJev, hasJevKey, summarizeLog, type JevCaller } from "./jev.js";
 import { gatePendingRules } from "./guardrail.js";
+import { classifyFileRules, fileRulesOn } from "./filerules.js";
 import { recordDecision } from "./labels.js";
 import { recordProvenance, savedBefore } from "./provenance.js";
 import { noteFirstLine } from "./notice.js";
@@ -521,6 +522,14 @@ export async function drainTurns(root: string, cfg: ReturnType<typeof loadConfig
       await gatePendingRules(root, cfg, jev, store.active());
     } catch (err) {
       logHookProblem(root, "Stop", `gate check of new rules for the guard failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    // 0.7.9: the instruction files' new or changed statements, asked whether they are rules (cached by text hash).
+    if (fileRulesOn(cfg)) {
+      try {
+        await classifyFileRules(root, jev, { timeoutMs: cfg.jev.timeoutMs });
+      } catch (err) {
+        logHookProblem(root, "Stop", `the instruction files' rules for the guard could not be classified: ${err instanceof Error ? err.message : String(err)}`);
+      }
     }
   }
   return r;

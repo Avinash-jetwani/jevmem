@@ -35,7 +35,16 @@ const TIMEOUTS: Record<CursorHookEvent, number> = { sessionStart: 5, beforeSubmi
 export const CURSOR_HOOKS_FILE = path.join(".cursor", "hooks.json");
 export const CURSOR_LAUNCHER_FILE = path.join(".cursor", "hooks", "jevmem-hook.sh");
 /** The command in `.cursor/hooks.json`: relative to the project root, which is where Cursor runs project hooks. */
-export const cursorHookCommand = (event: CursorHookEvent): string => `sh .cursor/hooks/jevmem-hook.sh ${event}`;
+export const cursorHookCommand = (event: CursorHookEvent | CursorGuardEvent): string => `sh .cursor/hooks/jevmem-hook.sh ${event}`;
+
+/**
+ * The guard's two Cursor hooks (0.7.9, src/guardtools.ts): shell commands through `beforeShellExecution` (it can ask in
+ * the app), writes and deletes through `preToolUse` (it can only deny), so each call is checked once. The timeout is the
+ * Claude Code hook's, 3 s; past it Cursor lets the call run (measured, test/fixtures/cursor-guard/c4).
+ */
+export const CURSOR_GUARD_EVENTS = ["beforeShellExecution", "preToolUse"] as const;
+export type CursorGuardEvent = (typeof CURSOR_GUARD_EVENTS)[number];
+export const CURSOR_GUARD_ENTRY: Record<CursorGuardEvent, { timeout: number; matcher?: string }> = { beforeShellExecution: { timeout: 3 }, preToolUse: { timeout: 3, matcher: "Write|Delete" } };
 /** The stash of a turn in progress, one file per conversation, under the gitignored `.jevmem/`. */
 export const CURSOR_STASH_DIR = path.join(".jevmem", "cursor");
 const STASH_MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -295,6 +304,24 @@ export function registerCursorHooks(root: string): "added" | "updated" | "presen
       added = true;
     }
   }
+  for (const ev of CURSOR_GUARD_EVENTS) {
+    const cmd = cursorHookCommand(ev);
+    const want = CURSOR_GUARD_ENTRY[ev];
+    const list: any[] = Array.isArray(hooks.hooks[ev]) ? hooks.hooks[ev] : (hooks.hooks[ev] = []);
+    const mine = list.find((h) => isJevmemHookCommand(h));
+    if (mine) {
+      if (mine.command !== cmd || mine.timeout !== want.timeout || mine.matcher !== want.matcher) {
+        mine.command = cmd;
+        mine.timeout = want.timeout;
+        if (want.matcher) mine.matcher = want.matcher;
+        else delete mine.matcher;
+        updated = true;
+      }
+    } else {
+      list.push({ command: cmd, timeout: want.timeout, ...(want.matcher ? { matcher: want.matcher } : {}) });
+      added = true;
+    }
+  }
   if (added || updated) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify(hooks, null, 2) + "\n");
@@ -356,7 +383,7 @@ export function unregisterCursorHooks(root: string): string[] {
 }
 
 /** For `jevmem doctor` and `init`: what the project's Cursor hooks look like. */
-export function cursorHooksStatus(root: string): { file: boolean; events: string[]; launcher: "missing" | "current" | "stale"; others: number } {
+export function cursorHooksStatus(root: string): { file: boolean; events: string[]; guard: boolean; launcher: "missing" | "current" | "stale"; others: number } {
   const hooks = readHooksFile(path.join(root, CURSOR_HOOKS_FILE));
   const events: string[] = [];
   let others = 0;
@@ -373,7 +400,8 @@ export function cursorHooksStatus(root: string): { file: boolean; events: string
   } catch {
     /* missing */
   }
+  const guard = CURSOR_GUARD_EVENTS.every((ev) => events.includes(ev));
   const order = CURSOR_HOOK_EVENTS as readonly string[];
-  events.sort((a, b) => order.indexOf(a) - order.indexOf(b));
-  return { file: Boolean(hooks), events, launcher, others };
+  const capture = events.filter((e) => order.includes(e)).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  return { file: Boolean(hooks), events: capture, guard, launcher, others };
 }

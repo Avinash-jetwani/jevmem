@@ -2,7 +2,8 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { cursorHooksStatus, readCursorPluginMarker, registerCursorHooks } from "./cursor.js";
+import { cursorHooksStatus, cursorLauncherSource, readCursorPluginMarker, registerCursorHooks } from "./cursor.js";
+import { isJevmemHookCommand } from "./config.js";
 import { ensureGitignore } from "./init.js";
 
 export const TOOLS = ["claude", "cursor", "codex", "claude-desktop"] as const;
@@ -257,8 +258,123 @@ export function setupCodex(root: string, home = os.homedir(), announce?: Announc
       r.created.push(`~/.codex/config.toml (+ [mcp_servers.jevmem]; backup at ${backup.replace(home, "~")})`);
     }
   } else r.notes.push("~/.codex/config.toml not found; when Codex is installed, add the server with: codex mcp add jevmem -- npx -y jevmem mcp");
-  r.notes.push("Codex has no per-turn hook: run `jevmem watch` in the project to capture turns from Codex's session log, or rely on add_memory.");
+  // 0.7.9: the guard's PreToolUse hook, in the project (committable), never in ~/.codex/. Only when Codex was chosen
+  // (`--tool codex`): an AGENTS.md alone is read by many agents and is no sign that Codex runs here.
+  if (editGlobalConfig) {
+    const hk = registerCodexHooks(root);
+    if (hk === "added") r.created.push(".codex/hooks.json (+ the guard's PreToolUse hook) and .codex/hooks/jevmem-hook.sh");
+    else if (hk === "updated") r.created.push(".codex/hooks.json and .codex/hooks/jevmem-hook.sh (updated)");
+    else r.skipped.push(".codex/hooks.json (the guard's PreToolUse hook)");
+    r.notes.push(CODEX_TRUST_NOTE);
+  } else r.notes.push("The guard runs in Codex once `jevmem init --tool codex` adds its hook to .codex/hooks.json.");
+  r.notes.push("Codex saves turns while `jevmem watch` runs in the project (it reads Codex's session log), or when the agent calls add_memory.");
   return r;
+}
+
+/** What a person does once before Codex runs the guard's hook (Codex runs only reviewed hooks, in trusted projects). */
+export const CODEX_TRUST_NOTE = "Codex runs a project's hooks only in a trusted project, and only after you review them: open /hooks in the Codex CLI (or Settings > Hooks in the Codex app) and trust jevmem's PreToolUse hook. Each teammate does this once; a new launcher after an update asks again. Hooks need Codex 0.171 or newer (the one in the ChatGPT app); older Codex CLIs run no hooks.";
+
+export const CODEX_HOOKS_FILE = path.join(".codex", "hooks.json");
+export const CODEX_LAUNCHER_FILE = path.join(".codex", "hooks", "jevmem-hook.sh");
+/** Codex runs hooks from the session's folder, so the launcher is found from the git root (Codex's docs advise it). */
+export const CODEX_GUARD_COMMAND = 'sh "$(git rev-parse --show-toplevel)/.codex/hooks/jevmem-hook.sh" --codex PreToolUse';
+export const CODEX_GUARD_MATCHER = "^(Bash|apply_patch)$";
+
+function readCodexHooks(file: string): any {
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+/** Write or merge the guard's entry into `.codex/hooks.json` and put the launcher in `.codex/hooks/`. Other hooks stay. */
+export function registerCodexHooks(root: string): "added" | "updated" | "present" {
+  const file = path.join(root, CODEX_HOOKS_FILE);
+  const doc = readCodexHooks(file) ?? {};
+  if (!doc.hooks || typeof doc.hooks !== "object" || Array.isArray(doc.hooks)) doc.hooks = {};
+  const groups: any[] = Array.isArray(doc.hooks.PreToolUse) ? doc.hooks.PreToolUse : (doc.hooks.PreToolUse = []);
+  const want = { type: "command", command: CODEX_GUARD_COMMAND, timeout: 3, statusMessage: "jevmem: checking the project's rules" };
+  let added = false;
+  let updated = false;
+  const group = groups.find((g) => Array.isArray(g?.hooks) && g.hooks.some((h: any) => isJevmemHookCommand(h)));
+  if (!group) {
+    groups.push({ matcher: CODEX_GUARD_MATCHER, hooks: [want] });
+    added = true;
+  } else {
+    const h = group.hooks.find((x: any) => isJevmemHookCommand(x));
+    if (group.matcher !== CODEX_GUARD_MATCHER || h.command !== want.command || h.timeout !== want.timeout) {
+      group.matcher = CODEX_GUARD_MATCHER;
+      Object.assign(h, want);
+      updated = true;
+    }
+  }
+  if (added || updated) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(doc, null, 2) + "\n");
+  }
+  const launcher = path.join(root, CODEX_LAUNCHER_FILE);
+  const source = cursorLauncherSource();
+  let current: string | null = null;
+  try {
+    current = fs.readFileSync(launcher, "utf8");
+  } catch {
+    /* missing */
+  }
+  if (current !== source) {
+    fs.mkdirSync(path.dirname(launcher), { recursive: true });
+    fs.writeFileSync(launcher, source);
+    if (current === null) added = true;
+    else updated = true;
+  }
+  try {
+    fs.chmodSync(launcher, 0o755);
+  } catch {
+    /* Windows */
+  }
+  return added ? "added" : updated ? "updated" : "present";
+}
+
+/** `jevmem init --remove-hooks`: the guard's entry out of `.codex/hooks.json` and the launcher removed. The paths changed. */
+export function unregisterCodexHooks(root: string): string[] {
+  const changed: string[] = [];
+  const file = path.join(root, CODEX_HOOKS_FILE);
+  const doc = readCodexHooks(file);
+  if (doc?.hooks && typeof doc.hooks === "object") {
+    let removed = false;
+    for (const [ev, groups] of Object.entries(doc.hooks)) {
+      if (!Array.isArray(groups)) continue;
+      const kept = groups.filter((g: any) => !(Array.isArray(g?.hooks) && g.hooks.some((h: any) => isJevmemHookCommand(h))));
+      if (kept.length !== groups.length) removed = true;
+      if (kept.length) doc.hooks[ev] = kept;
+      else delete doc.hooks[ev];
+    }
+    if (removed) {
+      if (!Object.keys(doc.hooks).length && Object.keys(doc).every((k) => k === "hooks" || k === "description")) fs.unlinkSync(file);
+      else fs.writeFileSync(file, JSON.stringify(doc, null, 2) + "\n");
+      changed.push(".codex/hooks.json");
+    }
+  }
+  const launcher = path.join(root, CODEX_LAUNCHER_FILE);
+  if (fs.existsSync(launcher)) {
+    fs.unlinkSync(launcher);
+    changed.push(".codex/hooks/jevmem-hook.sh");
+  }
+  return changed;
+}
+
+/** For `jevmem doctor`: is the guard's Codex hook registered here, and is its launcher this jevmem's? */
+export function codexHooksStatus(root: string): { registered: boolean; launcher: "missing" | "current" | "stale" } {
+  const doc = readCodexHooks(path.join(root, CODEX_HOOKS_FILE));
+  const groups = Array.isArray(doc?.hooks?.PreToolUse) ? doc.hooks.PreToolUse : [];
+  const registered = groups.some((g: any) => Array.isArray(g?.hooks) && g.hooks.some((h: any) => isJevmemHookCommand(h)));
+  let launcher: "missing" | "current" | "stale" = "missing";
+  try {
+    launcher = fs.readFileSync(path.join(root, CODEX_LAUNCHER_FILE), "utf8") === cursorLauncherSource() ? "current" : "stale";
+  } catch {
+    /* missing */
+  }
+  return { registered, launcher };
 }
 
 /** Claude Desktop has one global config and no project working directory, so the project is passed with `--root`. */

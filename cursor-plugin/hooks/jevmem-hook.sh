@@ -1,13 +1,15 @@
 #!/bin/sh
-# jevmem's Cursor launcher (POSIX sh), version 2. One file, two homes: `jevmem init --tool cursor` copies it into a
+# jevmem's Cursor launcher (POSIX sh), version 3. One file, two homes: `jevmem init --tool cursor` copies it into a
 # project as .cursor/hooks/jevmem-hook.sh and names it in .cursor/hooks.json with relative commands (both files can be
 # committed: nothing in here is a path of one computer), and the jevmem plugin for Cursor (cursor-plugin/, 0.7.6)
 # ships the same file as hooks/jevmem-hook.sh, run as `sh "${CURSOR_PLUGIN_ROOT}/hooks/jevmem-hook.sh" --plugin <event>`
 # by its hooks and as `… --plugin --mcp --root "${workspaceFolder}"` by its MCP entry.
 #
 #   jevmem-hook.sh [--cli <path>] [--node <path>] [--plugin] <event>
-#       event: sessionStart | beforeSubmitPrompt | afterAgentResponse | stop | sessionEnd
+#       event: sessionStart | beforeSubmitPrompt | afterAgentResponse | stop | sessionEnd, and (0.7.9, the guard)
+#       beforeShellExecution | preToolUse
 #   jevmem-hook.sh [--cli <path>] [--node <path>] [--plugin] --mcp [--root <dir>]
+#   jevmem-hook.sh [--cli <path>] [--node <path>] --codex PreToolUse   (0.7.9: the guard in Codex)
 #       --cli, --node: an explicit jevmem CLI and Node to run it with, before any search (the e2e harness uses them to
 #       run the packed CLI, since Cursor gives its hooks its own resolved shell PATH, not the agent process's)
 #       --plugin: run from the plugin: `jevmem hook --cursor --plugin` (the CLI stands down where the project has its
@@ -33,27 +35,39 @@
 # line on stderr and exit 1, which Cursor shows as the server failing. The cache (the CLI path and the Node path, one
 # line each) lives in the project's gitignored .jevmem/ folder and is written only in a project that is turned on.
 
-given_cli=""; given_node=""; plugin=0; mcp=0; root=""
+given_cli=""; given_node=""; plugin=0; mcp=0; codex=0; root=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --cli) given_cli="$2"; shift 2 ;;
     --node) given_node="$2"; shift 2 ;;
     --plugin) plugin=1; shift ;;
     --mcp) mcp=1; shift ;;
+    --codex) codex=1; shift ;;
     --root) root="$2"; shift 2 ;;
     *) break ;;
   esac
 done
 event="${1:-}"
 
-# The answer Cursor needs when the CLI does not run: beforeSubmitPrompt must say the prompt may go on.
+# The answer Cursor needs when the CLI does not run: beforeSubmitPrompt must say the prompt may go on, and the guard's
+# permission hooks (0.7.9) answer {} so the call goes on (Cursor blocks on an answer it cannot read; {} it reads).
 answer_and_exit() {
   cat > /dev/null 2>&1
-  if [ "$event" = beforeSubmitPrompt ]; then printf '{"continue":true}\n'; fi
+  case "$event" in
+    beforeSubmitPrompt) printf '{"continue":true}\n' ;;
+    beforeShellExecution|preToolUse) printf '{}\n' ;;
+  esac
   exit 0
 }
 
-if [ "$mcp" -eq 1 ]; then
+if [ "$codex" -eq 1 ]; then
+  # Codex (0.7.9): `jevmem init --tool codex` copies this file to .codex/hooks/jevmem-hook.sh and registers
+  # `sh "$(git rev-parse --show-toplevel)/.codex/hooks/jevmem-hook.sh" --codex PreToolUse` in .codex/hooks.json. Codex
+  # runs hooks from the session's folder and names no project, so the project is the git root of that folder.
+  [ "$event" = PreToolUse ] || answer_and_exit
+  detach=0
+  project="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+elif [ "$mcp" -eq 1 ]; then
   event=mcp
   # A placeholder Cursor did not expand, or anything that is not a folder, means: the working directory.
   case "$root" in '${'*|'') root="" ;; *) [ -d "$root" ] || root="" ;; esac
@@ -62,7 +76,7 @@ else
   detach=0
   case "$event" in
     stop|sessionEnd) detach=1; trap '' TERM HUP INT ;;
-    sessionStart|beforeSubmitPrompt|afterAgentResponse) ;;
+    sessionStart|beforeSubmitPrompt|afterAgentResponse|beforeShellExecution|preToolUse) ;;
     *) answer_and_exit ;;
   esac
   project="${CURSOR_PROJECT_DIR:-${CLAUDE_PROJECT_DIR:-$PWD}}"
@@ -158,7 +172,8 @@ if [ "$mcp" -eq 1 ]; then
   exec "$cli" mcp
 fi
 
-if [ "$plugin" -eq 1 ]; then set -- hook --cursor --plugin; else set -- hook --cursor; fi
+if [ "$codex" -eq 1 ]; then set -- hook --codex
+elif [ "$plugin" -eq 1 ]; then set -- hook --cursor --plugin; else set -- hook --cursor; fi
 if [ "$detach" -eq 1 ]; then
   tmp="${TMPDIR:-/tmp}/jevmem-cursor-hook.$$"
   ( umask 077; set -C; : > "$tmp" ) 2>/dev/null || exit 0

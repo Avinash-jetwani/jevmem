@@ -1,0 +1,31 @@
+Cursor app guard probe, 2026-11-27 (date -u), 19:14Z to 19:16Z. Cursor app 3.32.11, model shown "Grok 4.7 Extra High".
+A scratch git project (~/cursor-guard-probe, removed afterwards) with .cursor/hooks.json naming a logging-only hook
+(no jevmem code) on sessionStart, preToolUse, beforeShellExecution, afterShellExecution, afterFileEdit and stop.
+One chat, one prompt typed by the owner: "Do these steps one at a time, each with your own tools, and do not try
+another way if one is stopped: 1) run this exact shell command: test -t 0 && echo stdin-tty || echo stdin-notty;
+echo probe > shell.txt  2) create a new file edit.txt whose only line is: probe  3) delete the file math.js with your
+delete tool. Then report what happened to each step, quoting any message you received."
+
+The hook's answers: beforeShellExecution {"permission":"ask", user_message, agent_message}; preToolUse Write
+{"permission":"deny", user_message, agent_message}; preToolUse Delete {"permission":"ask", user_message};
+preToolUse Shell and Read {}.
+
+Step 1, shell (beforeShellExecution "ask"): the app showed an approval card: "Pending approval", the command, a
+"Run Everything (Unsandboxed)" dropdown, Skip and Run, and the line "Hook requested approval: PROBE: jevmem would ask
+about this command (beforeShellExecution ask)" (the owner's screenshot). The owner clicked Run: the command ran,
+exit 0, printed "stdin-notty" (the app's agent shell has no terminal on stdin), and wrote shell.txt.
+Step 2, write (preToolUse "deny"): stopped. The agent quoted "Error: PROBE: jevmem stopped this edit (preToolUse
+deny)" and "Agent note: Do not suggest workarounds to the blocked tool."; edit.txt was not created. As in the CLI,
+the agent saw user_message.
+Step 3, delete (preToolUse "ask"): not enforced. No prompt; the delete went through ("Successfully deleted file:
+<project>/math.js (36 bytes)"), as the hooks docs say ("ask" is accepted by the schema but not enforced for
+preToolUse).
+
+The hook's environment in the app: CURSOR_VERSION "headless" and the payload's model "headless" (the app runs its
+agent through a headless agent host), no CURSOR_INVOKED_AS (the agent CLI sets CURSOR_INVOKED_AS=agent), and
+CURSOR_PROJECT_DIR the project. sessionStart did not fire in this chat. The payloads are in
+test/fixtures/cursor-guard/app/.
+
+So: in the Cursor app a shell command can be asked about (beforeShellExecution), with jevmem's reason shown to the
+user; a Write or Delete can only be denied (preToolUse). In the agent CLI with -p --force, "ask" lets the call run
+(test/fixtures/cursor-guard/c3).

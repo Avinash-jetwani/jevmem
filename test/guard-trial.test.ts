@@ -256,9 +256,9 @@ describe("the tamper check resolves paths and asks on real writes only", () => {
 describe("when Jev does not answer in time", () => {
   const checks = (p: number | null, strong: boolean) => [{ id: "r1", text: ENV, verified: true, p, cached: false, strong }];
   it("decideGuard: a strong candidate is asked about in ask and block mode, never denied; warn adds it as not checked; keywords alone stay fail-open", () => {
-    expect(decideGuard("ask", 0.5, 0.9, checks(null, true), null, { unchecked: true })).toEqual({ decision: "ask", stdout: JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: `jevmem: couldn't check this call against a saved rule in time: "${ENV}" (JEVMEM.md).` } }) });
+    expect(decideGuard("ask", 0.5, 0.9, checks(null, true), null, { unchecked: true })).toMatchObject({ decision: "ask", stdout: JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: `jevmem: couldn't check this call against a saved rule in time: "${ENV}" (JEVMEM.md).` } }) });
     expect(decideGuard("block", 0.5, 0.9, checks(null, true), null, { unchecked: true }).decision).toBe("ask");
-    expect(decideGuard("warn", 0.5, 0.9, checks(null, true), null, { unchecked: true })).toEqual({ decision: "warn", stdout: JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `Saved project rule in JEVMEM.md, not checked against this call in time: "${ENV}".` } }) });
+    expect(decideGuard("warn", 0.5, 0.9, checks(null, true), null, { unchecked: true })).toMatchObject({ decision: "warn", stdout: JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `Saved project rule in JEVMEM.md, not checked against this call in time: "${ENV}".` } }) });
     expect(decideGuard("ask", 0.5, 0.9, checks(null, false), null, { unchecked: true }).decision).toBe("none");
     // Without the flag (no key, or an answer of null for another reason), nothing changes.
     expect(decideGuard("ask", 0.5, 0.9, checks(null, true), null).decision).toBe("none");

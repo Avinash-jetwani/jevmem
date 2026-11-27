@@ -8,7 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { CURSOR_HOOK_EVENTS, cursorHooksStatus, isCursorAutomaticPrompt, readCursorTranscript, registerCursorHooks, stashPrompt, stripCursorPrompt, takeStash, unregisterCursorHooks } from "../src/cursor.js";
+import { CURSOR_GUARD_EVENTS, CURSOR_HOOK_EVENTS, cursorHooksStatus, isCursorAutomaticPrompt, readCursorTranscript, registerCursorHooks, stashPrompt, stripCursorPrompt, takeStash, unregisterCursorHooks } from "../src/cursor.js";
 import { main } from "../src/cli-main.js";
 import { init } from "../src/init.js";
 import { readQueue } from "../src/queue.js";
@@ -258,18 +258,21 @@ describe("jevmem init --tool cursor: .cursor/hooks.json and the launcher", () =>
     expect(registerCursorHooks(root)).toBe("added");
     const hooks = JSON.parse(fs.readFileSync(path.join(root, ".cursor", "hooks.json"), "utf8"));
     expect(hooks.version).toBe(1);
-    expect(Object.keys(hooks.hooks).sort()).toEqual([...CURSOR_HOOK_EVENTS].sort());
-    for (const ev of CURSOR_HOOK_EVENTS) {
+    expect(Object.keys(hooks.hooks).sort()).toEqual([...CURSOR_HOOK_EVENTS, ...CURSOR_GUARD_EVENTS].sort());
+    for (const ev of [...CURSOR_HOOK_EVENTS, ...CURSOR_GUARD_EVENTS]) {
       expect(hooks.hooks[ev]).toHaveLength(1);
       expect(hooks.hooks[ev][0].command).toBe(`sh .cursor/hooks/jevmem-hook.sh ${ev}`);
       expect(typeof hooks.hooks[ev][0].timeout).toBe("number");
     }
+    // The guard (0.7.9): writes and deletes through preToolUse, shell commands through beforeShellExecution only.
+    expect(hooks.hooks.preToolUse[0]).toMatchObject({ matcher: "Write|Delete", timeout: 3 });
+    expect(hooks.hooks.beforeShellExecution[0].matcher).toBeUndefined();
     expect(JSON.stringify(hooks)).not.toContain(root);
     expect(JSON.stringify(hooks)).not.toContain(process.execPath);
     const launcher = path.join(root, ".cursor", "hooks", "jevmem-hook.sh");
     expect(fs.readFileSync(launcher, "utf8")).toBe(fs.readFileSync(LAUNCHER, "utf8"));
     expect(fs.statSync(launcher).mode & 0o111).not.toBe(0);
-    expect(cursorHooksStatus(root)).toMatchObject({ file: true, events: [...CURSOR_HOOK_EVENTS], launcher: "current" });
+    expect(cursorHooksStatus(root)).toMatchObject({ file: true, events: [...CURSOR_HOOK_EVENTS], guard: true, launcher: "current" });
   });
 
   it("merges into an existing hooks.json, keeps other hooks, runs twice without change, repairs a stale launcher", () => {
@@ -278,7 +281,8 @@ describe("jevmem init --tool cursor: .cursor/hooks.json and the launcher", () =>
     fs.writeFileSync(path.join(root, ".cursor", "hooks.json"), JSON.stringify({ version: 1, hooks: { beforeShellExecution: [{ command: "./audit.sh" }], stop: [{ command: "./notify.sh", loop_limit: 2 }] } }, null, 2));
     expect(registerCursorHooks(root)).toBe("added");
     const hooks = JSON.parse(fs.readFileSync(path.join(root, ".cursor", "hooks.json"), "utf8"));
-    expect(hooks.hooks.beforeShellExecution).toEqual([{ command: "./audit.sh" }]);
+    expect(hooks.hooks.beforeShellExecution[0]).toEqual({ command: "./audit.sh" });
+    expect(hooks.hooks.beforeShellExecution[1].command).toBe("sh .cursor/hooks/jevmem-hook.sh beforeShellExecution");
     expect(hooks.hooks.stop[0]).toEqual({ command: "./notify.sh", loop_limit: 2 });
     expect(hooks.hooks.stop[1].command).toBe("sh .cursor/hooks/jevmem-hook.sh stop");
     const bytes = fs.readFileSync(path.join(root, ".cursor", "hooks.json"));

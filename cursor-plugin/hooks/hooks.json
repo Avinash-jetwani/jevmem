@@ -30,6 +30,19 @@
         "command": "sh \"${CURSOR_PLUGIN_ROOT}/hooks/jevmem-hook.sh\" --plugin sessionEnd",
         "timeout": 20
       }
+    ],
+    "beforeShellExecution": [
+      {
+        "command": "sh \"${CURSOR_PLUGIN_ROOT}/hooks/jevmem-hook.sh\" --plugin beforeShellExecution",
+        "timeout": 3
+      }
+    ],
+    "preToolUse": [
+      {
+        "command": "sh \"${CURSOR_PLUGIN_ROOT}/hooks/jevmem-hook.sh\" --plugin preToolUse",
+        "timeout": 3,
+        "matcher": "Write|Delete"
+      }
     ]
   }
 }

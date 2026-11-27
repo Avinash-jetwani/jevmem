@@ -23,7 +23,9 @@ import path from "node:path";
 const DIR = "cursor-plugin";
 const LIMIT = 256 * 1024;
 const SYSTEM = new Set([".DS_Store", "Thumbs.db", "desktop.ini", "__MACOSX"]);
-const EVENTS = ["sessionStart", "beforeSubmitPrompt", "afterAgentResponse", "stop", "sessionEnd"];
+const EVENTS = ["sessionStart", "beforeSubmitPrompt", "afterAgentResponse", "stop", "sessionEnd", "beforeShellExecution", "preToolUse"];
+// The guard's two hooks (0.7.9): preToolUse is for writes and deletes only (shell commands go to beforeShellExecution).
+const MATCHERS = { preToolUse: "Write|Delete" };
 const problems = [];
 const read = (f) => fs.readFileSync(f, "utf8");
 const json = (f) => {
@@ -134,6 +136,7 @@ if (h) {
       if (e.command !== `sh "\${CURSOR_PLUGIN_ROOT}/hooks/jevmem-hook.sh" --plugin ${ev}`) problems.push(`${hooksFile}: ${ev}'s command must be the launcher with --plugin ${ev}, got ${JSON.stringify(e.command)}`);
       if (typeof e.timeout !== "number" || e.timeout < 1 || e.timeout > 30) problems.push(`${hooksFile}: ${ev} needs a timeout of 1 to 30 s`);
       if ("failClosed" in e) problems.push(`${hooksFile}: ${ev} sets failClosed (a jevmem hook never blocks Cursor)`);
+      if ((e.matcher ?? null) !== (MATCHERS[ev] ?? null)) problems.push(`${hooksFile}: ${ev}'s matcher must be ${JSON.stringify(MATCHERS[ev] ?? null)}, got ${JSON.stringify(e.matcher ?? null)}`);
     }
   }
   if (/followup_message/.test(read(hooksFile))) problems.push(`${hooksFile}: names followup_message`);

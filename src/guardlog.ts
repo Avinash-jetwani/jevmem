@@ -18,7 +18,7 @@ import { scrubSecrets } from "./scrub.js";
  * config, malformed input, or an unreadable `JEVMEM.md` or index. The tamper check runs on every route.
  */
 /** `claude-memory` (0.7.7): a write to Claude Code's own memory folder for the project, outside it, which the rules do not cover. */
-export type GuardRoute = "no-rules" | "no-candidate" | "cache" | "jev" | "jev-failed" | "no-key" | "no-time" | "error" | "claude-memory";
+export type GuardRoute = "no-rules" | "no-candidate" | "cache" | "jev" | "jev-failed" | "no-key" | "no-time" | "error" | "claude-memory" | "allowed";
 
 export interface GuardLogEntry {
   ts: string;
@@ -34,7 +34,7 @@ export interface GuardLogEntry {
    * `unverified`: the line was not written by jevmem on this machine, so it could only ask. `unchecked`: Jev failed
    * or ran out of time and the rule matched on more than keywords, so the call was asked about without a score.
    */
-  rules?: { id: string; p?: number; text: string; unverified?: boolean; unchecked?: boolean }[];
+  rules?: { id: string; p?: number; text: string; unverified?: boolean; unchecked?: boolean; source?: string }[];
   action?: string;
   /**
    * A part of the check failed (the tamper check, the prefilter or the git expansion; or the whole check, when the

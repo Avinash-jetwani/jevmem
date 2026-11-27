@@ -56,7 +56,10 @@ export function configuredWriter(root: string): string | undefined {
 export function writeDefaultConfig(root: string): boolean {
   const file = path.join(root, CONFIG_FILE);
   if (fs.existsSync(file)) return false;
-  fs.writeFileSync(file, JSON.stringify(DEFAULT_CONFIG, null, 2) + "\n");
+  // A new project checks its instruction files' rules too (0.7.9); the default stays off for files written earlier.
+  const cfg = structuredClone(DEFAULT_CONFIG);
+  cfg.guard.files = true;
+  fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
   return true;
 }
 

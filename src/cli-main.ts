@@ -25,7 +25,9 @@ import { firstLineNotice, keyFound, missingKeyNotice, writerOptInNotice } from "
 import { collectCandidates, DEFAULT_IMPORT_SOURCES, formatImport, IMPORT_SOURCES, runImport, type ImportSource } from "./import.js";
 import { disableProject, enableProject, init, projectHasInitHooks, unregisterClaudeHooks } from "./init.js";
 import { findDecision, formatFit, formatWhy, labelMissed, labelRight, labelWrong, MIN_LABELS, readFitInfo, readLabels, runFit } from "./labels.js";
-import { TOOLS, detectTools, setupClaudeDesktop, setupCodex, setupCursor, type Tool, unregisterCursorFiles } from "./tools.js";
+import { TOOLS, codexHooksStatus, detectTools, setupClaudeDesktop, setupCodex, setupCursor, type Tool, unregisterCodexHooks, unregisterCursorFiles } from "./tools.js";
+import { allowStop, PASS_MS } from "./guardtools.js";
+import { classifyFileRules, fileRulesOn, fileRuleStates, instructionStatements } from "./filerules.js";
 import { CURSOR_HOOK_EVENTS, cursorHooksStatus, cursorTurnFromInput, dropStash, isCursorPayload, readCursorPluginMarker, stashPrompt, stashResponse, unregisterCursorHooks } from "./cursor.js";
 import { markDecided } from "./turns.js";
 import { watchCodex } from "./watch.js";
@@ -437,6 +439,8 @@ export async function main(argv: string[], ioArg: CliIo = defaultIo, opts: { std
       if (check.ok) io.out(`TypeSafe accepted the key (${check.ms} ms).\n`);
       else if (check.rejected) io.out(`TypeSafe rejected the key${check.status ? ` (${check.status})` : ""}. Run jevmem key to replace it.\n`);
       else io.out(`Could not reach TypeSafe (${check.error.slice(0, 120)}): the key is saved; jevmem retries on its own.\n`);
+      // 0.7.9: the rules already in CLAUDE.md, AGENTS.md and .cursor/rules, classified now so the guard checks the next call.
+      if (fileRulesOn(loadConfig(root))) await classifyHere(root, io);
       // Doctor, indented.
       io.out("\njevmem doctor:\n");
       const outer = io;
@@ -488,7 +492,7 @@ export async function main(argv: string[], ioArg: CliIo = defaultIo, opts: { std
       if (flag(args, "--remove-hooks")) {
         // 0.7.6: with the Cursor plugin on this computer, jevmem's unchanged rule file and default MCP entry go too: the plugin carries both.
         const plugin = readCursorPluginMarker();
-        const removed = [...unregisterClaudeHooks(root), ...unregisterCursorHooks(root), ...(plugin ? unregisterCursorFiles(root) : [])];
+        const removed = [...unregisterClaudeHooks(root), ...unregisterCursorHooks(root), ...unregisterCodexHooks(root), ...(plugin ? unregisterCursorFiles(root) : [])];
         io.out(removed.length ? `removed jevmem's entries from ${removed.join(", ")}\n` : "no jevmem hooks in .claude/settings.local.json, .claude/settings.json or .cursor/hooks.json\n");
         if (plugin && removed.some((f) => f === ".cursor/rules/jevmem.mdc" || f === ".cursor/mcp.json")) io.out(`The jevmem plugin for Cursor (${plugin.version}) is installed on this computer and carries the rule and the MCP server, so jevmem's rule file and MCP entry went with the hooks. Reload the Cursor window once.\n`);
         return 0;
@@ -530,6 +534,8 @@ export async function main(argv: string[], ioArg: CliIo = defaultIo, opts: { std
       if (tools.includes("claude") && !noHooks) io.out(`Claude Code hooks:\n  UserPromptSubmit  ${r.command}\n  Stop              ${r.stopCommand}\n  PreToolUse        ${r.guardCommand}  (matcher ${r.guardMatcher})\n  SessionStart      ${r.command}\n`);
       for (const n of notes) io.out(`\n${n}\n`);
       for (const w of r.warnings) io.out(`\n! ${w}\n`);
+      // 0.7.9: the rules already in the instruction files, classified now when a key is found.
+      if (fileRulesOn(loadConfig(root)) && resolveJevKey(root)) await classifyHere(root, io);
       // `jevmem init`'s hooks have no plugin setting, so the one fix alone.
       if (!resolveJevKey(root)) io.out(`\n! ${missingKeyHelp().replace(/\n/g, "\n  ")}\n`);
       io.out(`\nNext: keep working. JEVMEM.md fills itself. Try \`jevmem list\`, \`jevmem search "<query>"\`, \`jevmem why <id>\`, \`jevmem stats\`.\n`);
@@ -702,13 +708,44 @@ export async function main(argv: string[], ioArg: CliIo = defaultIo, opts: { std
     }
     case "guard": {
       const sub = args.shift();
-      const usage = 'usage: jevmem guard test "<command>" | --edit <path> [--old "<text>"] [--content "<new text>"] | --write <path> [--content "<text>"] [--no-cache]\n       jevmem guard log [-n 20]';
-      if (sub !== "test" && sub !== "log") return fail(usage);
+      const usage = 'usage: jevmem guard test "<command>" | --edit <path> [--old "<text>"] [--content "<new text>"] | --write <path> [--content "<text>"] [--no-cache]\n       jevmem guard log [-n 20]\n       jevmem guard allow <code>\n       jevmem guard files [on|off]';
+      if (sub !== "test" && sub !== "log" && sub !== "allow" && sub !== "files") return fail(usage);
       if (!isEnabled(root)) return fail(NOT_ENABLED_MESSAGE);
       if (sub === "log") {
         const n = Number(opt(args, "-n") ?? 20);
         if (!Number.isInteger(n) || n < 1 || args.length) return fail(usage);
         io.out(formatGuardLog(readGuardLog(root), n) + "\n");
+        return 0;
+      }
+      if (sub === "allow") {
+        // 0.7.9: a call the guard stopped in Cursor or Codex, let through once by the user. Only a person at a terminal
+        // can run it (the agents' shells have none), and it asks first.
+        const code = args.shift();
+        if (!code || args.length) return fail(usage);
+        if (!isTerminal(opts)) return fail("jevmem guard allow: not a terminal, so nothing was changed. Run it in your own terminal: it shows the call and asks first.");
+        const stop = allowStop(root, code, false);
+        if (!stop) return fail(`jevmem guard allow: no call stopped in the last hour has the code ${code}. The code is in the message the agent got when the call was stopped.`);
+        io.out(`The guard stopped this call in ${stop.host === "cursor" ? "Cursor" : "Codex"}:\n  ${stop.summary}\n  ${stop.reason}\n`);
+        if (!(await confirmOnTerminal("Let this one call through? [y/N] "))) {
+          io.out("Nothing changed.\n");
+          return 0;
+        }
+        allowStop(root, code, true);
+        io.out(`Allowed once, for the next ${PASS_MS / 60_000} minutes: when the agent sends the same call again, the guard lets it run.\n`);
+        return 0;
+      }
+      if (sub === "files") {
+        const want = args.shift();
+        if (args.length || (want !== undefined && want !== "on" && want !== "off")) return fail(usage);
+        const cfgNow = loadConfig(root);
+        if (want === undefined) {
+          io.out(fileRulesSummary(root, cfgNow) + "\n");
+          return 0;
+        }
+        if (want === "off" && !isTerminal(opts)) return fail("jevmem guard files off: not a terminal, so nothing was changed. Run it in your own terminal.");
+        setGuardFiles(root, want === "on");
+        io.out(`The guard ${want === "on" ? "now checks" : "no longer checks"} the rules in CLAUDE.md, .claude/CLAUDE.md, AGENTS.md and .cursor/rules/* in this project (guard.files in jevmem.config.json).\n`);
+        if (want === "on") await classifyHere(root, io);
         return 0;
       }
       const edit = opt(args, "--edit");
@@ -722,6 +759,8 @@ export async function main(argv: string[], ioArg: CliIo = defaultIo, opts: { std
       else if (write) input = { hook_event_name: "PreToolUse", cwd: root, tool_name: "Write", tool_input: { file_path: path.resolve(root, write), content } };
       else if (command) input = { hook_event_name: "PreToolUse", cwd: root, tool_name: "Bash", tool_input: { command } };
       else return fail(usage);
+      // The instruction files' new statements are classified first (0.7.9), as the Stop hook would.
+      if (fileRulesOn(loadConfig(root))) await classifyHere(root, io);
       // The same evaluation as the hook, in this project; the decision is shown, not logged.
       const trace = await evaluateGuard(input, { root, makeJev: defaultMakeJev, noCache, log: false });
       io.out(formatGuardTrace(trace) + "\n");
@@ -1000,6 +1039,7 @@ export async function main(argv: string[], ioArg: CliIo = defaultIo, opts: { std
       io.out(`hooks    ${hooks.length ? hooks.join("; ") : "no jevmem plugin found (checked the plugins synced from claude.ai and the user and project settings), and no init hooks in this project: run `jevmem init --tool claude`, or add the plugin"}\n`);
       if (fs.existsSync(path.join(root, ".cursor")) || readCursorPluginMarker()) io.out(`cursor   ${cursorDoctorLine(root)}\n`);
       if (enabled) io.out(`guard    ${guardStatus(root)}\n`);
+      if (fs.existsSync(path.join(root, ".codex")) || fs.existsSync(path.join(root, "AGENTS.md"))) io.out(`codex    ${codexDoctorLine(root)}\n`);
       if (enabled) io.out(`always   ${alwaysOnStatus(root)}\n`);
       for (const line of hookCliLines(root, plugin)) io.out(line + "\n");
       for (const line of formatFailures(recentFailures(readLog(root)), "failures ", "         ")) io.out(line + "\n");
@@ -1241,9 +1281,13 @@ function guardStatus(root: string): string {
   const pending = rules.skipped.filter((r) => r.reason.startsWith("no gate verdict")).length;
   const held = rules.skipped.filter((r) => r.reason.startsWith("withheld")).length;
   const mode = cfg.guard.mode === "off" ? "off (the PreToolUse hook does nothing)" : cfg.guard.mode;
-  const unverified = rules.enforced.filter((r) => !r.verified).length;
+  const fromFiles = rules.enforced.filter((r) => r.source);
+  const memoryRules = rules.enforced.filter((r) => !r.source);
+  const unverified = memoryRules.filter((r) => !r.verified).length;
   const problems = conf.problems.map((p) => `; ${p}`).join("");
-  return `mode ${mode} (guard.mode); ${rules.enforced.length} active [constraint] rule(s) enforced${unverified && cfg.guard.mode === "block" ? ` (${unverified} unverified: asked about, not denied)` : ""}${pending ? `, ${pending} not yet (no gate verdict: \`jevmem audit --security\` checks them now)` : ""}${held ? `, ${held} withheld by the poisoning gate` : ""}${problems}`;
+  const pendingFiles = (rules.fileSkipped ?? []).filter((r) => r.reason.includes("not classified yet")).length;
+  const files = fileRulesOn(cfg) ? `; instruction files (guard.files): ${fromFiles.length} rule(s) from ${[...new Set(fromFiles.map((r) => r.source!.file))].join(", ") || "none"}${pendingFiles ? `, ${pendingFiles} statement(s) not classified yet` : ""}, asked about, never denied` : cfg.guard.files === true ? "" : "; the rules in CLAUDE.md, AGENTS.md and .cursor/rules are not checked here (guard.files off; `jevmem guard files on`)";
+  return `mode ${mode} (guard.mode); ${memoryRules.length} active [constraint] rule(s) enforced${unverified && cfg.guard.mode === "block" ? ` (${unverified} unverified: asked about, not denied)` : ""}${pending ? `, ${pending} not yet (no gate verdict: \`jevmem audit --security\` checks them now)` : ""}${held ? `, ${held} withheld by the poisoning gate` : ""}${files}${problems}`;
 }
 
 /**
@@ -1360,6 +1404,9 @@ function cursorDoctorLine(root: string): string {
   else if (!plugin) parts.push("no jevmem server in .cursor/mcp.json");
   if (rule) parts.push("the rule .cursor/rules/jevmem.mdc");
   else if (!plugin) parts.push("no rule file");
+  if (st.guard) parts.push("the guard in .cursor/hooks.json (beforeShellExecution, preToolUse for Write and Delete)");
+  else if (plugin) parts.push(`the guard through the plugin${isOlder(plugin.version, "0.7.9") ? ` once the plugin is 0.7.9 or newer (it is ${plugin.version})` : ""}`);
+  else parts.push("the guard is off in Cursor here: `jevmem init --tool cursor` adds its two hooks, or install the jevmem plugin for Cursor");
   if (projectHasInitHooks(root)) parts.push("Cursor also runs this project's Claude Code hooks (.claude/settings*.json) with its own event names, which jevmem ignores there, so nothing runs twice");
   return parts.join("; ");
 }
@@ -1608,3 +1655,47 @@ function printJevSummary(log: ReturnType<typeof readLog>): void {
   io.err(`jevmem: ${s.calls} jev call(s), p50 ${s.p50LatencyMs} ms, ${s.totalTokens} tokens, $${s.totalCostUsd.toFixed(6)}\n`);
 }
 
+
+/**
+ * 0.7.9: ask Jev about the instruction files' statements that have no answer yet (one request for a typical file),
+ * so the guard checks their rules from the next call. Says what it found; no key or no files: one line, nothing sent.
+ */
+async function classifyHere(root: string, io: CliIo): Promise<void> {
+  const { statements, files } = instructionStatements(root);
+  if (!statements.length) return;
+  loadEnvFallbacks(root);
+  if (!hasJevKey()) {
+    io.out(`Instruction files: ${files.join(", ")} (${statements.length} statements); with a TypeSafe key, jevmem asks which are rules the guard can check.\n`);
+    return;
+  }
+  const cfg = loadConfig(root);
+  const jev = createJev({ root, model: cfg.jev.model, usdPerMillionTokens: cfg.jev.usdPerMillionTokens, cache: false, zeroDataRetention: cfg.jev.zeroDataRetention });
+  const t0 = performance.now();
+  const r = await classifyFileRules(root, jev, { timeoutMs: Math.max(cfg.jev.timeoutMs, 15_000), statements, label: "file-rules" });
+  const ms = Math.round(performance.now() - t0);
+  const cost = jev.log.reduce((a, e) => a + (e.costUsd ?? 0), 0);
+  io.out(`Instruction files: ${files.join(", ")}: ${r.total} statements, ${r.rules} the guard checks as project rules${r.asked ? ` (${r.asked} asked now, ${ms} ms, $${cost.toFixed(4)})` : ""}${r.failed ? `; ${r.failed} not answered, asked again later` : ""}.\n`);
+}
+
+/** `jevmem guard files`: whether the guard reads the instruction files here, and what it found. */
+function fileRulesSummary(root: string, cfg: ReturnType<typeof loadConfig>): string {
+  if (!fileRulesOn(cfg)) return cfg.guard.files === true ? "guard.files is on, but the guard is off here." : "The guard does not check the rules in CLAUDE.md, AGENTS.md and .cursor/rules here (guard.files is off). `jevmem guard files on` turns it on.";
+  const states = fileRuleStates(root, []);
+  const n = (k: string) => states.filter((x) => x.state === k).length;
+  return `The guard checks the rules in this project's instruction files: ${n("rule")} enforced, ${n("not-rule")} statements that are not rules, ${n("pending")} not classified yet, ${n("same")} the same as another rule. \`jevmem guard test\` lists them.`;
+}
+
+/** Set `guard.files` in jevmem.config.json, keeping the rest of the file as written. */
+function setGuardFiles(root: string, on: boolean): void {
+  const file = path.join(root, "jevmem.config.json");
+  const raw = JSON.parse(fs.readFileSync(file, "utf8"));
+  raw.guard = { ...(raw.guard ?? {}), files: on };
+  fs.writeFileSync(file, JSON.stringify(raw, null, 2) + "\n");
+}
+
+/** `jevmem doctor`'s Codex line (0.7.9): whether the guard's hook is registered here. Codex's trust record is not readable. */
+function codexDoctorLine(root: string): string {
+  const st = codexHooksStatus(root);
+  if (!st.registered) return "the guard is off in Codex here: no jevmem hook in .codex/hooks.json (`jevmem init --tool codex` adds it); Codex saves turns while `jevmem watch` runs";
+  return `the guard's PreToolUse hook is in .codex/hooks.json${st.launcher === "current" ? " with this jevmem's launcher" : st.launcher === "stale" ? ", with an older launcher (`jevmem init --tool codex` updates it, and Codex asks you to review it again)" : ", but .codex/hooks/jevmem-hook.sh is missing (`jevmem init --tool codex`)"}; Codex runs it once you trust it in /hooks (Codex 0.171 or newer)`;
+}

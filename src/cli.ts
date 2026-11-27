@@ -12,7 +12,10 @@ if (argv[0] === "hook" && process.env.CLAUDE_PROJECT_DIR && !fs.existsSync(path.
   const chunks: Buffer[] = [];
   process.stdin.on("data", (c: Buffer) => chunks.push(c));
   const done = () => {
-    if (argv.includes("--cursor") && /"hook_event_name"\s*:\s*"beforeSubmitPrompt"/.test(Buffer.concat(chunks).toString("utf8"))) process.stdout.write('{"continue":true}\n', () => process.exit(0));
+    const text = Buffer.concat(chunks).toString("utf8");
+    if (argv.includes("--cursor") && /"hook_event_name"\s*:\s*"beforeSubmitPrompt"/.test(text)) process.stdout.write('{"continue":true}\n', () => process.exit(0));
+    // Cursor's permission hooks (0.7.9, the guard): an answer it can read, which lets the call go on.
+    else if (argv.includes("--cursor") && /"hook_event_name"\s*:\s*"(preToolUse|beforeShellExecution)"/.test(text)) process.stdout.write("{}\n", () => process.exit(0));
     else process.exit(0);
   };
   process.stdin.on("error", done);
@@ -29,7 +32,20 @@ if (argv[0] === "hook" && process.env.CLAUDE_PROJECT_DIR && !fs.existsSync(path.
     // simulate, as before.
     event = /"hook_event_name"\s*:\s*"PreToolUse"/.test(raw) ? "PreToolUse" : undefined;
   }
-  if (event === "PreToolUse") {
+  // 0.7.9: the guard in Cursor (`preToolUse`, `beforeShellExecution`) and Codex (`PreToolUse` from `hook --codex`).
+  const host = argv.includes("--cursor") && (event === "preToolUse" || event === "beforeShellExecution") ? "cursor" : argv.includes("--codex") && event === "PreToolUse" ? "codex" : null;
+  if (host) {
+    let out = host === "cursor" ? "{}" : "";
+    try {
+      const { runToolGuardHook } = await import("./guardtools.js");
+      const { cursorHooksStatus } = await import("./cursor.js");
+      out = await runToolGuardHook(host, raw, { viaPlugin: argv.includes("--plugin"), projectHasOwnGuard: (root) => cursorHooksStatus(root).guard });
+    } catch {
+      /* the guard logs its own failures; the answer stays the one that lets the call go on */
+    }
+    if (out) process.stdout.write(out + "\n", () => process.exit(0));
+    else process.exit(0);
+  } else if (event === "PreToolUse") {
     let out = "";
     try {
       const { runGuardHook } = await import("./guardrail.js");
