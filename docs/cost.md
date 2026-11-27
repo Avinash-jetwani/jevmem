@@ -26,7 +26,7 @@ Every Jev call is logged to `.jevmem/log.jsonl` (question count, tier, tokens, l
 | … 74 live lines | 6,782 | 285 ms | 375 ms; 1 of 30 calls past the 2-second budget | $0.000295 |
 | … 220 live lines | 20,539 | 429 ms | 521 ms; 3 of 40 calls past the 2-second budget | $0.000933 |
 | `line` (since 0.6.0): which sentences a saved line is made from, asked once per saved turn whose text has two sentences or more | – | 238 ms p50, 305 ms p95 per saved turn | the Stop hook's work, off the hot path | $0.0000204 per saved turn |
-| `file-rules` (0.7.9): is each statement of `CLAUDE.md`, `AGENTS.md` and `.cursor/rules` a rule the guard can check? Asked once per statement text, off the hot path | 7,458–10,712 for a project's 22–32 statements, about 340 per statement | 146–298 ms per project | `jevmem setup`, the Stop hook's drain, `jevmem guard test` | $0.00031–$0.00045 per project, $0.000014 per statement |
+| `file-rules` (0.7.9): is each statement of `CLAUDE.md`, `AGENTS.md` and `.cursor/rules` a rule the guard can check? Asked once per statement text, off the hot path | 7,458–10,712 for a project's 22–32 statements, about 340 per statement | 146–298 ms per project | `jevmem setup`, the Stop hook's drain, `jevmem guard test` | $0.00031–$0.00045 per project ($0.001458 for all 103 statements) |
 | `search` (choice + noul per candidate, 19 memories) | 4,597 | 308 ms | `jevmem search`: 496 ms | $0.000193 |
 | `audit` (noul per memory, 19 memories) | 3,290 | 309 ms | `jevmem audit --dry-run`: 628 ms | $0.000138 |
 

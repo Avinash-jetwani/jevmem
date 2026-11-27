@@ -2,6 +2,11 @@
 
 # What's new
 
+**What's new in 0.7.9** (2026-11-27; [CHANGELOG](../CHANGELOG.md#079---2026-11-27)): the guard checks the rules you already have, and runs in Cursor and Codex.
+
+- **The guard checks the rules in your `CLAUDE.md`, `AGENTS.md` and Cursor rules.** A new project is covered on day one: `jevmem setup` asks Jev which statements in those files are rules a single command or edit could break, and the guard asks you before a call that may break one, naming the file and line. *On a held-out set of five projects, it found 48 of 48 labelled rules and took 7 of 93 other statements for rules; it caught 29 of 35 violations and asked about 3 of 95 harmless calls* ([details](guardrails.md#rules-from-your-instruction-files-079)). Projects set up before turn it on with `jevmem guard files on`.
+- **The guard in Cursor and Codex.** The Cursor app asks you about a shell command with the rule, as Claude Code does. Where the tool can't ask (an edit or a delete in Cursor, the `agent` CLI, Codex), the call is stopped, the agent is told the rule and to check with you, and `jevmem guard allow <code>` in your own terminal lets that one call through. *Live: 3 of 3 runs in each tool stopped the forbidden edit and let the everyday one run* ([details](guardrails.md#cursor-and-codex-079)). The Cursor plugin carries the hooks; in Codex, `jevmem init --tool codex` writes them and you trust them once in `/hooks`.
+
 **What's new in 0.7.8** (2026-11-12; [CHANGELOG](../CHANGELOG.md#078---2026-11-12)): no turn lost at the end of a `claude -p` session, and the listings lead with what jevmem adds.
 
 - **The `Stop` hook no longer loses a turn when a `claude -p` session ends.** It was registered to run in the background, and Claude Code signals such a hook about 20 ms after starting it when a `-p` session ends; now and then that came before the hook could ignore the signal, and the turn was never saved (0.7.8's own release gate lost one). The hook is now synchronous; it still hands the turn on and returns in milliseconds, so Claude never waits for Jev. *Real `claude -p` sessions with jevmem's own launchers and a stand-in CLI: as shipped, 3 of 320 turns lost; with the fix, 0 of 320 (Claude Code 2.1.322, [results](../results/stop-survival-2026-11-11-plugin-async-run2.json)).* Re-run `jevmem init` in a project set up with it; the plugin updates itself.

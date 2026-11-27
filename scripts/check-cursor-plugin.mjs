@@ -182,4 +182,4 @@ if (problems.length) {
   console.error("check-cursor-plugin:\n  " + problems.join("\n  "));
   process.exit(1);
 }
-console.log(`check-cursor-plugin: ${files.length} files in ${DIR}/, the manifest, the marketplace entry, the rule, the five hooks, the MCP server, the launcher, LICENSE, README and the logo all as the checklist wants`);
+console.log(`check-cursor-plugin: ${files.length} files in ${DIR}/, the manifest, the marketplace entry, the rule, the seven hooks (five that save turns, two for the guard), the MCP server, the launcher, LICENSE, README and the logo all as the checklist wants`);

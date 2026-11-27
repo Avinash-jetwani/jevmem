@@ -58,6 +58,8 @@ Usage: jevmem <command> [options]
   audit --security [--ci]                 List lines that read as instructions to an AI (--ci: exit 1 if any)
   guard test "<command>" | --edit <path>  Dry run of the PreToolUse guard on a call: rules, prefilter, Jev's answer, hook output
   guard log [-n 20]                       The guard's recent asks and denials in this project, with the rule and score
+  guard allow <code>                      Let a call the guard stopped in Cursor or Codex through, once (asks on a terminal)
+  guard files [on|off]                    Whether the guard also checks the rules in CLAUDE.md, AGENTS.md and .cursor/rules
   search <query> [--limit N]              Rank memories by relevance to a query (one Jev call)
   list [--all]                            Print memories (live by default; --all adds superseded lines and provenance)
   add [--trust] [--always] <kind> <text>  Append a memory line by hand (kinds: ${NEW_KINDS.join(", ")}); --trust marks it verified (asks on a terminal); --always sends it to Claude in every session
@@ -165,6 +167,8 @@ decision.
 jevmem guard test --edit <path> [--old "<text>"] [--content "<new text>"]
 jevmem guard test --write <path> [--content "<text>"]
 jevmem guard log [-n 20]
+jevmem guard allow <code>
+jevmem guard files [on|off]
 
 test  Dry run of the PreToolUse guard on one Bash, Edit or Write call: the rules it enforces (live [constraint] lines
       that passed the poisoning gate) and the ones it skips (superseded, or no gate verdict yet), which rules the
@@ -174,6 +178,12 @@ test  Dry run of the PreToolUse guard on one Bash, Edit or Write call: the rules
 log   The hook's most recent asks, denials and warnings in this project, newest first (default 20): the time, the
       tool, a short scrubbed summary of the command or edit, and each rule with Jev's score, or the tamper check's
       reason. Read from .jevmem/guard-log.jsonl, which stays on this machine; \`jevmem stats\` counts it.
+allow In Cursor and Codex, where a hook cannot ask, the guard stops a call that may break a rule and gives the agent a
+      code (0.7.9). Run this in your own terminal with that code: it shows the call and the rule and asks; a yes lets
+      that exact call through once, within 10 minutes. It needs a terminal, and the guard stops an agent that runs it.
+files Whether the guard also checks the rules in CLAUDE.md, .claude/CLAUDE.md, AGENTS.md and .cursor/rules/* (0.7.9;
+      guard.files, on in a new project): with no argument, what it found; \`on\` classifies the statements now;
+      \`off\` needs a terminal.
 The mode and thresholds come from "guard" in jevmem.config.json (docs/guardrails.md).
 `,
   daemon: `jevmem daemon [status|start|stop]

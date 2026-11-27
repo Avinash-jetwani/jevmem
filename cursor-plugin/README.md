@@ -44,6 +44,13 @@ plugin now carries; then reload the window.
   5-second timeouts. The script downloads nothing and runs no package manager. On `sessionStart` it also writes
   `~/.jevmem/cursor-plugin`, the plugin's version and the time, once a day: that is how `jevmem init` and `jevmem
   doctor` know the plugin is installed on this computer. It is the one file the plugin writes outside a project.
+- **Two guard hooks** (0.7.9): `beforeShellExecution` and `preToolUse` for `Write|Delete`, 3-second timeouts, through
+  the same launcher, running `jevmem hook --cursor --plugin` in place. Before the agent runs a shell command, writes a
+  file or deletes one, jevmem checks the call against the project's rules (`JEVMEM.md` and, in a new project, the rules
+  in `CLAUDE.md`, `AGENTS.md` and Cursor rules). In the Cursor app a shell command that may break a rule shows Cursor's
+  approval card with the rule; a write or a delete, and any call in the `agent` CLI, is stopped instead, with the rule
+  and a code: `jevmem guard allow <code>` in your own terminal lets that one call through. A call the guard does not
+  object to gets `{}`, never "allow", so Cursor's own approvals apply as before.
 - **One MCP server**, `jevmem mcp`, through the same launcher, with the tools `search_memory`, `add_memory`,
   `list_memory` and `audit_memory`. Cursor starts it in every window, with the window's folder as the project; without
   the `jevmem` command it fails to start, and Cursor's MCP list shows that.
@@ -60,7 +67,7 @@ agent turn, your message, the previous turn shortened and up to 200 memory lines
 (`https://api.typesafe.ai/v1/systemone`, or the URL in `TYPESAFE_BASE_URL`) to decide what to save; the agent's reply
 (its first 2,000 characters) is in that request when the message reads as a question or a bug report, when the reply
 reports an attempt, when the turn is about a saved dead end, or when the message has no text; and the MCP tools send
-the line to add, your memory lines, or for `audit_memory` the project's file names and `package.json` fields. Common
+the line to add, your memory lines, or for `audit_memory` the project's file names and `package.json` fields. The guard hooks (0.7.9) send a command, or a file's path and a short snippet of the change, with the rules it may concern, only for a call that shares a path, filename, command or enough words with a rule. Common
 secret shapes are replaced with `[REDACTED]` first. There is no telemetry. Details:
 https://github.com/Avinash-jetwani/jevmem/blob/main/SECURITY.md
 
