@@ -2,7 +2,7 @@
 
 All notable changes to Jevmem are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [0.7.9] - 2026-11-27
+## [0.7.9] - 2026-11-29
 
 The guard checks the rules you already have in `CLAUDE.md`, `AGENTS.md` and Cursor rules, so a new project is covered on day one, and it runs in Cursor and Codex as well as Claude Code. Upgrade with `npm install -g jevmem@latest`; in a project set up by an earlier version, `jevmem guard files on` turns the first part on, and `jevmem init --tool cursor` or `--tool codex` adds the guard's hooks there (the Cursor plugin carries them from 0.7.9).
 
@@ -23,7 +23,7 @@ The guard checks the rules you already have in `CLAUDE.md`, `AGENTS.md` and Curs
 - **The guard's held-out v2 set again** (a second look, [results](results/guard-heldout-v2-2026-11-27-v079.json)): 66 of 68 caught, 4 of 206 false asks, the same rows as before.
 - **Live in Cursor and Codex** ([Cursor](results/e2e-2026-11-27-v079-cursorguard.txt), [Codex](results/e2e-2026-11-27-v079-codexguard.txt), [the Cursor app](results/cursor-app-guard-probe-2026-11-27.txt)): an edit a `CLAUDE.md` rule forbids stopped with the code in 3 of 3 runs in each, an everyday edit run in 3 of 3; in the Cursor app, a shell command asked about with Cursor's approval card.
 - **The 66-turn held-out set on the build** (2026-11-27, [results](results/eval-heldout-2026-11-27-v079.json)): `auto` right on save or skip for 65 of 66; the decide path is unchanged.
-- **The full end-to-end gate on the final build** (2026-11-27, [results](results/e2e-2026-11-27-v079-full.txt)): 60 of 60 scenario runs passed, `guardfiles` among them (a `CLAUDE.md` rule asked about on day one after `jevmem setup`, 3 of 3), 183 real Claude Code sessions on 2.1.330, served by Claude Code's default model (`claude-fable-5-2` in 171, `claude-sonnet-5-5` in 12).
+- **The full end-to-end gate on the build before the release commit** (2026-11-27, b5ee50e, [results](results/e2e-2026-11-27-v079-full.txt)): 60 of 60 scenario runs passed, `guardfiles` among them (a `CLAUDE.md` rule asked about on day one after `jevmem setup`, 3 of 3), 183 real Claude Code sessions on 2.1.330, served by Claude Code's default model (`claude-fable-5-2` in 171, `claude-sonnet-5-5` in 12).
 - **The final verification on the final build, with the tamper-check fix** (2026-11-29, [gate](results/e2e-2026-11-29-v079-full-final.txt), [live](results/e2e-2026-11-29-v079-live-final.txt)): the full gate again, 60 of 60 scenario runs, 183 Claude Code sessions on 2.1.330 (`claude-fable-5-2` in 171, `claude-sonnet-5-5` in 12); Cursor's `agent` CLI 3 of 3 and `codex exec` 3 of 3, `~/.codex/config.toml` byte-identical before and after.
 - **0.7.8's published live check** (2026-11-12, [results](results/e2e-2026-11-12-v078-published.txt)): the plugin installed from GitHub at the tag and the 0.7.8 CLI, 3 of 3 runs, 12 Claude Code sessions on 2.1.322.
 

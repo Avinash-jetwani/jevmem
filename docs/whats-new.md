@@ -2,7 +2,7 @@
 
 # What's new
 
-**What's new in 0.7.9** (2026-11-27; [CHANGELOG](../CHANGELOG.md#079---2026-11-27)): the guard checks the rules you already have, and runs in Cursor and Codex.
+**What's new in 0.7.9** (2026-11-29; [CHANGELOG](../CHANGELOG.md#079---2026-11-29)): the guard checks the rules you already have, and runs in Cursor and Codex.
 
 - **The guard checks the rules in your `CLAUDE.md`, `AGENTS.md` and Cursor rules.** A new project is covered on day one: `jevmem setup` asks Jev which statements in those files are rules a single command or edit could break, and the guard asks you before a call that may break one, naming the file and line. *On a held-out set of five projects, it found 48 of 48 labelled rules and took 7 of 93 other statements for rules; it caught 29 of 35 violations and asked about 3 of 95 harmless calls* ([details](guardrails.md#rules-from-your-instruction-files-079)). Projects set up before turn it on with `jevmem guard files on`.
 - **The guard in Cursor and Codex.** The Cursor app asks you about a shell command with the rule, as Claude Code does. Where the tool can't ask (an edit or a delete in Cursor, the `agent` CLI, Codex), the call is stopped, the agent is told the rule and to check with you, and `jevmem guard allow <code>` in your own terminal lets that one call through. *Live: 3 of 3 runs in each tool stopped the forbidden edit and let the everyday one run* ([details](guardrails.md#cursor-and-codex-079)). The Cursor plugin carries the hooks; in Codex, `jevmem init --tool codex` writes them and you trust them once in `/hooks`.
