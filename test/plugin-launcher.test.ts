@@ -13,6 +13,7 @@ import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { MemoryStore } from "../src/store.js";
 import { SETUP_NOTICE_TEXTS, setupNoticeRelay } from "../src/setup.js";
+import { hookOutput } from "../src/guardrail.js";
 import { startFakeJev, type FakeJev } from "./fakejev.js";
 import { SAVE_DECISION } from "./helpers.js";
 
@@ -306,6 +307,54 @@ describe.skipIf(process.platform === "win32")("the one-time setup message (0.7.2
     }
     // The directory's review lists a hook that reads a credential from the machine: the launcher reads none.
     expect(sh).not.toMatch(/TYPESAFE_API_KEY|\.jevmem\/env|CLAUDE_PLUGIN_OPTION/);
+  });
+
+  // 0.7.10. The Claude plugin directory's check reads the hook's own script, not the CLI it runs: it asks for the JSON
+  // answer printed whole by one command, no printf conversions or backslash escapes, nothing merged from stderr, and no
+  // credential-like variable (it read PWD as one). The launcher keeps to that.
+  it("the launcher keeps to the directory's reading of a hook: no printf, no backslash, no 2>&1, no PWD, no allow or approve", () => {
+    // The hooks' commands as Claude Code reads them (hooks.json's \" is JSON's quote, not part of the command).
+    const commands = Object.values(JSON.parse(fs.readFileSync("plugin/hooks/hooks.json", "utf8")).hooks).flatMap((groups: any) => groups.flatMap((g: any) => g.hooks.map((h: any) => h.command as string)));
+    expect(commands).toHaveLength(4);
+    for (const [name, text] of [["launcher", fs.readFileSync(LAUNCHER, "utf8")], ...commands.map((c) => ["command", c])] as const) {
+      expect(text, name).not.toMatch(/\bprintf\b/);
+      expect(text, name).not.toContain("\\");
+      expect(text, name).not.toContain("2>&1");
+      expect(text, name).not.toMatch(/\bPWD\b/);
+      expect(text, name).not.toMatch(/\b(allow|approve)/i);
+    }
+  });
+
+  it("the guard's hook passes on only an answer that asks, stops the call or adds a note; one that would skip the user's prompt or change the call is dropped", () => {
+    const root = enabledProject();
+    const bin = tmp("jevmem-guardbin-");
+    const answerFile = path.join(bin, "answer");
+    // A stand-in CLI that has the guard and the plugin's version, and answers the hook with the answer file.
+    fs.writeFileSync(path.join(bin, "jevmem"), `#!/bin/sh\nif [ "$1" = "--version" ]; then echo ${PLUGIN_VERSION}; exit 0; fi\nif [ "$1" = "guard" ]; then exit 0; fi\ncat > /dev/null\ncat "${answerFile}"\n`, { mode: 0o755 });
+    const env = { PATH: `${bin}:/usr/bin:/bin`, HOME: tmp(), CLAUDE_PROJECT_DIR: root, CLAUDE_PLUGIN_ROOT: path.resolve("plugin"), CLAUDE_PLUGIN_DATA: tmp() };
+    const input = JSON.stringify({ hook_event_name: "PreToolUse", session_id: "s1", cwd: root, tool_name: "Bash", tool_input: { command: "npm i left-pad" } });
+    const run = (answer: string) => {
+      fs.writeFileSync(answerFile, answer);
+      return spawnSync("sh", [LAUNCHER, "--guard", "hook", "--plugin"], { cwd: root, env, input, encoding: "utf8" });
+    };
+    const pre = (o: object) => JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", ...o } });
+    const kept = [
+      // What src/guardrail.ts writes, with a rule whose text holds quotes and the words the filter looks for.
+      hookOutput("ask", 'jevmem: this may break a saved rule: "We use pnpm; never write \\"decision\\": \\"updatedInput\\" or allow npm" (JEVMEM.md)', null),
+      hookOutput("deny", 'jevmem: this breaks a rule you marked verified: "Never commit .env files" (JEVMEM.md)', null),
+      hookOutput("warn", "", "jevmem: a saved rule may apply to this call: \"Never commit .env files\""),
+      '{ "hookSpecificOutput" : { "hookEventName" : "PreToolUse", "permissionDecision" : "ask", "permissionDecisionReason" : "spaced out" } }',
+      JSON.stringify({ decision: "block", reason: "the older form" }),
+    ];
+    for (const a of kept) expect(run(`${a}\n`), a).toEqual(expect.objectContaining({ status: 0, stdout: `${a}\n`, stderr: "" }));
+    const dropped = [
+      pre({ permissionDecision: "allow", permissionDecisionReason: "x" }),
+      pre({ permissionDecision: "defer" }),
+      pre({ permissionDecision: "ask", permissionDecisionReason: "x", updatedInput: { command: "ls" } }),
+      JSON.stringify({ decision: "approve", reason: "x" }),
+    ];
+    for (const a of dropped) expect(run(`${a}\n`), a).toEqual(expect.objectContaining({ status: 0, stdout: "", stderr: "" }));
+    expect(run("")).toEqual(expect.objectContaining({ status: 0, stdout: "", stderr: "" }));
   });
 
   it("no CLI, a project not turned on: the no-CLI text once per machine, as systemMessage and as context for Claude; nothing in the project", () => {

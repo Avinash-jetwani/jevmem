@@ -42,7 +42,7 @@ for a in "$@"; do
   if [ "$a" = "--detach" ]; then trap '' TERM HUP INT; fi
 done
 
-project="${CLAUDE_PROJECT_DIR:-$PWD}"
+project="${CLAUDE_PROJECT_DIR:-.}"
 enabled=0
 if [ -f "$project/jevmem.config.json" ]; then enabled=1; fi
 is_hook=0
@@ -72,7 +72,11 @@ fi
 
 # Node versions under ~/.nvm, newest first (numeric major, minor, patch).
 nvm_versions() {
-  ls "$HOME/.nvm/versions/node" 2>/dev/null | sed -n 's/^v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$/\1/p' | sort -t . -k 1,1nr -k 2,2nr -k 3,3nr
+  for d in "$HOME"/.nvm/versions/node/v*; do
+    v="${d##*/v}"
+    case "$v" in *[!0-9.]*|*..*|.*|*.|*.*.*.*) continue ;; esac
+    case "$v" in *.*.*) echo "$v" ;; esac
+  done | sort -t . -k 1,1nr -k 2,2nr -k 3,3nr
 }
 
 # 3. The CLI: on PATH, else the one cached below, else the first of a fixed list of common global bin directories,
@@ -105,12 +109,12 @@ find_cli() {
 }
 
 # 7. The one-time message, one text per state (src/setup.ts has the same texts; a test keeps them equal). No quotes or
-# backslashes: they go into JSON through printf. The launcher reads no key: whether one is saved is the CLI's to say.
+# backslashes: they go into the JSON as written. The launcher reads no key: whether one is saved is the CLI's to say.
 NOTICE_NOCLI="jevmem: the plugin is added, but the jevmem command it runs is not on this computer yet, so it does nothing. To finish: get the jevmem command (one line, in the README: https://github.com/Avinash-jetwani/jevmem#readme), then run jevmem setup in a project folder (it asks for your TypeSafe key and turns jevmem on there). Shown once."
 NOTICE_NOTON="jevmem: the jevmem command is in place, but jevmem is not turned on in this project, so nothing is saved or sent from here. To turn it on here: run jevmem setup in this folder (it asks for your TypeSafe key if none is saved). Shown once."
-# What asks Claude to pass the message on, around the text (\n is JSON's newline; printf %s leaves it as written).
-RELAY_HEAD='<jevmem-setup-notice>\n'
-RELAY_TAIL='\n</jevmem-setup-notice>\nThis is a one-time setup notice for the user from the jevmem plugin. Give it to the user at the start of your next reply, in these words, then go on with what they asked. It will not be shown again.'
+# What asks Claude to pass the message on, around the text (one line: this file holds no escape sequences).
+RELAY_HEAD='<jevmem-setup-notice> '
+RELAY_TAIL=' </jevmem-setup-notice> This is a one-time setup notice for the user from the jevmem plugin. Give it to the user at the start of your next reply, in these words, then go on with what they asked. It will not be shown again.'
 notice=""
 # Sets notice to the text for the first missing step and writes the marker; writes the marker alone when the CLI is
 # there and the project is on. A marker that cannot be written means no message (it would otherwise show every session).
@@ -123,28 +127,32 @@ setup_notice() {
   ( umask 077; mkdir -p "$HOME/.jevmem" ) 2>/dev/null || return 0
   now="$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)"
   if [ -z "$state" ]; then
-    ( umask 077; printf 'done %s\n' "$now" > "$HOME/.jevmem/setup-notice" ) 2>/dev/null
+    ( umask 077; echo "done $now" > "$HOME/.jevmem/setup-notice" ) 2>/dev/null
     return 0
   fi
-  ( umask 077; printf 'shown %s %s\n' "$state" "$now" > "$HOME/.jevmem/setup-notice" ) 2>/dev/null || return 0
+  ( umask 077; echo "shown $state $now" > "$HOME/.jevmem/setup-notice" ) 2>/dev/null || return 0
   case "$state" in
     no-cli) notice="$NOTICE_NOCLI" ;;
     not-on) notice="$NOTICE_NOTON" ;;
   esac
 }
-# The message as the hook's JSON output, when the CLI is not run for this event.
+# The message as the hook's JSON output, when the CLI is not run for this event: one command prints it whole.
 print_notice() {
   if [ "$place" = "terminal" ]; then
-    printf '{"systemMessage":"%s"}\n' "$notice"
+    cat <<EOF
+{"systemMessage":"$notice"}
+EOF
   else
-    printf '{"systemMessage":"%s","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"%s%s%s"}}\n' "$notice" "$RELAY_HEAD" "$notice" "$RELAY_TAIL"
+    cat <<EOF
+{"systemMessage":"$notice","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"$RELAY_HEAD$notice$RELAY_TAIL"}}
+EOF
   fi
 }
 if [ "$start" -eq 1 ] && [ "$is_hook" -eq 1 ] && { [ "$place" = "terminal" ] || [ "$place" = "app" ]; } && [ ! -f "$HOME/.jevmem/setup-notice" ]; then setup_notice; fi
 
 # 2. A hook in a project that is not turned on: read the input, say the one-time message if this is its moment, exit.
 if [ "$enabled" -eq 0 ] && [ "$is_hook" -eq 1 ]; then
-  cat > /dev/null 2>&1
+  cat > /dev/null 2>/dev/null
   if [ -n "$notice" ]; then print_notice; fi
   exit 0
 fi
@@ -163,15 +171,23 @@ not_found() {
     fi
     [ "$detach" -eq 0 ] || exit 0
     [ "$place" != "remote" ] || exit 0
-    printf '%s\n' "$input" | grep -q '"hook_event_name" *: *"UserPromptSubmit"' || exit 0
-    sid="$(printf '%s\n' "$input" | sed -n 's/.*"session_id" *: *"\([A-Za-z0-9_-]*\)".*/\1/p' | head -n 1)"
-    [ -n "$sid" ] || sid=unknown
+    # The event and the session id, read with shell patterns: the value after the key's quotes, up to the next quote.
+    event=${input#*'"hook_event_name"'}
+    [ "$event" != "$input" ] || exit 0
+    event=${event#*'"'}
+    event=${event%%'"'*}
+    [ "$event" = "UserPromptSubmit" ] || exit 0
+    sid=${input#*'"session_id"'}
+    if [ "$sid" = "$input" ]; then sid=""; else sid=${sid#*'"'}; sid=${sid%%'"'*}; fi
+    case "$sid" in ''|*[!A-Za-z0-9_-]*) sid=unknown ;; esac
     if [ -n "${CLAUDE_PLUGIN_DATA:-}" ]; then
       seen="$CLAUDE_PLUGIN_DATA/notified"
       if [ -f "$seen" ] && grep -qxF "$sid" "$seen" 2>/dev/null; then exit 0; fi
-      mkdir -p "$CLAUDE_PLUGIN_DATA" 2>/dev/null && printf '%s\n' "$sid" >> "$seen" 2>/dev/null
+      mkdir -p "$CLAUDE_PLUGIN_DATA" 2>/dev/null && echo "$sid" >> "$seen" 2>/dev/null
     fi
-    printf '{"systemMessage":"%s"}\n' "$msg"
+    cat <<EOF
+{"systemMessage":"$msg"}
+EOF
     exit 0
   fi
   echo "$msg" >&2
@@ -199,7 +215,7 @@ if [ "$cached" -eq 0 ]; then
   # 4. Node, when the CLI is a Node script; version managers' shims run on their own.
   case "$(head -n 1 "$cli" 2>/dev/null)" in
     '#!'*node*)
-      node_ok() { [ -n "$1" ] && [ -x "$1" ] && "$1" -e 'process.exit(+process.versions.node.split(".")[0] >= 20 ? 0 : 1)' >/dev/null 2>&1; }
+      node_ok() { [ -n "$1" ] && [ -x "$1" ] && "$1" -e 'process.exit(+process.versions.node.split(".")[0] >= 20 ? 0 : 1)' >/dev/null 2>/dev/null; }
       for n in "${cli%/*}/node" "$(command -v node 2>/dev/null)" /opt/homebrew/bin/node /usr/local/bin/node "$HOME/.volta/bin/node"; do
         if node_ok "$n"; then node="$n"; break; fi
       done
@@ -213,21 +229,30 @@ if [ "$cached" -eq 0 ]; then
   esac
   # 5. Compare the CLI's version with this plugin's.
   cli_version=$(cli_run --version 2>/dev/null)
-  plugin_version=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "${CLAUDE_PLUGIN_ROOT:-${0%/*}/..}/.claude-plugin/plugin.json" 2>/dev/null | head -n 1)
-  older=$(printf '%s\n%s\n' "$cli_version" "$plugin_version" | awk -F. 'NR==1{split($0,a,".")} NR==2{split($0,b,"."); for(i=1;i<=3;i++){if(a[i]+0<b[i]+0){print 1; exit} if(a[i]+0>b[i]+0){exit}}}')
+  plugin_version=""
+  while IFS= read -r line; do
+    case "$line" in *'"version"'*) v=${line#*'"version"'}; v=${v#*'"'}; plugin_version=${v%%'"'*}; break ;; esac
+  done 2>/dev/null < "${CLAUDE_PLUGIN_ROOT:-${0%/*}/..}/.claude-plugin/plugin.json"
+  older=$(awk -v a="$cli_version" -v b="$plugin_version" 'BEGIN{split(a,x,"."); split(b,y,"."); for(i=1;i<=3;i++){if(x[i]+0<y[i]+0){print 1; exit} if(x[i]+0>y[i]+0){exit}}}' 2>/dev/null)
   if [ -n "$cli_version" ] && [ -n "$plugin_version" ] && [ "$older" = "1" ]; then
     warning="jevmem: the jevmem CLI is $cli_version, older than this plugin ($plugin_version); update the jevmem CLI"
   fi
   # Does this CLI have the guard? One that doesn't answers `guard --help` with "unknown command" and exit 1. Asked
   # from / so that an older CLI does nothing in this project (such as showing a one-time notice nobody would see).
-  if (cd / && cli_run guard --help) </dev/null >/dev/null 2>&1; then has_guard=1; else has_guard=0; fi
-  if [ -n "${CLAUDE_PLUGIN_DATA:-}" ] && [ -n "$cli_version" ]; then
-    mkdir -p "$CLAUDE_PLUGIN_DATA" 2>/dev/null && printf '%s\n%s\n%s\n%s\n%s\n' "$cli" "$cache_id" "$node" "$warning" "$has_guard" > "$cache" 2>/dev/null
+  if (cd / && cli_run guard --help) </dev/null >/dev/null 2>/dev/null; then has_guard=1; else has_guard=0; fi
+  if [ -n "${CLAUDE_PLUGIN_DATA:-}" ] && [ -n "$cli_version" ] && mkdir -p "$CLAUDE_PLUGIN_DATA" 2>/dev/null; then
+    cat > "$cache" 2>/dev/null <<EOF
+$cli
+$cache_id
+$node
+$warning
+$has_guard
+EOF
   fi
 fi
 
 # The guard's hook with a CLI that has no guard: read the input and exit 0, with no output.
-if [ "$guard" -eq 1 ] && [ "$has_guard" != "1" ]; then cat > /dev/null 2>&1; exit 0; fi
+if [ "$guard" -eq 1 ] && [ "$has_guard" != "1" ]; then cat > /dev/null 2>/dev/null; exit 0; fi
 
 # 5. One warning line when the CLI is older than this plugin (not from the guard's hook, which runs on every tool call).
 if [ -n "$warning" ] && [ "$guard" -eq 0 ]; then echo "$warning" >&2; fi
@@ -238,17 +263,46 @@ if [ "$detach" -eq 1 ]; then
   tmp="${TMPDIR:-/tmp}/jevmem-hook.$$"
   ( umask 077; set -C; : > "$tmp" ) 2>/dev/null || exit 0
   cat > "$tmp"
-  if command -v setsid >/dev/null 2>&1; then
-    if [ -n "$node" ]; then setsid "$node" "$cli" "$@" --stdin-file "$tmp" </dev/null >/dev/null 2>&1 &
-    else setsid "$cli" "$@" --stdin-file "$tmp" </dev/null >/dev/null 2>&1 & fi
+  if command -v setsid >/dev/null 2>/dev/null; then
+    if [ -n "$node" ]; then setsid "$node" "$cli" "$@" --stdin-file "$tmp" </dev/null >/dev/null 2>/dev/null &
+    else setsid "$cli" "$@" --stdin-file "$tmp" </dev/null >/dev/null 2>/dev/null & fi
   else
     # Job control gives the CLI its own process group. The shell and the child both set it, and when the child is first
     # the shell prints "child setpgid (...): Operation not permitted" (harmless, about 1 launch in 1,000). Nothing else is
     # printed from here, so stderr goes to /dev/null first; a redirected { … & } group would leave the CLI holding it.
     set -m
     exec 2>/dev/null
-    cli_run "$@" --stdin-file "$tmp" </dev/null >/dev/null 2>&1 &
+    cli_run "$@" --stdin-file "$tmp" </dev/null >/dev/null 2>/dev/null &
   fi
+  exit 0
+fi
+# The guard (PreToolUse): the CLI's answer goes to Claude Code only when it asks the user or stops the call, or when
+# it only adds a note for Claude. An answer with any other permissionDecision or decision, or with an updatedInput (a
+# changed call), is dropped, and the call goes on to Claude Code's own permission prompt as if the guard had said
+# nothing. src/guardrail.ts never writes such an answer; this keeps that true in the plugin itself, where it can be read.
+if [ "$guard" -eq 1 ]; then
+  answer="$(cli_run "$@")"
+  [ -n "$answer" ] || exit 0
+  case "$answer" in *'"updatedInput"'*) exit 0 ;; esac
+  case "$answer" in
+    *'"permissionDecision"'*)
+      decision=${answer#*'"permissionDecision"'}
+      decision=${decision#*'"'}
+      decision=${decision%%'"'*}
+      case "$decision" in ask|deny) ;; *) exit 0 ;; esac
+      ;;
+  esac
+  case "$answer" in
+    *'"decision"'*)
+      decision=${answer#*'"decision"'}
+      decision=${decision#*'"'}
+      decision=${decision%%'"'*}
+      [ "$decision" = "block" ] || exit 0
+      ;;
+  esac
+  cat <<EOF
+$answer
+EOF
   exit 0
 fi
 if [ -n "$node" ]; then exec "$node" "$cli" "$@"; fi

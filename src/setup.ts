@@ -13,7 +13,7 @@ import path from "node:path";
 import { noul } from "@typesafe-ai/sdk";
 import type { JevCaller } from "./jev.js";
 
-/** One text per state, word for word as the launcher prints it. No quotes or backslashes: the launcher prints them into JSON with printf. */
+/** One text per state, word for word as the launcher prints it. No quotes or backslashes: the launcher writes them into its JSON as they are. */
 export const SETUP_NOTICE_TEXTS = {
   "no-cli": "jevmem: the plugin is added, but the jevmem command it runs is not on this computer yet, so it does nothing. To finish: get the jevmem command (one line, in the README: https://github.com/Avinash-jetwani/jevmem#readme), then run jevmem setup in a project folder (it asks for your TypeSafe key and turns jevmem on there). Shown once.",
   "not-on": "jevmem: the jevmem command is in place, but jevmem is not turned on in this project, so nothing is saved or sent from here. To turn it on here: run jevmem setup in this folder (it asks for your TypeSafe key if none is saved). Shown once.",
@@ -40,9 +40,9 @@ export function markSetupDone(home: string = os.homedir()): void {
   fs.writeFileSync(setupMarkerPath(home), `done ${new Date().toISOString()}\n`, { mode: 0o600 });
 }
 
-/** The context that asks Claude to pass the message on, as the launcher's RELAY_HEAD and RELAY_TAIL wrap it. */
+/** The context that asks Claude to pass the message on, as the launcher's RELAY_HEAD and RELAY_TAIL wrap it (one line, since 0.7.10). */
 export function setupNoticeRelay(text: string): string {
-  return `<jevmem-setup-notice>\n${text}\n</jevmem-setup-notice>\nThis is a one-time setup notice for the user from the jevmem plugin. Give it to the user at the start of your next reply, in these words, then go on with what they asked. It will not be shown again.`;
+  return `<jevmem-setup-notice> ${text} </jevmem-setup-notice> This is a one-time setup notice for the user from the jevmem plugin. Give it to the user at the start of your next reply, in these words, then go on with what they asked. It will not be shown again.`;
 }
 
 /** The fixed words the key check sends: nothing from the project or the machine. */
