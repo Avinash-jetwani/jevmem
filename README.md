@@ -6,7 +6,7 @@ You need a paid [TypeSafe API key](https://console.typesafe.ai/keys), because Je
 
 In Anthropic's Claude plugin directory · On [cursor.directory](https://cursor.directory/plugins/jevmem) · On the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Avinash-jetwani/jevmem) · Open source, MIT
 
-The docs site, one page per question: [avinash-jetwani.github.io/jevmem](https://avinash-jetwani.github.io/jevmem/)
+[Install in three steps](#install) · The docs site, one page per question: [avinash-jetwani.github.io/jevmem](https://avinash-jetwani.github.io/jevmem/)
 
 [![npm version](https://img.shields.io/npm/v/jevmem.svg)](https://www.npmjs.com/package/jevmem)
 [![license](https://img.shields.io/npm/l/jevmem.svg)](LICENSE)
@@ -41,7 +41,7 @@ In our tests, checked by hand, a change a rule forbids was left in the code in 0
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/guard-files-dark.svg"><img alt="The rules already in your CLAUDE.md, AGENTS.md and Cursor rules: jevmem setup picks out the rules once (48 of 48 found, 7 of 93 others taken for rules), then the guard checks each call against them and names the file and line (29 of 35 rule breaks caught, 3 of 95 clean calls asked about), on a held-out set of 5 new projects, 0.7.9." src="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/guard-files-light.svg"></picture>
 
-We tested this on 5 new projects written for it before any model saw them, and ran it once. jevmem found all 48 rules in their files and wrongly took 7 of the other 93 for rules. The guard then caught 29 of 35 calls that broke one of those rules, and asked about 3 of 95 calls that broke none ([results](results/guard-files-heldout-2026-11-27.json)). Each line or sentence is asked about once and the answer is cached, so an unchanged file costs nothing more; the 103 in our four dev projects cost $0.0015 together ([cost](docs/cost.md)).
+The numbers in the picture come from 5 new projects written for this test before any model saw them, run once ([results](results/guard-files-heldout-2026-11-27.json)). Each line or sentence is asked about once and the answer is cached, so an unchanged file costs nothing more; the 103 in our four dev projects cost $0.0015 together ([cost](docs/cost.md)).
 
 ### 2. The team: one file, shared through git
 
@@ -188,7 +188,7 @@ The guard runs in Cursor and Codex too. The Cursor app asks you about a shell co
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/guard-tools-dark.svg"><img alt="What the guard does in each tool: Claude Code asks you about a command or edit; the Cursor app asks about a shell command and stops an edit; Cursor's agent CLI and Codex stop the call, and jevmem guard allow with the code, run in your own terminal, lets that one call through. Live check on 0.7.9: a forbidden edit stopped in 3 of 3 runs in each, an everyday edit ran in 3 of 3." src="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/guard-tools-light.svg"></picture>
 
-We checked it live in Cursor's `agent` CLI and in Codex: an edit a `CLAUDE.md` rule forbids was stopped in 3 of 3 runs in each, and an everyday edit went through in 3 of 3 ([results](results/e2e-2026-11-29-v079-live-final.txt)). In the Cursor app, a shell command was asked about with Cursor's own approval card ([the check](results/cursor-app-guard-probe-2026-11-27.txt)).
+The live check is in [results](results/e2e-2026-11-29-v079-live-final.txt); in the Cursor app, a shell command was asked about with Cursor's own approval card ([the check](results/cursor-app-guard-probe-2026-11-27.txt)).
 
 ## Works with
 
@@ -201,7 +201,7 @@ Saving is automatic in Claude Code; in Cursor, where Cursor's hooks save each fi
 | **Cursor** | Automatic, every finished agent turn | When the agent asks, over MCP (the plugin's server runs in every window; a project's own server needs one toggle in the Cursor app, [the step](docs/mcp.md#cursor)) | Asks about a shell command in the app; stops an edit or a delete, and any call in the `agent` CLI |
 | **Claude Desktop** | When you ask it to, over MCP | When you ask it to, over MCP | – |
 
-The MCP server is on the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Avinash-jetwani/jevmem) as `io.github.Avinash-jetwani/jevmem`. jevmem is also listed on [cursor.directory](https://cursor.directory/plugins/jevmem): its **Add to Cursor** button installs the MCP server, so the agent can read the memory. Saving and the guard come with the jevmem plugin for Cursor or `jevmem init --tool cursor` ([the steps](docs/install.md#the-cursor-plugin-076)). Client setup: [docs/mcp.md](docs/mcp.md) · [docs/install.md](docs/install.md#works-with).
+The MCP server is on the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Avinash-jetwani/jevmem) as `io.github.Avinash-jetwani/jevmem`. On [cursor.directory](https://cursor.directory/plugins/jevmem), **Add to Cursor** installs only the MCP server, so saving and the guard need the plugin or `jevmem init --tool cursor` ([the steps](docs/install.md#the-cursor-plugin-076)). Client setup: [docs/mcp.md](docs/mcp.md) · [docs/install.md](docs/install.md#works-with).
 
 ## Does it work?
 
