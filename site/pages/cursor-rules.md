@@ -23,7 +23,7 @@ jevmem keeps memory per project: each repository has its own `JEVMEM.md`, and yo
 
 ## Which tools read it
 
-{{include README.md#works-with}}
+{{include README.md#works-with-claude-code-cursor-codex-and-claude-desktop}}
 
 ## Set it up in Cursor
 

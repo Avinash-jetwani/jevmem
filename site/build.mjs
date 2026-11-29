@@ -36,7 +36,7 @@ export const HOME_TITLE = "jevmem: Claude Code memory for your project's rules, 
 // search entries and llms-full.txt still come from site/pages/index.md, the long version of the same page.
 const HOME = "site/home.html";
 const FILM = "https://github.com/user-attachments/assets/c8a7eced-c427-4ef6-85f2-124eb34ad291";
-export const SHORT = "jevmem saves your project's decisions, rules and failed approaches from your chats to one file in your repo, JEVMEM.md, that Claude Code, Cursor and Codex read, and checks the agent's commands and edits against those rules before they run, in all three.";
+export const SHORT = "jevmem saves your project's decisions, rules and failed approaches from your chats to JEVMEM.md, one file in your repo that Claude Code, Cursor and Codex read. It checks the agent's commands and edits against those rules before they run, in all three.";
 // The search engines' ownership checks, for the home page's <head> only: each proves to that engine that the site's
 // owner asked for its reports (Google Search Console; Bing imports the site from Google). They are not trackers: a tag
 // loads nothing, sets no cookie and sends nothing.
@@ -454,7 +454,7 @@ ${
 <a class="skip" href="#main">Skip to the page</a>
 ${home ? homeBody(body, pages, version) : `<header class="site">
 <a class="brand" href="${BASE}"><img class="themed-light" src="${BASE}assets/lockup-light.svg" alt="jevmem" width="141" height="36"><img class="themed-dark" src="${BASE}assets/lockup-dark.svg" alt="jevmem" width="141" height="36"></a>
-<nav aria-label="Pages">${menu.join("")}</nav>
+<nav aria-label="Pages">${menu.join("")}<a href="${REPO}">Star on GitHub</a></nav>
 <div class="tools">
 <form class="search" role="search"><input id="q" type="search" placeholder="Search" aria-label="Search this site" autocomplete="off"><div id="results" hidden></div></form>
 <button id="theme" type="button" aria-label="Switch between light and dark">light / dark</button>

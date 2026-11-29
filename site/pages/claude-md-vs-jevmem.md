@@ -5,7 +5,7 @@ order: 17
 ---
 # Should I use CLAUDE.md or JEVMEM.md?
 
-Use both: keep in `CLAUDE.md` what you want to write and edit by hand, such as how to build and test the project, and let jevmem keep `JEVMEM.md`, the decisions, rules and failed approaches that come up in your chats, which it saves as you work, brings back when a prompt needs them, and checks Claude's commands against.
+Use both: keep in `CLAUDE.md` what you want to write and edit by hand, such as how to build and test the project, and let jevmem keep `JEVMEM.md`, the decisions, rules and failed approaches that come up in your chats, which it saves as you work, brings back when a prompt needs them, and checks the agent's commands and edits against.
 
 In 72 real Claude Code sessions, Claude followed the project's saved decision in 66 with jevmem (66/72) and in 67 with the same lines in a hand-written `CLAUDE.md` (67/72), against 28 with no project memory (28/72) ([no memory and CLAUDE.md](../../results/ab-2026-09-28.json), [jevmem](../../results/ab-jevmem-2026-09-29-3b.json); [method and limits](results.md#does-claude-act-on-the-saved-line)). So the two did about as well; the difference is who writes the file and what reads it.
 

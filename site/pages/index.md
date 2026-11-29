@@ -5,7 +5,9 @@ order: 1
 ---
 # What is jevmem?
 
-**Claude remembers you. jevmem makes your project's rules stick, across your agents and your teammates.** jevmem saves your project's decisions, rules and failed approaches from your chats to one file in your repo, JEVMEM.md, that Claude Code, Cursor and Codex read, and checks the agent's commands and edits against those rules before they run, in all three. Already have a CLAUDE.md, AGENTS.md or Cursor rules? The guard uses the rules in them from the day you set it up. Your teammates get the same file through git, and it works beside Claude Code's own auto memory. To decide what is worth keeping, jevmem asks TypeSafe AI's Jev, a model that answers yes/no questions with probabilities. It is open source (MIT), and Claude Desktop can use it over MCP.
+**Claude remembers you. jevmem makes your project's rules stick, across your agents and your teammates.** jevmem saves your project's decisions, rules and failed approaches from your chats to JEVMEM.md, one file in your repo that Claude Code, Cursor and Codex read. It checks the agent's commands and edits against those rules before they run, in all three. Claude Desktop can use it too, over MCP.
+
+Already have a CLAUDE.md, AGENTS.md or Cursor rules? The guard uses the rules in them from the day you set it up. Your teammates get the same file through git, and it works beside Claude Code's own auto memory. To decide what is worth keeping, jevmem asks TypeSafe AI's Jev, a model that answers yes/no questions with probabilities. It is open source (MIT).
 
 [Watch the film](https://github.com/user-attachments/assets/c8a7eced-c427-4ef6-85f2-124eb34ad291)
 
@@ -19,7 +21,7 @@ order: 1
 
 ## In numbers
 
-{{include README.md#in-numbers}}
+{{include README.md#benchmarks-next-to-claudemd-and-claude-codes-auto-memory only}}
 
 ## What was measured
 
@@ -40,7 +42,7 @@ The method and the limits of each number: [Does jevmem work?](results.md)
 
 ## Works with
 
-{{include README.md#works-with}}
+{{include README.md#works-with-claude-code-cursor-codex-and-claude-desktop}}
 
 ## The questions this site answers
 

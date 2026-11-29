@@ -35,7 +35,7 @@ Yes: `JEVMEM.md` is a file in your repo, so your team gets the same file through
 
 ## Which tools does it work with?
 
-{{include README.md#works-with}}
+{{include README.md#works-with-claude-code-cursor-codex-and-claude-desktop}}
 
 ## What leaves my machine?
 

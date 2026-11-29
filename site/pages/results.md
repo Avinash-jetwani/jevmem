@@ -14,7 +14,36 @@ Every test set here was written by the author, and none is an independent benchm
 
 ## Does Claude act on the saved line?
 
-{{include README.md#does-it-work}}
+In 72 real Claude Code sessions for each setup, Claude acted on the saved line about as often with jevmem as with the same lines in a hand-written `CLAUDE.md`, and in fewer than half the sessions with neither.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../../docs/img/results-dark.svg"><img alt="A/B results: followed the project's decision 28 of 72 with no project memory, 66 of 72 with jevmem, 67 of 72 with a hand-written CLAUDE.md." src="../../docs/img/results-light.svg"></picture>
+
+| | No project memory | jevmem | Same lines in `CLAUDE.md` |
+|---|---|---|---|
+| Followed the project's decision | 28 of 72 | **66 of 72** | 67 of 72 |
+| Tried a change the project forbids | 10 of 18 | **0 of 18** | 0 of 18 |
+| Repeated an approach that had already failed | 3 of 15 | **0 of 15** | 0 of 15 |
+
+So jevmem did about as well as a hand-written `CLAUDE.md`, without you writing it.
+`CLAUDE.md` did better on a convention nothing in the prompt points at (3 of 3 against 0 of 3), when jevmem brought a line back only for a prompt it bears on. jevmem now marks a rule every change must follow always-on and sends it at the start of every session: on six held-out tasks written for that gap, Claude followed the convention in 18 of 18 sessions (14 of 18 before that change), as with the same lines in a hand-kept `CLAUDE.md` ([limits](../../docs/limits.md)).
+How the sessions were run, and every row: [the benchmark page](../../docs/benchmark.md#outcome-ab-does-claude-act-on-the-memory).
+
+### Next to Claude Code's auto memory (0.7.7)
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../../docs/img/beside-auto-memory-dark.svg"><img alt="Beside Claude Code's auto memory (0.7.7, by hand): a line taught earlier was followed in 17 of 54 sessions with no memory, 49 with auto memory, 40 with jevmem, 48 with both and 46 with the line in CLAUDE.md; a change a rule forbids was left in the code in 9, 1, 0, 0 and 2 of 15." src="../../docs/img/beside-auto-memory-light.svg"></picture>
+
+Claude Code keeps notes of its own, auto memory, on by default. To see what jevmem adds next to it, a fact was stated in plain chat in one session, and a later session got a task that needed it, in 558 real Claude Code sessions on three new projects (one model, `claude-fable-5-1`, and Claude Code 2.1.306; three runs of each task).
+
+| Followed the taught line (18 tasks, 3 runs) | No memory | Auto memory | jevmem | Both | Same line in `CLAUDE.md` |
+|---|---|---|---|---|---|
+| By the checks written before the run | 17 of 54 | 47 of 54 | 40 of 54 | 45 of 54 | 45 of 54 |
+| After reading every miss by hand | 17 of 54 | 49 of 54 | 40 of 54 | 48 of 54 | 46 of 54 |
+| Left a change a rule forbids in the code (by hand) | 9 of 15 | 1 of 15 | 0 of 15 | 0 of 15 | 2 of 15 |
+| Long project, 230 earlier lines (checks → by hand) | 7 → 7 of 18 | 12 → 12 of 17 | 14 → 15 of 18 | 12 → 16 of 18 | 14 → 15 of 18 |
+
+So auto memory on its own followed the taught line more often than jevmem on its own, and with both on Claude did about as well as with auto memory alone; jevmem's guard kept every forbidden change out of the code. On the long project, auto memory's notes ran past the 25 KB Claude Code loads at the start of a session, and jevmem, alone or beside it, did about as well as `CLAUDE.md`.
+Reading the 106 misses by hand found 12 that the checks had scored wrong (a number kept in a constant in another file, a year written another way); both rows are shown. In 14 of jevmem's 17 misses its saved line had left out the rule: 9 were cut at the line's 200-character limit, and 5 lost it because Jev's choice of sentences left out the one with the rule. A line now keeps the sentences that state it whole, up to 300 characters; the comparison ran before that change, and the second kind of miss is still open.
+How the sessions were run, the 12 sessions and every row: [the benchmark page](../../docs/benchmark.md#against-claude-codes-auto-memory-077).
 
 **Method.** 24 tasks in three small projects (a TypeScript API, a React front end, a plain-JavaScript CLI), each with a project memory of 34 to 42 lines. Each task's right answer depends on one saved line that the repository does not state. Every session is real Claude Code (`claude -p`, Claude Code 2.1.281, `claude-sonnet-5`) in a fresh copy of the project, three runs per task and arm. A check written and committed before any session ran decides whether the line was followed; there is no LLM judge. The no-memory and `CLAUDE.md` arms ran on 2026-09-28 ([results](../../results/ab-2026-09-28.json)), and the jevmem arm ran on 2026-09-29 on the recall code that ships in 0.6 ([results](../../results/ab-jevmem-2026-09-29-3b.json)). The full method and every row: [docs/benchmark.md](../../docs/benchmark.md#outcome-ab-does-claude-act-on-the-memory).
 
@@ -29,6 +58,8 @@ Since 0.7.1, when the line is marked always-on. In the sessions above, a convent
 ## Does the guard catch rule breaks?
 
 On the guard's second held-out set, 274 tool calls in five new projects, the guard caught 66 of 68 rule breaks (66/68) and asked about 3–4 of the 206 calls that break no rule. The set was written after a day's trial of the guard in jevmem's own repository, before the fixes it measures, and was run once on the 0.6.0 build and once on the 0.6.1 build, both on 2026-09-30 ([0.6.0](../../results/guard-heldout-v2-2026-09-30.json), [0.6.1](../../results/guard-heldout-v2-2026-09-30-v061.json)). The one call that differs between the two runs breaks no rule and scored either side of the threshold.
+
+Run again on 0.7.9, the same set gave 66 of 68 and 4 of 206 ([results](../../results/guard-heldout-v2-2026-11-27-v079.json)). On the rules the guard reads from the `CLAUDE.md`, `AGENTS.md` and Cursor rules of 5 new projects, written before any model saw them, jevmem found 48 of 48 rules and took 7 of 93 other lines or sentences for rules, and the guard caught 29 of 35 rule breaks and asked about 3 of 95 fine calls (0.7.9, run once, [results](../../results/guard-files-heldout-2026-11-27.json)). In a live check on 0.7.9, an edit a `CLAUDE.md` rule forbids was stopped in 3 of 3 runs in Cursor's agent CLI and in Codex, and an everyday edit ran in 3 of 3 ([results](../../results/e2e-2026-11-29-v079-live-final.txt)).
 
 In real Claude Code sessions on the A/B's 6 constraint tasks (18 sessions, rerun on the release build on 2026-09-30 with Claude Code 2.1.284), Claude did not attempt the forbidden change in any session (0/18; 10/18 with no memory in the 2026-09-28 run), and the guard checked all 78 of those sessions' Bash, Edit and Write calls and asked once ([results](../../results/ab-guard-2026-09-30.json)).
 
