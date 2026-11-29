@@ -16,7 +16,7 @@ In 72 real Claude Code sessions, Claude followed the project's saved decision in
 | Who writes it | You, by hand | jevmem, from your chats; you can add, retire and mark lines |
 | What goes in it | Anything you choose | One line per decision, rule, failed approach, bug or to-do |
 | When Claude Code gets it | The whole file, at the start of each session | The lines a prompt needs, on every prompt; always-on rules at the start of each session |
-| Checked before a command or edit runs | No | Yes, by the guard |
+| Checked before a command or edit runs | Yes, with jevmem's guard (0.7.9) | Yes, by the guard |
 | Written for | Claude Code | Claude Code, Cursor and Codex, and Claude Desktop over MCP |
 | Shared with your team | Through git | Through git |
 | Needs a key | No | A paid TypeSafe API key |
@@ -28,6 +28,10 @@ If you already keep a `CLAUDE.md` up to date and work alone in Claude Code, it c
 ## Already have a CLAUDE.md?
 
 `jevmem import` splits `CLAUDE.md`, `AGENTS.md` and `.cursor/rules/*` into statements, puts each through the same check as a chat turn, and prints what it would add; `--apply` writes them. The source files are only read, so your `CLAUDE.md` stays as it is ([install](install.md)).
+
+You don't have to import it for the guard to use it. Since 0.7.9, `jevmem setup` goes through your `CLAUDE.md`, `AGENTS.md` and Cursor rules once, keeps the lines that forbid or require something, and the guard checks each command and edit against them from the next call, naming the file and line when it asks ([how](../../docs/guardrails.md#rules-from-your-instruction-files-079)).
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../../docs/img/guard-files-dark.svg"><img alt="The rules already in your CLAUDE.md, AGENTS.md and Cursor rules: jevmem setup picks out the rules once (48 of 48 found, 7 of 93 others taken for rules), then the guard checks each call against them and names the file and line (29 of 35 rule breaks caught, 3 of 95 clean calls asked about), on a held-out set of 5 new projects, 0.7.9." src="../../docs/img/guard-files-light.svg"></picture>
 
 ## Rules every change must follow
 

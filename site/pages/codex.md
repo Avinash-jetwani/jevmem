@@ -11,6 +11,8 @@ Saving is automatic in Codex only while `jevmem watch` runs; without it, a line 
 
 **The guard** (since 0.7.9): `jevmem init --tool codex` also writes `.codex/hooks.json` and a small launcher at `.codex/hooks/jevmem-hook.sh`, both free of any path of your computer, so they can be committed. Before Codex runs a command or applies a patch, jevmem checks it against the project's rules: `JEVMEM.md` and, in a new project, the rules in `CLAUDE.md`, `AGENTS.md` and Cursor rules. Codex can't ask you from a hook, so a call that may break a rule is stopped: the agent is told the rule and asked to check with you, and `jevmem guard allow <code>` in your own terminal lets that one call through. Codex runs a project's hooks only in a trusted project after you review them: open `/hooks` in the Codex CLI (or Settings → Hooks in the Codex app) and trust jevmem's hook once. Hooks need Codex 0.171 or newer, the one in the ChatGPT app; older Codex CLIs from npm run none ([the guard in Codex](../../docs/guardrails.md#cursor-and-codex-079)).
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="../../docs/img/guard-tools-dark.svg"><img alt="What the guard does in each tool: Claude Code asks you about a command or edit; the Cursor app asks about a shell command and stops an edit; Cursor's agent CLI and Codex stop the call, and jevmem guard allow with the code, run in your own terminal, lets that one call through. Live check on 0.7.9: a forbidden edit stopped in 3 of 3 runs in each, an everyday edit ran in 3 of 3." src="../../docs/img/guard-tools-light.svg"></picture>
+
 ## Set it up
 
 1. Install the CLI:

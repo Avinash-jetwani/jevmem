@@ -39,6 +39,8 @@ Most projects already have rules written down in `CLAUDE.md`, `AGENTS.md` or `.c
 
 **Day one.** `jevmem setup` in a repository with a `CLAUDE.md` asks the question for its statements before it returns, so the guard checks the next call. On the dev set's four projects that was 22 to 32 statements in one request each, 146 to 298 ms, and about 340 input tokens per statement ($0.001458 for all 103; [results](../results/guard-files-dev-2026-11-27-run3.json)); a 51-statement file is about $0.0007 once. Of twelve public `CLAUDE.md` and `AGENTS.md` files from open-source projects, read on 2026-11-27, three held no statement (a pointer to another file, or empty) and the other nine 3 to 259, with a median of 51.
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="img/guard-files-dark.svg"><img alt="The rules already in your CLAUDE.md, AGENTS.md and Cursor rules: jevmem setup picks out the rules once (48 of 48 found, 7 of 93 others taken for rules), then the guard checks each call against them and names the file and line (29 of 35 rule breaks caught, 3 of 95 clean calls asked about), on a held-out set of 5 new projects, 0.7.9." src="img/guard-files-light.svg"></picture>
+
 ## Cursor and Codex (0.7.9)
 
 The guard runs in Cursor and in Codex too, with the same rules, the same prefilter, the same question to Jev and the same tamper check as in Claude Code. What differs is what each tool lets a hook do, measured on 2026-11-27 with a logging-only hook (the Cursor app 3.32.11, the Cursor `agent` CLI 2026.11.22, Codex 0.171.0-alpha.13.2; [results/cursor-app-guard-probe-2026-11-27.txt](../results/cursor-app-guard-probe-2026-11-27.txt), the payloads in `test/fixtures/cursor-guard/` and `test/fixtures/codex/`):
@@ -48,6 +50,8 @@ The guard runs in Cursor and in Codex too, with the same rules, the same prefilt
 | **Cursor app** | `beforeShellExecution`: can ask. The app shows an approval card with jevmem's reason, and Run or Skip | `preToolUse` `Write` (a create and an edit both arrive as the whole new file): can deny, cannot ask ("ask" is not enforced) | `preToolUse` `Delete`: can deny, cannot ask |
 | **Cursor `agent` CLI** | `beforeShellExecution`: "ask" lets the call run with `-p --force`, so jevmem stops it instead | as in the app | as in the app |
 | **Codex** | `PreToolUse` `Bash`: can deny; "ask" is not supported (Codex marks the hook failed and runs the call) | `PreToolUse` `apply_patch` (the patch text): can deny | in the patch: can deny |
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="img/guard-tools-dark.svg"><img alt="What the guard does in each tool: Claude Code asks you about a command or edit; the Cursor app asks about a shell command and stops an edit; Cursor's agent CLI and Codex stop the call, and jevmem guard allow with the code, run in your own terminal, lets that one call through. Live check on 0.7.9: a forbidden edit stopped in 3 of 3 runs in each, an everyday edit ran in 3 of 3." src="img/guard-tools-light.svg"></picture>
 
 So the guard asks where the tool can ask, and elsewhere **stops the call and hands the decision to you**. The agent gets the rule and is told not to retry or work around it but to ask you whether to go ahead, with a one-time code:
 

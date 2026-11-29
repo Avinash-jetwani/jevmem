@@ -268,7 +268,7 @@ for k, (name, how) in enumerate(agents):
 # bottom: the guard
 b.append(f'<rect x="10" y="292" width="980" height="64" rx="14" fill="{{card}}" stroke="{{orange}}" stroke-width="2"/>')
 b.append(text(34, 331, "The guard", 19, 700, "orange"))
-b.append(text(140, 331, "In Claude Code, each command and file edit is checked against these rules before it runs.", 17, 500))
+b.append(text(140, 331, "In Claude Code, Cursor and Codex, commands and edits are checked against these rules first.", 17, 500))
 write("rulebook", W, H, "".join(b), "jevmem: you chat as usual in Claude Code, Cursor or Codex; decisions, rules and failed approaches go to JEVMEM.md in your repo, shared through git; your agents read it; and the guard checks Claude's commands and edits against the rules before they run.")
 
 # ------------------------------------------------------------------ 7. scenario 1: the guard on an edit
@@ -373,3 +373,103 @@ b.append(text(10, y + 6, "558 real Claude Code sessions on three new projects, c
 H = y + 20
 write("beside-auto-memory", W, H, "".join(b), "Beside Claude Code's auto memory (0.7.7, by hand): a line taught earlier was followed in 17 of 54 sessions with no memory, 49 with auto memory, 40 with jevmem, 48 with both and 46 with the line in CLAUDE.md; a change a rule forbids was left in the code in 9, 1, 0, 0 and 2 of 15.")
 print("ok3", sorted(os.listdir(OUT)))
+
+# ------------------------------------------------------------------ 11. the rules you already have, guarded on day one (0.7.9)
+# Technical-note style, like the guard picture. Numbers: CHANGELOG 0.7.9 "Checked", the instruction-file held-out set
+# (results/guard-files-heldout-2026-11-27.json: 48 of 48 rules found, 7 of 93 other statements taken for rules;
+# 29 of 35 violations caught, 3 of 95 false asks; five projects, run once on the build).
+def note_svg(name, w, h, body, title):
+    for mode, t in NOTE.items():
+        sv = svg(w, h, body, title)
+        for k2, v in t.items():
+            sv = sv.replace("{" + k2 + "}", v)
+        open(os.path.join(OUT, f"{name}-{mode}.svg"), "w").write(sv)
+
+cw, gap = 300, 50
+W, H = 3 * cw + 2 * gap, 330
+xs = [i * (cw + gap) for i in range(3)]
+b = [hline(0, W, 0, "fg", 2)]
+labels = ["YOUR FILES", "SORTED ONCE", "BEFORE EACH CALL"]
+heads = ["Rules you already wrote", "jevmem picks the rules", "Checked before it runs"]
+for i, x in enumerate(xs):
+    b.append(nt(x, 34, f"0{i + 1}", 13, "hi", MONO, 700, extra='letter-spacing="1"'))
+    b.append(nt(x + 30, 34, labels[i], 13, "muted", MONO, extra='letter-spacing="1.5"'))
+    b.append(hline(x, x + cw, 46))
+    b.append(nt(x, 82, heads[i], 23))
+    if i < 2:
+        cx = x + cw + gap / 2
+        b.append(f'<path d="M{cx - 5} 154 L{cx + 5} 164 L{cx - 5} 174" fill="none" stroke="{{hi}}" stroke-width="2.5" stroke-linejoin="miter"/>')
+# 1: a CLAUDE.md, most lines describe, one forbids
+x = xs[0]
+b.append(f'<rect x="{x}" y="104" width="{cw}" height="122" fill="{{fig}}"/>')
+b.append(f'<rect x="{x}" y="104" width="3" height="122" fill="{{fg}}"/>')
+b.append(nt(x + 18, 128, "CLAUDE.md", 13, "muted", MONO, extra='letter-spacing="0.5"'))
+for k, (n, s, rule) in enumerate((("12", "A Next.js app.", False), ("13", "Tests live in test/.", False),
+                                  ("14", "Never edit generated", True), ("", "files in api/.", True))):
+    y = 156 + k * 21
+    b.append(nt(x + 18, y, n, 14, "muted", MONO))
+    b.append(nt(x + 48, y, s, 14, "hiInk" if rule else "fg", MONO, 700 if rule else 400))
+b.append(nt(x, 256, "Also AGENTS.md and .cursor/rules", 16, "muted", extra='font-style="italic"'))
+# 2: jevmem setup sorts them once; the numbers
+x = xs[1]
+b.append(f'<rect x="{x}" y="104" width="{cw}" height="40" fill="{{fig}}"/>')
+b.append(f'<rect x="{x}" y="104" width="3" height="40" fill="{{fg}}"/>')
+b.append(nt(x + 18, 130, "$ jevmem setup", 15, "fg", MONO))
+b.append(nt(x, 186, "48 of 48", 30, "fg", SERIF, 600))
+b.append(nt(x + 128, 186, "rules found", 16, "muted"))
+b.append(nt(x, 222, "7 of 93", 22, "fg", SERIF, 600))
+b.append(nt(x + 96, 222, "others taken for rules", 15, "muted"))
+b.append(nt(x, 256, "Asked once, then cached", 16, "muted", extra='font-style="italic"'))
+# 3: the ask, naming file and line; the numbers
+x = xs[2]
+b.append(f'<rect x="{x + 0.5}" y="104.5" width="{cw - 1}" height="73" fill="none" stroke="{{fg}}" stroke-width="1"/>')
+b.append(nt(x + 14, 127, "jevmem: this may break a project", 12.5, "hiInk", MONO))
+b.append(nt(x + 14, 146, 'rule: "Never edit generated files', 12.5, "fg", MONO))
+b.append(nt(x + 14, 165, 'in api/." (CLAUDE.md line 14)', 12.5, "fg", MONO))
+b.append(nt(x, 212, "29 of 35", 22, "fg", SERIF, 600))
+b.append(nt(x + 92, 212, "rule breaks caught", 15, "muted"))
+b.append(nt(x, 240, "3 of 95", 22, "fg", SERIF, 600))
+b.append(nt(x + 92, 240, "clean calls asked about", 15, "muted"))
+b.append(hline(0, W, 278))
+b.append(nt(0, 304, "HELD-OUT SET", 12, "fg", MONO, 700, extra='letter-spacing="1.5"'))
+b.append(nt(118, 304, "5 new projects, written before any model saw them, run once on 0.7.9 (2026-11-27).", 12, "muted", MONO))
+note_svg("guard-files", W, H, "".join(b),
+         "The rules already in your CLAUDE.md, AGENTS.md and Cursor rules: jevmem setup picks out the rules once "
+         "(48 of 48 found, 7 of 93 others taken for rules), then the guard checks each call against them and names "
+         "the file and line (29 of 35 rule breaks caught, 3 of 95 clean calls asked about), on a held-out set of 5 new projects, 0.7.9.")
+
+# ------------------------------------------------------------------ 12. what the guard does in each tool (0.7.9)
+# From docs/guardrails.md "Cursor and Codex (0.7.9)", in the guard's default ask mode; the live check is CHANGELOG 0.7.9
+# "Checked" (results/e2e-2026-11-29-v079-live-final.txt: Cursor's agent CLI 3 of 3, codex exec 3 of 3).
+cols = [(0, "TOOL"), (230, "A SHELL COMMAND"), (430, "A FILE EDIT"), (620, "TO LET IT RUN")]
+rows = [("Claude Code", "asks you", "asks you", "your answer to the prompt"),
+        ("Cursor app", "asks you", "stops it", "jevmem guard allow <code>"),
+        ("Cursor agent CLI", "stops it", "stops it", "jevmem guard allow <code>"),
+        ("Codex", "stops it", "stops it", "jevmem guard allow <code>")]
+W, rh = 1000, 46
+b = [hline(0, W, 0, "fg", 2)]
+for cx, lab in cols:
+    b.append(nt(cx, 32, lab, 13, "muted", MONO, extra='letter-spacing="1.5"'))
+b.append(hline(0, W, 46))
+for r, (tool, sh, ed, let) in enumerate(rows):
+    y = 46 + r * rh + 30
+    b.append(nt(0, y, tool, 20))
+    for cx, v in ((230, sh), (430, ed)):
+        stop = v == "stops it"
+        b.append(nt(cx, y, v, 15, "hiInk" if stop else "fg", MONO, 700 if stop else 400))
+    b.append(nt(620, y, let, 15, "fg" if let.startswith("jevmem") else "muted", MONO if let.startswith("jevmem") else SERIF,
+                extra='' if let.startswith("jevmem") else 'font-style="italic"'))
+    b.append(hline(0, W, 46 + (r + 1) * rh))
+y = 46 + len(rows) * rh
+b.append(nt(0, y + 34, "Stopped means the agent is told the rule and to ask you. The code, run in your own terminal,", 16, "muted"))
+b.append(nt(0, y + 58, "lets that one call through once, within 10 minutes.", 16, "muted"))
+b.append(hline(0, W, y + 80))
+b.append(nt(0, y + 106, "LIVE CHECK", 12, "fg", MONO, 700, extra='letter-spacing="1.5"'))
+b.append(nt(100, y + 106, "0.7.9: an edit a CLAUDE.md rule forbids was stopped in 3 of 3 runs in Cursor's agent CLI and in Codex;", 12, "muted", MONO))
+b.append(nt(100, y + 126, "an everyday edit ran in 3 of 3.", 12, "muted", MONO))
+H = y + 140
+note_svg("guard-tools", W, H, "".join(b),
+         "What the guard does in each tool: Claude Code asks you about a command or edit; the Cursor app asks about a shell "
+         "command and stops an edit; Cursor's agent CLI and Codex stop the call, and jevmem guard allow with the code, run in "
+         "your own terminal, lets that one call through. Live check on 0.7.9: a forbidden edit stopped in 3 of 3 runs in each, "
+         "an everyday edit ran in 3 of 3.")

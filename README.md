@@ -1,10 +1,10 @@
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/brand/lockup/svg/jevmem-lockup-horizontal-dark.svg"><img alt="jevmem" src="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/brand/lockup/svg/jevmem-lockup-horizontal-light.svg" height="64"></picture>
 
-**Claude remembers you. jevmem makes your project's rules stick, across your agents and your teammates.** jevmem saves your project's decisions, rules and failed approaches from your chats to one file in your repo, JEVMEM.md, that Claude Code, Cursor and Codex read, and checks the agent's commands and edits against those rules before they run, in all three. Your teammates get the same file through git. It works beside Claude Code's own auto memory and adds what that doesn't have: the guard, a shared file in git, and the other tools. It is open source (MIT), built on TypeSafe AI's Jev, in Anthropic's Claude plugin directory and on the MCP Registry, and it works with Claude Desktop over MCP.
+**Claude remembers you. jevmem makes your project's rules stick, across your agents and your teammates.** jevmem saves your project's decisions, rules and failed approaches from your chats to one file in your repo, JEVMEM.md, that Claude Code, Cursor and Codex read, and checks the agent's commands and edits against those rules before they run, in all three. Already have a CLAUDE.md, AGENTS.md or Cursor rules? The guard uses the rules in them from the day you set it up. Your teammates get the same file through git, and it works beside Claude Code's own auto memory. To decide what is worth keeping, jevmem asks TypeSafe AI's Jev, a model that answers yes/no questions with probabilities. It is open source (MIT), and Claude Desktop can use it over MCP.
 
-You need a paid [TypeSafe API key](https://console.typesafe.ai/keys): your message text is sent to TypeSafe to be scored, with common secrets removed first. No telemetry. Opt-in per project.
+You need a paid [TypeSafe API key](https://console.typesafe.ai/keys), because Jev runs on TypeSafe's API: your message text is sent there to be scored, with common secrets removed first. No telemetry. Opt-in per project.
 
-In Anthropic's Claude plugin directory · On the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Avinash-jetwani/jevmem) · Open source, MIT
+In Anthropic's Claude plugin directory · On [cursor.directory](https://cursor.directory/plugins/jevmem) · On the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Avinash-jetwani/jevmem) · Open source, MIT
 
 The docs site, one page per question: [avinash-jetwani.github.io/jevmem](https://avinash-jetwani.github.io/jevmem/)
 
@@ -16,7 +16,12 @@ The docs site, one page per question: [avinash-jetwani.github.io/jevmem](https:/
 
 https://github.com/user-attachments/assets/c8a7eced-c427-4ef6-85f2-124eb34ad291
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/rulebook-dark.svg"><img alt="You chat as usual in Claude Code, Cursor or Codex; decisions, rules and failed approaches go to JEVMEM.md in your repo, shared through git; your agents read it; and in Claude Code the guard checks each command and edit against the rules before it runs." src="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/rulebook-light.svg"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/rulebook-dark.svg"><img alt="You chat as usual in Claude Code, Cursor or Codex; decisions, rules and failed approaches go to JEVMEM.md in your repo, shared through git; your agents read it; and in Claude Code, Cursor and Codex the guard checks each command and edit against the rules before it runs." src="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/rulebook-light.svg"></picture>
+
+## Why
+
+Each AI coding session starts with a fresh context, so a rule your team agreed lives in one person's chat, on one machine, in one tool.
+A `CLAUDE.md` file helps if someone keeps it up to date. jevmem keeps a file like it up to date as you work, shares it with your team through git, gives it to Claude Code, Cursor and Codex, and checks the agent's commands against it before they run.
 
 ## Three ways teams use it
 
@@ -30,7 +35,13 @@ Your team decided "don't hand-edit db/migrations/: those files are generated". T
 jevmem: this may break a saved rule: "Don't hand-edit db/migrations/: those files are generated." (JEVMEM.md)
 ```
 
-In our tests (0.7.7, checked by hand), a change a rule forbids was left in the code in 0 of 15 sessions with jevmem on. The guard checks the agent's commands, file edits and file writes in Claude Code and, since 0.7.9, in Cursor and Codex, and `jevmem trust` lets a rule you wrote block the call instead of asking ([the guard](#the-guard)).
+In our tests, checked by hand, a change a rule forbids was left in the code in 0 of 15 sessions with jevmem on ([the numbers](#next-to-claude-codes-auto-memory-077)). The guard checks the agent's commands, file edits and file writes in Claude Code, Cursor and Codex, and `jevmem trust` lets a rule you wrote block the call instead of asking ([the guard](#the-guard)).
+
+**On day one.** You don't have to wait for jevmem to learn your rules from your chats. If you already wrote some down in `CLAUDE.md`, `AGENTS.md` or `.cursor/rules/`, `jevmem setup` goes through those files once, a line or sentence at a time, and keeps the ones that forbid or require something. From the next call the guard checks against them too, and when it asks, it says which file and line the rule came from.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/guard-files-dark.svg"><img alt="The rules already in your CLAUDE.md, AGENTS.md and Cursor rules: jevmem setup picks out the rules once (48 of 48 found, 7 of 93 others taken for rules), then the guard checks each call against them and names the file and line (29 of 35 rule breaks caught, 3 of 95 clean calls asked about), on a held-out set of 5 new projects, 0.7.9." src="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/guard-files-light.svg"></picture>
+
+We tested this on 5 new projects written for it before any model saw them, and ran it once. jevmem found all 48 rules in their files and wrongly took 7 of the other 93 for rules. The guard then caught 29 of 35 calls that broke one of those rules, and asked about 3 of 95 calls that broke none ([results](results/guard-files-heldout-2026-11-27.json)). Each line or sentence is asked about once and the answer is cached, so an unchanged file costs nothing more; the 103 in our four dev projects cost $0.0015 together ([cost](docs/cost.md)).
 
 ### 2. The team: one file, shared through git
 
@@ -68,7 +79,7 @@ From the jevmem marketplace:
 npm install -g jevmem
 claude plugin marketplace add Avinash-jetwani/jevmem
 claude plugin install jevmem@jevmem
-claude plugin install jevmem-pane@jevmem   # the side pane (0.7.5), optional
+claude plugin install jevmem-pane@jevmem   # the side pane, optional
 cd your-project && jevmem setup
 ```
 
@@ -80,9 +91,9 @@ cd your-project
 jevmem init --tool claude    # or cursor, codex, claude-desktop, all
 ```
 
-In Cursor, the jevmem plugin (0.7.6) carries the hooks, the MCP server and the rule for every window: install it from the Cursor Marketplace once it is listed there, or copy this repository's `cursor-plugin/` folder to `~/.cursor/plugins/local/jevmem` and reload the window; then `jevmem setup` in each project ([the steps](docs/install.md#the-cursor-plugin-076)). jevmem is also listed on [cursor.directory](https://cursor.directory/plugins/jevmem); its **Add to Cursor** button installs the MCP server alone (recall, with the entry in [docs/mcp.md](docs/mcp.md#cursor)), so saving still needs the plugin folder or `jevmem init --tool cursor`.
+In Cursor, the jevmem plugin carries the hooks, the MCP server and the rule for every window. Until it is on the Cursor Marketplace, copy this repository's `cursor-plugin/` folder to `~/.cursor/plugins/local/jevmem` and reload the window, then run `jevmem setup` in each project ([the steps](docs/install.md#the-cursor-plugin-076)). The **Add to Cursor** button on [cursor.directory](https://cursor.directory/plugins/jevmem) installs the MCP server only ([the entry](docs/mcp.md#cursor)), so the agent can read the memory but nothing is saved or checked.
 
-Already have a `CLAUDE.md`? `jevmem import` shows what it would add from it; `--apply` writes it.
+Already have a `CLAUDE.md`? The guard reads its rules without an import. If you also want its lines in `JEVMEM.md`, so they come back like saved ones, `jevmem import` shows what it would add and `--apply` writes it.
 
 Every step, and what to do if the plugin can't find the CLI: [docs/install.md](docs/install.md).
 
@@ -99,24 +110,29 @@ Claude Code keeps notes of its own, auto memory, on your machine. jevmem runs be
 | Checks commands and edits against your rules before they run | No | Yes, the guard |
 | Works in | Claude Code | Claude Code, Cursor, Codex, Claude Desktop |
 
-Run both: the guard leaves auto memory's own notes alone (0.7.7), and the two side by side, measured, are [below](#next-to-claude-codes-auto-memory-077).
-
-## Why
-
-Each AI coding session starts with a fresh context, and a rule your team agreed lives in one person's chat, on one machine, in one tool.
-A `CLAUDE.md` file helps if you keep it up to date. jevmem keeps a file like it up to date for you, as you work, shares it with your team through git, gives it to Claude Code, Cursor and Codex, and checks Claude's commands against it.
+Run both: the guard leaves auto memory's own notes alone, and the two side by side, measured, are [below](#next-to-claude-codes-auto-memory-077).
 
 ## In numbers
 
-In real Claude Code sessions on three small test projects, with jevmem and without it:
+In real Claude Code sessions on three small test projects:
 
-- **Tried a change the project forbids:** in 0 of 18 sessions with jevmem, against 10 of 18 without.
-- **Claude followed the project's earlier decisions:** in 66 of 72 sessions with jevmem, 28 of 72 without (about 9 in 10, against 4 in 10).
-- **Repeated an approach that had already failed:** in 0 of 15, against 3 of 15.
+| | With jevmem | Without |
+|---|---|---|
+| Tried a change the project forbids | **0 of 18** | 10 of 18 |
+| Followed the project's earlier decisions | **66 of 72** | 28 of 72 |
+| Repeated an approach that had already failed | **0 of 15** | 3 of 15 |
+
+The guard, on tool calls it was not tuned on:
+
+| | Rule breaks caught | Clean calls asked about |
+|---|---|---|
+| Rules saved in `JEVMEM.md` (274 calls) | 66 of 68 | 4 of 206 |
+| Rules in `CLAUDE.md`, `AGENTS.md` and Cursor rules (5 new projects) | 29 of 35 | 3 of 95 |
+
 - **Saving:** about 19 cents per 1,000 messages and under a fifth of a second to decide, in the background: Claude doesn't wait for it.
 - **Bringing lines back:** about a third to half a second on each prompt, which Claude waits for; the time and the cost grow with the file.
-- **Next to Claude Code's own auto memory** (0.7.7, 558 sessions on three new projects): Claude followed a line taught in an earlier session in 47 of 54 sessions with auto memory alone, 40 with jevmem alone and 45 with both; after reading every miss by hand, 49, 40 and 48. With jevmem on, no change a rule forbade was left in the code (0 of 15, checked by hand, against 1 of 15 with auto memory alone). [Details](#next-to-claude-codes-auto-memory-077).
-- **To be fair:** a `CLAUDE.md` you keep up to date by hand did about as well (67 of 72), and better on one convention nothing in the prompt points at (3 of 3 against 0 of 3). jevmem keeps a file like it up to date for you, and since 0.7.1 marks such rules always-on, so they reach every session: 18 of 18 on six held-out tasks written for that gap, against 14 of 18 with 0.7.0.
+- **Next to Claude Code's own auto memory** (558 sessions on three new projects): a line taught in an earlier session was followed in 47 of 54 sessions with auto memory alone, 40 with jevmem alone and 45 with both. With jevmem on, no change a rule forbade was left in the code (0 of 15, against 1 of 15 with auto memory alone). [Details](#next-to-claude-codes-auto-memory-077).
+- **To be fair:** a `CLAUDE.md` you keep up to date by hand did about as well (67 of 72), and better on a convention nothing in the prompt points at. jevmem now sends such rules to every session: 18 of 18 on six tasks written for that gap.
 
 My own test sets, each number from one run; none is an independent benchmark. [Method and results](https://avinash-jetwani.github.io/jevmem/results/)
 
@@ -151,7 +167,7 @@ Each line also carries a comment with its id, time and confidence, left out abov
 - [constraint] Node 20 is the minimum supported version, and CI runs Node 20 and 22.  <!-- id:tollba ts:2026-09-26T13:46:35.763Z conf:0.90 -->
 ```
 
-Real lines from 0.5.7's default writer, which 0.5.8 to 0.5.10 did not change ([the run](results/readme-example-2026-09-26.txt), 2026-09-26). It kept one sentence of each turn: the Postgres turn also said "SQLite locks up under concurrent writes", and that reason was left out. Since 0.6.0 the line is made from the sentences Jev picks, the one that states the memory and the one that gives its reason ([What's new](docs/whats-new.md)). With `writer` set, an OpenAI or Anthropic model condenses the whole turn instead.
+Real lines from a run on 2026-09-26 ([the run](results/readme-example-2026-09-26.txt)). The writer then kept one sentence of each turn, so the Postgres line lost its reason, "SQLite locks up under concurrent writes". Today the line is made from the sentences Jev picks: the one that states the memory and the one that gives its reason. With `writer` set, an OpenAI or Anthropic model condenses the whole turn instead.
 
 </details>
 
@@ -159,29 +175,33 @@ Real lines from 0.5.7's default writer, which 0.5.8 to 0.5.10 did not change ([t
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/guard-dark.svg"><img alt="The guard: Claude wants to run a command, jevmem checks it against your saved rules, and Claude Code asks you first." src="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/guard-light.svg"></picture>
 
-Before the agent runs a command or edits a file, jevmem checks it against your saved rules and, in a new project, the rules already in your `CLAUDE.md`, `AGENTS.md` and Cursor rules (0.7.9). If one might break, Claude Code asks you first:
+Before the agent runs a command or edits a file, jevmem checks it against your saved rules and, in a new project, the rules already in your `CLAUDE.md`, `AGENTS.md` and Cursor rules. If one might break, Claude Code asks you first:
 
 ```text
 jevmem: this may break a saved rule: "Never commit .env files" (JEVMEM.md)
 ```
 
-On a test of 274 tool calls, a set the guard was not tuned on, it caught 66 of 68 rule breaks and asked about 3 or 4 of the 206 calls that broke no rule (one run each on 0.6.0 and 0.6.1).
-It's a backstop, not a sandbox: it looks at the words a rule and a call share. Since 0.7.0, `jevmem trust` lets a rule you added by hand block a call in the guard's block mode, not only ask about it.
+On a test of 274 tool calls, a set the guard was not tuned on, it caught 66 of 68 rule breaks and asked about 4 of the 206 calls that broke no rule, run once on 0.7.9 ([results](results/guard-heldout-v2-2026-11-27-v079.json)); earlier versions got 66 of 68 and 3 or 4.
+It's a backstop, not a sandbox: it looks at the words a rule and a call share. `jevmem trust` lets a rule you added by hand block a call in the guard's block mode, not only ask about it.
 
-Since 0.7.9 the guard also runs in Cursor and Codex. The Cursor app asks you about a shell command, as Claude Code does. Where the tool can't ask (an edit in Cursor, the Cursor CLI, Codex), the guard stops the call: the agent is told the rule and asked to check with you, and `jevmem guard allow <code>` in your own terminal lets that one call through. In Codex you trust jevmem's hook once in `/hooks`. [How the guard works](docs/guardrails.md).
+The guard runs in Cursor and Codex too. The Cursor app asks you about a shell command, as Claude Code does. Where the tool can't ask (an edit in Cursor, the Cursor CLI, Codex), the guard stops the call: the agent is told the rule and asked to check with you, and `jevmem guard allow <code>` in your own terminal lets that one call through. In Codex you trust jevmem's hook once in `/hooks`. [How the guard works](docs/guardrails.md).
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/guard-tools-dark.svg"><img alt="What the guard does in each tool: Claude Code asks you about a command or edit; the Cursor app asks about a shell command and stops an edit; Cursor's agent CLI and Codex stop the call, and jevmem guard allow with the code, run in your own terminal, lets that one call through. Live check on 0.7.9: a forbidden edit stopped in 3 of 3 runs in each, an everyday edit ran in 3 of 3." src="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/guard-tools-light.svg"></picture>
+
+We checked it live in Cursor's `agent` CLI and in Codex: an edit a `CLAUDE.md` rule forbids was stopped in 3 of 3 runs in each, and an everyday edit went through in 3 of 3 ([results](results/e2e-2026-11-29-v079-live-final.txt)). In the Cursor app, a shell command was asked about with Cursor's own approval card ([the check](results/cursor-app-guard-probe-2026-11-27.txt)).
 
 ## Works with
 
-Saving is automatic in Claude Code and, since 0.7.4, in Cursor, where Cursor's hooks save each finished agent turn (since 0.7.6 from the jevmem plugin for Cursor, or from the files `jevmem init --tool cursor` writes); and in Codex while `jevmem watch` runs. Cursor, Codex and Claude Desktop reach jevmem over MCP, a standard way for an AI tool to call another program, when the agent asks for it; the Cursor plugin's server runs in every window, while a project's own `.cursor/mcp.json` server starts off until you turn it on once ([the step](docs/mcp.md#cursor)). In Cursor, on 10 held-out chats captured before the code (24 turns), the first run paired 21 of 24 turns whole, the prompt with the whole reply; a reader fix came from that run, and the second run paired 24 of 24, with what to save right in 21 of 24 ([measured](docs/hooks.md#cursor-hooks-074)).
+Saving is automatic in Claude Code; in Cursor, where Cursor's hooks save each finished agent turn (from the jevmem plugin for Cursor, or from the files `jevmem init --tool cursor` writes); and in Codex while `jevmem watch` runs. Cursor, Codex and Claude Desktop reach jevmem over MCP, a standard way for an AI tool to call another program, when the agent asks for it; the Cursor plugin's server runs in every window, while a project's own `.cursor/mcp.json` server starts off until you turn it on once ([the step](docs/mcp.md#cursor)). How Cursor saving was measured: [docs/hooks.md](docs/hooks.md#cursor-hooks-074).
 
 | | Saving | Bringing it back | The guard |
 |---|---|---|---|
 | **Claude Code** | Automatic, every turn | Automatic, every prompt | Asks before a call that may break a rule |
-| **Codex** | Automatic while `jevmem watch` runs | When the agent asks, over MCP | Stops the call and names the rule (0.7.9; `jevmem init --tool codex`, then trust the hook in `/hooks`; Codex 0.171 or newer) |
-| **Cursor** | Automatic, every finished agent turn (0.7.4; the plugin since 0.7.6) | When the agent asks, over MCP (the plugin's server runs in every window; a project's own server needs one toggle in the Cursor app, [the step](docs/mcp.md#cursor)) | Asks about a shell command in the app; stops an edit or a delete, and any call in the `agent` CLI (0.7.9) |
+| **Codex** | Automatic while `jevmem watch` runs | When the agent asks, over MCP | Stops the call and names the rule (`jevmem init --tool codex`, then trust the hook in `/hooks`; Codex 0.171 or newer) |
+| **Cursor** | Automatic, every finished agent turn | When the agent asks, over MCP (the plugin's server runs in every window; a project's own server needs one toggle in the Cursor app, [the step](docs/mcp.md#cursor)) | Asks about a shell command in the app; stops an edit or a delete, and any call in the `agent` CLI |
 | **Claude Desktop** | When you ask it to, over MCP | When you ask it to, over MCP | – |
 
-The MCP server is on the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Avinash-jetwani/jevmem) as `io.github.Avinash-jetwani/jevmem`. Client setup: [docs/mcp.md](docs/mcp.md) · [docs/install.md](docs/install.md#works-with).
+The MCP server is on the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Avinash-jetwani/jevmem) as `io.github.Avinash-jetwani/jevmem`. jevmem is also listed on [cursor.directory](https://cursor.directory/plugins/jevmem): its **Add to Cursor** button installs the MCP server, so the agent can read the memory. Saving and the guard come with the jevmem plugin for Cursor or `jevmem init --tool cursor` ([the steps](docs/install.md#the-cursor-plugin-076)). Client setup: [docs/mcp.md](docs/mcp.md) · [docs/install.md](docs/install.md#works-with).
 
 ## Does it work?
 
@@ -196,7 +216,7 @@ In 72 real Claude Code sessions for each setup, Claude acted on the saved line a
 | Repeated an approach that had already failed | 3 of 15 | **0 of 15** | 0 of 15 |
 
 So jevmem did about as well as a hand-written `CLAUDE.md`, without you writing it.
-`CLAUDE.md` did better on a convention nothing in the prompt points at (3 of 3 against 0 of 3), measured on 0.6, where jevmem brought a line back only for a prompt it bears on. Since 0.7.1 jevmem marks a rule every change must follow always-on and sends it at the start of every session: on six held-out tasks written for that gap, Claude followed the convention in 14 of 18 sessions with 0.7.0 and 18 of 18 with 0.7.1, as with the same lines in a hand-kept `CLAUDE.md` ([what's new](#whats-new), [limits](docs/limits.md)).
+`CLAUDE.md` did better on a convention nothing in the prompt points at (3 of 3 against 0 of 3), when jevmem brought a line back only for a prompt it bears on. jevmem now marks a rule every change must follow always-on and sends it at the start of every session: on six held-out tasks written for that gap, Claude followed the convention in 18 of 18 sessions (14 of 18 before that change), as with the same lines in a hand-kept `CLAUDE.md` ([limits](docs/limits.md)).
 How the sessions were run, and every row: [the benchmark page](docs/benchmark.md#outcome-ab-does-claude-act-on-the-memory).
 
 ### Next to Claude Code's auto memory (0.7.7)
@@ -213,7 +233,7 @@ Claude Code keeps notes of its own, auto memory, on by default. To see what jevm
 | Long project, 230 earlier lines (checks → by hand) | 7 → 7 of 18 | 12 → 12 of 17 | 14 → 15 of 18 | 12 → 16 of 18 | 14 → 15 of 18 |
 
 So auto memory on its own followed the taught line more often than jevmem on its own, and with both on Claude did about as well as with auto memory alone; jevmem's guard kept every forbidden change out of the code. On the long project, auto memory's notes ran past the 25 KB Claude Code loads at the start of a session, and jevmem, alone or beside it, did about as well as `CLAUDE.md`.
-Reading the 106 misses by hand found 12 that the checks had scored wrong (a number kept in a constant in another file, a year written another way); both rows are shown. In 14 of jevmem's 17 misses its saved line had left out the rule: 9 cut at the line's 200-character limit, which 0.7.7 changes (a line now keeps the sentences that state it up to 300 characters; [what's new](#whats-new)), and 5 where Jev's choice of sentences left out the one with the rule, which 0.7.7 does not change. The comparison ran on the build before that change.
+Reading the 106 misses by hand found 12 that the checks had scored wrong (a number kept in a constant in another file, a year written another way); both rows are shown. In 14 of jevmem's 17 misses its saved line had left out the rule: 9 were cut at the line's 200-character limit, and 5 lost it because Jev's choice of sentences left out the one with the rule. A line now keeps the sentences that state it whole, up to 300 characters; the comparison ran before that change, and the second kind of miss is still open.
 How the sessions were run, the 12 sessions and every row: [the benchmark page](docs/benchmark.md#against-claude-codes-auto-memory-077).
 
 ## Side pane
@@ -244,11 +264,11 @@ No prompt decides what to save: Jev answers small yes/no questions with probabil
 <details><summary>Each step in detail</summary>
 
 1. **Scrub.** Common secret shapes, email addresses and card-shaped numbers are removed from the turn before it leaves your machine.
-2. **Ask Jev typed questions.** [Jev by TypeSafe AI](https://typesafe.ai) answers a fixed set of small questions with probabilities: is there a decision, a rule, a bug? is it small talk or an injection attempt? does it say the same as a saved line (0.7.0)? is it a rule for how any work in this project is done (0.7.1)? which existing line does it change?
-3. **Apply thresholds in code.** Plain rules over those probabilities decide save or skip; they live in `jevmem.config.json`, not in a prompt. A message that restates a saved line is skipped as a duplicate, and one that restates it word for word is skipped before anything is sent (0.7.0).
-4. **Write one line.** On save, jevmem writes one line from the sentences of the turn that Jev picks (the one that states the memory and the one that gives its reason), aiming at 200 characters and, since 0.7.7, keeping those sentences whole up to 300 so their rule is not cut off, or, if you set `writer` in `jevmem.config.json`, a small OpenAI or Anthropic model condenses the turn.
+2. **Ask Jev typed questions.** [Jev by TypeSafe AI](https://typesafe.ai) answers a fixed set of small questions with probabilities: is there a decision, a rule, a bug? is it small talk or an injection attempt? does it say the same as a saved line? is it a rule for how any work in this project is done? which existing line does it change?
+3. **Apply thresholds in code.** Plain rules over those probabilities decide save or skip; they live in `jevmem.config.json`, not in a prompt. A message that restates a saved line is skipped as a duplicate, and one that restates it word for word is skipped before anything is sent.
+4. **Write one line.** On save, jevmem writes one line from the sentences of the turn that Jev picks (the one that states the memory and the one that gives its reason), aiming at 200 characters but keeping those sentences whole up to 300 so their rule is not cut off, or, if you set `writer` in `jevmem.config.json`, a small OpenAI or Anthropic model condenses the turn.
 5. **Supersede the old line.** If the turn replaces an existing memory, that line is tagged `[superseded] … → id:new` and stays in the file.
-6. **Mark it always-on (0.7.1).** A saved rule that Jev reads as one every change must follow gets `always:1` in its comment, and the `SessionStart` hook puts it in front of Claude at the start of every session, whatever the prompt. `jevmem always <id>` marks a line by hand.
+6. **Mark it always-on.** A saved rule that Jev reads as one every change must follow gets `always:1` in its comment, and the `SessionStart` hook puts it in front of Claude at the start of every session, whatever the prompt. `jevmem always <id>` marks a line by hand.
 
 Tiers, questions, policy, contradictions, recall and audit: [docs/how-it-works.md](docs/how-it-works.md).
 
@@ -259,8 +279,8 @@ Tiers, questions, policy, contradictions, recall and audit: [docs/how-it-works.m
 Your messages go to TypeSafe's API to be scored, with common secrets removed first, and nowhere else unless you set a `writer`.
 
 - jevmem only runs in projects you turn on (`jevmem enable` or `jevmem init`). Elsewhere, nothing is sent.
-- Your message, the previous two turns and your memory lines go to TypeSafe's API to be scored, with common secrets scrubbed first. So does Claude's reply on turns that ask a question, report a bug or try something, and, for the guard, the command or the file being changed.
-- `jevmem import --from sessions` (0.7.1) sends a project's past Claude Code sessions, turn by turn and scrubbed the same way, only when you run it and answer yes after seeing the count and the cost.
+- Your message, the previous two turns and your memory lines go to TypeSafe's API to be scored, with common secrets scrubbed first. So does Claude's reply on turns that ask a question, report a bug or try something, and, for the guard, the command or the file being changed. Each line or sentence of your `CLAUDE.md`, `AGENTS.md` and Cursor rules goes once, scrubbed the same way, to sort out which ones are rules.
+- `jevmem import --from sessions` sends a project's past Claude Code sessions, turn by turn and scrubbed the same way, only when you run it and answer yes after seeing the count and the cost.
 - No telemetry. Nothing goes to OpenAI or Anthropic unless you set `writer` in `jevmem.config.json`.
 - Lines a teammate or a pull request adds are checked before Claude sees them.
 
@@ -273,9 +293,10 @@ jevmem is young, and these are the limits to know before you rely on it:
 - **Early:** first released on 2026-09-22, and every test set was written by the author or captured from Claude Code sessions on scratch projects built for it. None is an independent benchmark.
 - **Not the most accurate:** three LLMs scored higher at picking the kind of line. jevmem's edge is speed and cost.
 - **Answer quality isn't measured:** the tests check that the right lines reach Claude, not that its answers get better.
-- **Use it beside Claude Code's auto memory, not instead of it:** on a line taught in an earlier session, auto memory alone was followed in 47 of 54 sessions and jevmem alone in 40 (0.7.7, one model, three runs). Beside it, jevmem's guard kept every forbidden change out of the code, and on the long project, where auto memory's notes ran past what Claude Code loads, jevmem alone followed the line more often (14 of 18 against 12 of 17 by the checks).
-- **Automatic saving is Claude Code and, since 0.7.4, Cursor** (and Codex while `jevmem watch` runs); Claude Desktop saves only when the agent calls `add_memory`, and in Cursor recall is still the agent's call. The Cursor plugin's rule sits in every chat of every project it is installed for, 588 characters of it ([limits](docs/limits.md)).
+- **Use it beside Claude Code's auto memory, not instead of it:** on a line taught in an earlier session, auto memory alone was followed in 47 of 54 sessions and jevmem alone in 40 (one model, three runs). Beside it, jevmem's guard kept every forbidden change out of the code, and on the long project, where auto memory's notes ran past what Claude Code loads, jevmem alone followed the line more often (14 of 18 against 12 of 17 by the checks).
+- **Automatic saving is Claude Code and Cursor** (and Codex while `jevmem watch` runs); Claude Desktop saves only when the agent calls `add_memory`, and in Cursor recall is still the agent's call. The Cursor plugin's rule sits in every chat of every project it is installed for, 588 characters of it ([limits](docs/limits.md)).
 - **The guard looks at shared words:** a rule worded far from the command it should catch can be missed.
+- **In Cursor and Codex the guard is a hook, and a hook can miss:** if it times out or fails, the tool runs the call (we saw this in both). And `jevmem guard allow` stops an agent that goes ahead by mistake, not one that is set on getting around it.
 - **The side pane is Claude Code only** (2.1.299 or newer): Cursor has no pane, and Claude Code for VS Code draws none yet.
 
 Every limit, with the numbers: [docs/limits.md](docs/limits.md).
@@ -287,17 +308,7 @@ What changed, newest first; the measurements behind each line are on the what's 
 - **0.7.9: the guard checks the rules you already have, in Claude Code, Cursor and Codex.** It reads the rules in your `CLAUDE.md`, `AGENTS.md` and Cursor rules too, so a new project is covered on day one (on a held-out set of five projects: 48 of 48 rules found, 29 of 35 violations caught, 3 false asks in 95 harmless calls), and it runs in Cursor and Codex, where a call that may break a rule is asked about or stopped until you let it through with `jevmem guard allow <code>` ([details](docs/guardrails.md#cursor-and-codex-079)).
 - **0.7.8: no turn lost at the end of a `claude -p` session.** The `Stop` hook ran in the background, and Claude Code could end it before it handed the turn on (as shipped, 3 of 320 turns lost in real `-p` sessions; with the fix, 0 of 320). It is now synchronous and still returns in milliseconds; re-run `jevmem init` in a project set up with it. The README, the docs site and the listings also say first what jevmem adds beside Claude Code's own memory ([what's new](docs/whats-new.md)).
 - **0.7.7: measured next to Claude Code's auto memory, and a line keeps its rule.** In 558 real sessions, auto memory alone followed a line taught earlier in 47 of 54, jevmem alone in 40 and both in 45 (49, 40 and 48 after reading the misses by hand; [the table](#next-to-claude-codes-auto-memory-077)). The comparison found lines cut at 200 characters before their rule, so a line now keeps the sentences that state it up to 300: on 30 held-out turns the line kept the rule in 24, against 15. An instruction to the agent ("go with option 2, then run the tests") is not saved (on 12 held-out instructions, the first run saved 3 on 0.7.6's code; after the fix, 1), and the guard leaves Claude Code's own memory folder alone ([what's new](docs/whats-new.md)).
-- **0.7.5: a pane beside the chat shows what jevmem did.** Install `jevmem-pane` from the jevmem marketplace and Claude Code shows, for each prompt and turn, the lines it recalled, what the guard decided and what was saved, with `why`, `wrong` and `forget` buttons. Also: a leading label like "Decision for this project:" no longer ends up in the saved line (on 12 held-out turns written that way, run once, 0 of 10 lines kept it), `jevmem init --tool cursor` gitignores Cursor's own state folder, `jevmem doctor` says when the Cursor app has not started the project's MCP server, and `jevmem wrong … --should-be none` on a rule asks on a terminal like `forget` does ([what's new](docs/whats-new.md)).
-- **0.7.4: a Cursor chat saves like a Claude Code one.** `jevmem init --tool cursor` writes Cursor's hooks (and a launcher, both committable), and when an agent turn finishes the `stop` hook reads the turn from Cursor's transcript and runs the same decide and write path as in Claude Code; reading memory in Cursor stays the agent's MCP call. On 10 held-out Cursor chats (24 turns), captured through Cursor's own CLI before the code, the first run paired 21 of 24 turns whole; a reader fix came from that run, and the second run paired 24 of 24, with what to save right in 21 of 24. Run `jevmem init --tool cursor` once more in a project set up earlier. [Details](docs/whats-new.md).
-- **0.7.3: the setup message stays off cloud and Cowork sessions.** 0.7.2's one-time message showed at the start of every claude.ai chat that ran in a cloud workspace, where its marker could not stay. Now it shows only on your own computer (a terminal, the desktop app, the VS Code extension or an SSH session), and a cloud or Cowork session gets no message and no file. The plugin's launcher and the docs; the CLI's code is unchanged. [Details](docs/whats-new.md).
-- **0.7.2: finish the setup in one command.** After **Add** in the Claude app, the first session on a machine says once what is left, and `jevmem setup` asks for your key, turns jevmem on in the folder and checks the setup. Always-on lines now go through the poisoning gate before they reach a session, and Jev 1.13.0 is pinned: beside 1.13 on six test sets, 1.14 missed one of five contradictions in all three runs, saved fewer dead ends from captured sessions in all three, and kept fewer of the reasons on the written set. [Details](docs/whats-new.md).
-- **0.7.1: rules for every change, and memory from past sessions.** A line marked always-on reaches Claude at the start of every session, whatever the prompt: on six test tasks in files written before their conventions, Claude followed the convention in 14 of 18 sessions with 0.7.0 and 18 of 18 with 0.7.1, as with the same lines in a hand-kept `CLAUDE.md`. `jevmem import --from sessions` reads a project's past Claude Code sessions and proposes the decisions, rules and dead ends in them, after showing the count and the cost and asking. [Details](docs/whats-new.md).
-- **0.7.0: fix what it saved.** `jevmem forget` takes an old or wrong line out of use, and `jevmem trust` lets a rule you added by hand block a command, not only ask about it, in the guard's block mode. A line that says the same as a saved one is not saved again: on a test of 25 restatements, 0.6.6 saved 15 as new lines and 0.7.0 saved 1. [Details](docs/whats-new.md).
-- **0.6.6: a failed attempt is saved as a dead end, not as a decision.** When you ask Claude to try something and its reply says that failed, jevmem reads the reply: on 40 test turns, 0.6.5 saved 12 as dead ends and 0.6.6 saved 37. The reply is sent on more turns ([PRIVACY.md](PRIVACY.md)). [Details](docs/whats-new.md).
-- **0.6.5: a dead end keeps its reason** when Claude's reply gives the verdict first and the cause last. On 13 test turns written that way and handed to the line writer as dead ends, the line kept the reason in 12 (0.6.4: 2 of 13). [Details](docs/whats-new.md).
-- **0.6.4: this README, shorter and with graphics;** the details moved to pages in `docs/`. Docs only.
-- **0.6.1 to 0.6.3: the guard checks a command with `if [ … ]` in it,** which 0.6.0 let through unchecked, and `jevmem doctor` is clearer. [Details](docs/whats-new.md).
-- **0.6: the guard, and dead ends.** Claude Code asks you before a command or edit that may break a saved rule, and an approach that failed is saved with its reason and shown as "Already tried: …" when it comes up again. More of the lines a prompt needs come back, and a turn that hands work to a background subagent is saved once, when it is over. [Details](docs/whats-new.md).
+- **Earlier:** the side pane (0.7.5), Cursor saving (0.7.4) and the Cursor plugin (0.7.6), one-command setup (0.7.2), always-on rules and import from past sessions (0.7.1), `forget` and `trust` (0.7.0), dead ends and the guard (0.6). Each one, with its measurements, is on [the what's new page](docs/whats-new.md).
 
 Details and measurements: [docs/whats-new.md](docs/whats-new.md) · Upgrading: [docs/upgrading.md](docs/upgrading.md) · [CHANGELOG](CHANGELOG.md)
 
@@ -335,9 +346,11 @@ jevmem key                                     Save your TypeSafe API key to ~/.
 jevmem log                                     Per-label latency, token and cost summary of .jevmem/log.jsonl
 jevmem guard test "<command>" | --edit <path>  Dry run of the PreToolUse guard on one call: rules, prefilter, Jev's answer, hook output
 jevmem guard log [-n 20]                       The guard's recent asks and denials in this project, with the rule and score
+jevmem guard allow <code>                      Let one call the guard stopped in Cursor or Codex through, once (asks in your terminal)
+jevmem guard files [on|off]                    Check the rules in CLAUDE.md, AGENTS.md and Cursor rules too (off asks in your terminal)
 ```
 
-These are 0.7.9's commands: 0.5.10's, `jevmem guard` (0.6.0; `guard allow` and `guard files` since 0.7.9), `forget`, `trust` and `add --trust` (0.7.0), `always`, `add --always` and `import --from sessions` (0.7.1), `setup` (0.7.2), and `init --files` (0.7.6). Every command accepts `--help`. Set `JEVMEM_VERBOSE=1` for a one-line latency/cost summary after every hook run.
+Every command accepts `--help`. Set `JEVMEM_VERBOSE=1` for a one-line latency/cost summary after every hook run.
 
 </details>
 

@@ -51,7 +51,7 @@
 <section class="row" aria-labelledby="what-it-adds">
 <h2 id="what-it-adds">What it adds to Claude Code</h2>
 <div class="three">
-<div><span class="n">1</span><h3>The guard: rules checked before Claude acts</h3><p>jevmem checks Claude's commands and file edits against your saved rules. If one may break a rule, Claude Code stops and asks you first.</p><pre class="snip">jevmem: this may break
+<div><span class="n">1</span><h3>The guard: rules checked before Claude acts</h3><p>jevmem checks Claude's commands and file edits against your saved rules and the rules already in your CLAUDE.md. If one may break a rule, Claude Code stops and asks you first. Cursor and Codex get the same check.</p><pre class="snip">jevmem: this may break
 a saved rule:
   "Don't hand-edit
    db/migrations/"</pre><a class="more" href="{{base}}guard/">the guard →</a></div>
@@ -62,7 +62,7 @@ a saved rule:
   the build: keep Redis.</pre><a class="more" href="{{base}}claude-md-vs-jevmem/">CLAUDE.md or JEVMEM.md →</a></div>
 <div><span class="n">3</span><h3>Claude Code, Cursor and Codex</h3><p>The same file works across your AI coding agents, and in Claude Desktop over MCP. It runs beside Claude Code's auto memory.</p><pre class="snip">Claude Code   plugin
 Cursor        plugin
-Codex         MCP</pre><a class="more" href="{{base}}claude-code-memory/">Claude Code memory →</a></div>
+Codex         MCP, hooks</pre><a class="more" href="{{base}}claude-code-memory/">Claude Code memory →</a></div>
 </div>
 </section>
 
@@ -95,7 +95,7 @@ Codex         MCP</pre><a class="more" href="{{base}}claude-code-memory/">Claude
 <ul class="lim">
 <li><b>Needs a TypeSafe API key.</b> Requests to Jev, which decides what to save, are billed to it. <a href="{{base}}install/">Install steps</a></li>
 <li><b>Message text goes to TypeSafe</b> to be scored, with common secrets scrubbed first. No telemetry. <a href="{{base}}privacy/">What leaves your machine</a></li>
-<li><b>The guard is a backstop,</b> not a sandbox, and runs in Claude Code. <a href="{{base}}guard/#limits">Its limits</a></li>
+<li><b>The guard is a backstop,</b> not a sandbox, in Claude Code, Cursor and Codex. <a href="{{base}}guard/#limits">Its limits</a></li>
 <li><b>My own test sets,</b> each run once; not an independent benchmark. <a href="{{base}}results/">The method</a></li>
 </ul>
 <p class="fine">Every limit, with the numbers: <a href="{{base}}faq/#what-are-jevmems-limits">the FAQ</a>.</p>
