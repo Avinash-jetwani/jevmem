@@ -180,7 +180,8 @@ log   The hook's most recent asks, denials and warnings in this project, newest 
       reason. Read from .jevmem/guard-log.jsonl, which stays on this machine; \`jevmem stats\` counts it.
 allow In Cursor and Codex, where a hook cannot ask, the guard stops a call that may break a rule and gives the agent a
       code (0.7.9). Run this in your own terminal with that code: it shows the call and the rule and asks; a yes lets
-      that exact call through once, within 10 minutes. It needs a terminal, and the guard stops an agent that runs it.
+      that exact call through once, within 10 minutes. It needs a terminal, and the guard asks about (in Cursor and Codex,
+      stops) a call that runs it, directly or through a wrapper; a guardrail against a mistake, not a lock.
 files Whether the guard also checks the rules in CLAUDE.md, .claude/CLAUDE.md, AGENTS.md and .cursor/rules/* (0.7.9;
       guard.files, on in a new project): with no argument, what it found; \`on\` classifies the statements now;
       \`off\` needs a terminal.
@@ -729,7 +730,7 @@ export async function main(argv: string[], ioArg: CliIo = defaultIo, opts: { std
       }
       if (sub === "allow") {
         // 0.7.9: a call the guard stopped in Cursor or Codex, let through once by the user. Only a person at a terminal
-        // can run it (the agents' shells have none), and it asks first.
+        // should run it (the agents' shells had none in every run measured; the tamper check covers the usual wrappers), and it asks first.
         const code = args.shift();
         if (!code || args.length) return fail(usage);
         if (!isTerminal(opts)) return fail("jevmem guard allow: not a terminal, so nothing was changed. Run it in your own terminal: it shows the call and asks first.");

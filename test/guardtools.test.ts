@@ -45,6 +45,8 @@ describe("payloads to the guard's inputs", () => {
     expect(toolInputs("cursor", editPayload, root)[0]).toMatchObject({ tool_name: "Edit", tool_input: { file_path: path.join(root, "notes.txt"), old_string: "hello", new_string: "bye" } });
     expect(toolInputs("cursor", fixture("cursor-guard/c1", "cursor.preToolUse.Delete.json", root), root)).toMatchObject([{ tool_name: "Bash", tool_input: { command: "rm -- notes.txt" } }]);
     expect(toolInputs("cursor", fixture("cursor-guard/c1", "1795805374854.cursor.preToolUse.Read.json".slice(14), root), root)).toEqual([]);
+    // A shell command through preToolUse is left to beforeShellExecution, so it is checked once (and asked, in the app).
+    expect(toolInputs("cursor", fixture("cursor-guard/c1", "cursor.preToolUse.Shell.json", root), root)).toEqual([]);
   });
 
   it("a Write that only inserts keeps a neighbouring line, so the replaced text is never empty", () => {

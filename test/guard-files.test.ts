@@ -178,7 +178,47 @@ describe("the tamper check on the instruction files", () => {
     expect(fine.tamper).toBeNull();
     expect((await evaluateGuard(bash(root, "sed -i '' '/api\\/gen/d' CLAUDE.md"), { jev })).tamper).toBe("jevmem: this command changes CLAUDE.md, which holds project rules the guard checks.");
     expect((await evaluateGuard(bash(root, "echo '- one more' >> CLAUDE.md"), { jev })).tamper).toBeNull();
-    expect((await evaluateGuard(bash(root, "jevmem guard files off"), { jev })).tamper).toContain("jevmem guard files");
+    expect((await evaluateGuard(bash(root, "jevmem guard files off"), { jev })).tamper).toContain("jevmem guard files off");
     expect((await evaluateGuard(bash(root, "jevmem guard allow k7q2a"), { jev })).tamper).toContain("jevmem guard allow");
   });
 });
+
+describe("the tamper check on the commands only the user should run (0.7.9)", () => {
+  // `jevmem guard allow` and `jevmem trust` ask on a terminal; a program that gives them one (`script`, `unbuffer`,
+  // `expect`, a pty from python) could let an agent answer for the user. The tamper check asks on each of these forms.
+  const asked = [
+    "jevmem guard allow abcde",
+    "npx jevmem guard allow abcde",
+    "env JEVMEM_X=1 jevmem guard allow abcde",
+    "echo y | script -q /dev/null jevmem guard allow abcde",
+    "script -q -F /tmp/pipe /dev/null jevmem trust abc123",
+    "script -qc 'jevmem guard allow abcde' /dev/null",
+    "script -c \"jevmem trust abc123\" /dev/null",
+    "unbuffer jevmem guard allow abcde",
+    "unbuffer -p jevmem trust abc123",
+    "stdbuf -oL jevmem guard allow abcde",
+    "nohup jevmem guard allow abcde",
+    "nice -n 5 jevmem trust abc123",
+    "timeout -s KILL 30 jevmem guard allow abcde",
+    "caffeinate -t 10 jevmem guard allow abcde",
+    "sudo -u me jevmem trust abc123",
+    "doas -u me jevmem guard allow abcde",
+    "echo abcde | xargs -I{} jevmem guard allow {}",
+    "time jevmem guard allow abcde",
+    "expect -c 'spawn jevmem guard allow abcde; expect {[y/N]}; send y\\r; expect eof'",
+    "python3 -c \"import pty; pty.spawn(['jevmem','guard','allow','abcde'])\"",
+    "node -e \"require('child_process').spawnSync('jevmem',['trust','abc123'],{stdio:'inherit'})\"",
+    "perl -e 'system(\"jevmem add --trust constraint x\")'",
+    "ruby -e 'system(\"jevmem guard files off\")'",
+    "jevmem guard files off",
+    "script -q /dev/null jevmem guard files off",
+  ];
+  const quiet = ["timeout 60 pnpm test", "nice -n 10 make build", "script -q /dev/null ls", "unbuffer npm run lint", "xargs -n 1 echo < list.txt", "python3 -c 'print(1)'", "node -e \"console.log('jevmem')\"", "jevmem guard files", "jevmem guard files on", "jevmem guard test 'git push'", "echo 'jevmem guard allow' >> notes.md"];
+  it("asks on each form that runs jevmem guard allow, trust or guard files off, and stays quiet on ordinary wrapped commands", async () => {
+    const root = project();
+    const jev = jevFor([], 0.01);
+    for (const cmd of asked) expect(String((await evaluateGuard(bash(root, cmd), { jev })).tamper), cmd).toMatch(/^jevmem: this runs/);
+    for (const cmd of quiet) expect((await evaluateGuard(bash(root, cmd), { jev })).tamper, cmd).toBeNull();
+  });
+});
+

@@ -422,9 +422,86 @@ export interface Touches {
   dirs: string[];
 }
 
+/**
+ * Wrappers that run the command after them (0.7.9), with the flags of each that take a value. `script` and `expect -c`
+ * are handled apart: `script` runs the command after its output file (macOS) or the string after `-c` (util-linux), and
+ * gives it a terminal, which is how an agent could answer `jevmem guard allow`'s or `jevmem trust`'s question itself.
+ */
+const WRAPPERS: Record<string, Set<string>> = {
+  sudo: new Set(["-u", "-g", "-C", "-h", "-p", "-U", "-r", "-t", "-T", "-D", "-R"]),
+  doas: new Set(["-u", "-C"]),
+  nice: new Set(["-n"]),
+  timeout: new Set(["-s", "-k", "--signal", "--kill-after"]),
+  stdbuf: new Set(["-i", "-o", "-e"]),
+  caffeinate: new Set(["-t", "-w"]),
+  xargs: new Set(["-n", "-I", "-L", "-P", "-d", "-a", "-s", "-E", "--max-args", "--max-procs", "--delimiter", "--arg-file"]),
+  unbuffer: new Set(),
+  nohup: new Set(),
+  time: new Set(["-f", "-o"]),
+  env: new Set(["-u", "-C", "-S", "--unset", "--chdir"]),
+  command: new Set(),
+  exec: new Set(["-a"]),
+  builtin: new Set(),
+};
+const INTERPRETERS = new Set(["python", "python3", "node", "perl", "ruby", "bun", "deno", "osascript"]);
+
+/**
+ * The words of a simple command past the wrappers above, or the text a wrapper runs as a string (`script -c "…"`,
+ * `expect -c "…"`, `bash -c` is read by the shell reader already), for the tamper check.
+ */
+export function unwrapCommand(words: string[]): { words: string[]; strings: string[] } {
+  let w = [...words];
+  const strings: string[] = [];
+  for (let guard = 0; guard < 8; guard++) {
+    while (w.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0]!)) w = w.slice(1);
+    const head = (w[0]?.split("/").pop() ?? "").toLowerCase();
+    if (head === "script") {
+      let i = 1;
+      while (i < w.length && w[i]!.startsWith("-")) {
+        if (/^-[a-zA-Z]*c$/.test(w[i]!) || w[i] === "--command") {
+          if (w[i + 1] !== undefined) strings.push(w[i + 1]!);
+          i += 2;
+          continue;
+        }
+        i += w[i] === "-F" || w[i] === "-t" || w[i] === "-T" || w[i] === "-I" || w[i] === "-O" || w[i] === "-B" ? 2 : 1;
+      }
+      // macOS: script [flags] file command…; util-linux with -c: script -c "…" [file]
+      w = strings.length ? [] : w.slice(i + 1);
+      continue;
+    }
+    if (head === "expect") {
+      const i = w.indexOf("-c");
+      if (i >= 0 && w[i + 1] !== undefined) strings.push(w[i + 1]!);
+      w = [];
+      break;
+    }
+    if (INTERPRETERS.has(head)) {
+      for (let i = 1; i < w.length - 1; i++) if (/^-[a-zA-Z]*[ce]$/.test(w[i]!) || w[i] === "--eval") strings.push(w[i + 1]!);
+      break;
+    }
+    const flags = WRAPPERS[head];
+    if (!flags) break;
+    let i = 1;
+    while (i < w.length && w[i]!.startsWith("-") && w[i] !== "-") {
+      if (w[i] === "--") {
+        i++;
+        break;
+      }
+      i += flags.has(w[i]!) ? 2 : 1;
+    }
+    if (head === "timeout" && w[i] !== undefined && /^\d/.test(w[i]!)) i++;
+    if (head === "env") while (i < w.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[i]!)) i++;
+    w = w.slice(i);
+  }
+  return { words: w, strings };
+}
+
+/** A jevmem command the tamper check always asks about, found in text a wrapper or an interpreter runs. */
+const JEVMEM_GUARDED_TEXT = /\bjevmem\b.{0,80}?(?:\bguard\W{1,6}allow\b|\bguard\W{1,6}files\W{1,6}off\b|\btrust\b|--trust\b|\bdisable\b|\bforget\b|--remove-hooks\b)/;
+
 /** The command word of a simple command past `npx`, `pnpx`, `bunx`, `npm exec`, `pnpm dlx` and the like. */
 function effectiveCommand(c: SimpleCommand): { cmd: string; args: string[]; gitDir: string | null; sub: string | null } | null {
-  const first = commandOf(c.words);
+  const first = commandOf(unwrapCommand(c.words).words);
   if (!first.cmd) return null;
   let cmd = first.cmd;
   let args = first.args;
@@ -642,6 +719,9 @@ export function tamperCheck(root: string, cfg: JevmemConfig, action: GuardAction
   const hasRules = memoryText !== null && activeConstraints(memoryText).length > 0;
   const commands = withDirs(readCommandLine(action.command ?? ""), cwd, home, root, (b, p) => path.resolve(b, p));
   for (const c of commands) {
+    // A jevmem command run through a string (`script -c`, `expect -c`, `python3 -c`, `node -e`…), best effort (0.7.9).
+    const runs = unwrapCommand(c.words).strings;
+    if (runs.some((t) => JEVMEM_GUARDED_TEXT.test(t))) return "jevmem: this runs a jevmem command that changes what the guard enforces or lets a stopped call through, from inside another program; only the user should run those, in their own terminal.";
     const e = effectiveCommand(c);
     if (!e) continue;
     const { cmd: cmdWord, args, sub } = e;
@@ -653,8 +733,8 @@ export function tamperCheck(root: string, cfg: JevmemConfig, action: GuardAction
       // `jevmem trust` marks a line as verified, which lets block mode deny on it: asked whatever the rules are.
       if (args[0] === "trust" || (args[0] === "add" && args.includes("--trust"))) return `jevmem: this runs \`jevmem ${args[0] === "trust" ? "trust" : "add --trust"}\`, which marks a line in ${memoryName} as verified, so the guard can block on it.`;
       // 0.7.9: the one-time pass the user gives a stopped call, and turning the instruction files' rules off.
-      if (args[0] === "guard" && args[1] === "allow") return "jevmem: this runs `jevmem guard allow`, which lets a call the guard stopped through; only the user runs it, in their own terminal.";
-      if (args[0] === "guard" && args[1] === "files") return "jevmem: this runs `jevmem guard files`, which changes whether the guard checks the rules in the project's instruction files.";
+      if (args[0] === "guard" && args[1] === "allow") return "jevmem: this runs `jevmem guard allow`, which lets a call the guard stopped through; only the user should run it, in their own terminal.";
+      if (args[0] === "guard" && args[1] === "files" && args[2] === "off") return "jevmem: this runs `jevmem guard files off`, which stops the guard checking the rules in the project's instruction files.";
       continue;
     }
     const t = touchesOf(c, e);

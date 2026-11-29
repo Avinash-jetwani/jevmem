@@ -144,7 +144,9 @@ export function toolInputs(host: GuardHost, payload: any, root: string): GuardIn
     if (event !== "preToolUse") return [];
     const tool = str(payload.tool_name);
     const ti = payload.tool_input ?? {};
-    if (tool === "Shell") return str(ti.command).trim() ? [bash(str(ti.command))] : [];
+    // Shell commands are checked once, in beforeShellExecution (it can ask in the app). A preToolUse for Shell, which the
+    // registered matcher Write|Delete should keep away, gets {} whether or not Cursor honours the matcher.
+    if (tool === "Shell") return [];
     const file = str(ti.file_path);
     if (!file) return [];
     if (tool === "Delete") return [bash(`rm -- ${shq(rel(file))}`)];
