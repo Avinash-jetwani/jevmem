@@ -18,6 +18,10 @@ In Anthropic's Claude plugin directory · On [cursor.directory](https://cursor.d
 [![CI](https://github.com/Avinash-jetwani/jevmem/actions/workflows/ci.yml/badge.svg)](https://github.com/Avinash-jetwani/jevmem/actions/workflows/ci.yml)
 [![M8ven Verified](https://m8ven.ai/badge/mcp/avinash-jetwani/jevmem?variant=verified)](https://m8ven.ai/mcp/avinash-jetwani/jevmem)
 
+<img alt="A real Claude Code session: the project's Cursor rules file says don't run npm install. Asked to add lodash, Claude Code goes to run npm install lodash, and before it runs, the jevmem guard makes Claude Code ask, quoting the rule and the file and line it came from." src="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/guard-demo.gif" width="100%">
+
+A real run on 30 Nov 2026 (jevmem 0.7.10, Claude Code 2.1.330). The rule is only in a Cursor rules file. Claude Code wants to run `npm install`, and the guard asks first, with the rule and where it came from. The wait while Claude Code starts is cut, and long pauses are shortened.
+
 https://github.com/user-attachments/assets/c8a7eced-c427-4ef6-85f2-124eb34ad291
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/rulebook-dark.svg"><img alt="You chat as usual in Claude Code, Cursor or Codex; decisions, rules and failed approaches go to JEVMEM.md in your repo, shared through git; your agents read it; and in Claude Code, Cursor and Codex the guard checks each command and edit against the rules before it runs." src="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/rulebook-light.svg"></picture>
