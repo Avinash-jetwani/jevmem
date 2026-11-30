@@ -11,7 +11,7 @@ A fix to the guard's tamper check, which asked about read-only commands, and the
 - **`find . -delete` and `find . -exec rm {} +` are asked about.** Before, `find` counted only the words it named, so `find .jevmem -delete` asked but `find . -name '*.json' -delete` did not. Now a `find` that deletes, or runs a command that is not a known reader, changes everything under the folders it names, as `rm -r` does. `find -fprint file` and `tree -o file` change the file named.
 
 ### Changed
-- **The npm page shows the README with four real guard runs** (merged after 0.7.10 was published): a Cursor rule that stops a delete of `uploads/`, `npm install` against a pnpm rule, an edit of `.env`, and a rule learned from chat.
+- **The npm page shows the README with four real guard runs** (merged after 0.7.10 was published): a Cursor rule that stops a delete of `uploads/`, `npm install` against a pnpm rule, an edit of `.env`, and a rule learned from chat. The page loads them from GitHub; the package leaves the GIFs out (`docs/img/guard-runs/`, 7.4 MB), so an install stays the size it was.
 
 ### Checked
 - **Tests**: the command from the recording and 14 others (readers that must pass, `find`, `tree` and `du` forms that must ask).
