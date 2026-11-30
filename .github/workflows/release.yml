@@ -76,6 +76,9 @@ jobs:
 
   directory:
     needs: publish
+    # Set the repository variable DIRECTORY_HOLD to "true" to release to npm without moving the `directory` branch
+    # (a new plugin version there replaces the one under review, as during an appeal).
+    if: vars.DIRECTORY_HOLD != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write # push the directory branch (fast-forward only)
