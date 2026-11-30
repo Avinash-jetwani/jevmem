@@ -2,6 +2,11 @@
 
 # What's new
 
+**What's new in 0.7.11** (2026-11-30; [CHANGELOG](../CHANGELOG.md#0711---2026-11-30)): the guard stops asking about commands that only read.
+
+- **The tamper check no longer asks about a read-only command.** `du -sh .[!.]* *` was asked about as a change to `jevmem.config.json`, because `du` was not a known reader and `*` matches the file. `du`, `df`, `find` (when it only lists), `tree`, `zcat`, `sha512sum` and a few others are known readers now.
+- **`find . -delete` is asked about.** A `find` that deletes, or runs a command that writes, now counts as changing everything under the folders it names, as `rm -r` does. Before, only `find .jevmem -delete` was asked about.
+
 **What's new in 0.7.10** (2026-11-30; [CHANGELOG](../CHANGELOG.md#0710---2026-11-30)): the Claude Code plugin's launcher, rewritten to the Claude plugin directory's checks, and a shorter README.
 
 - **The plugin's launcher hands the guard's answer to Claude Code only when it asks, stops the call or adds a note.** The CLI never answered any other way; now the plugin's own text shows it, which is what the Claude plugin directory reads. It refused 0.7.9 on two findings, that the hook could approve tool calls and that the launcher forwarded a credential (it read `$PWD` as a password variable); on this build both are gone as refusals, and what is left is refused for every organization that is not Verified, so the directory still lists 0.7.6. Nothing changes in what jevmem saves, recalls or guards. *On the final build, the full end-to-end gate passed 60 of 60 scenario runs in 183 real Claude Code sessions ([results](../results/e2e-2026-11-30-v0710-full.txt)).*

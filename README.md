@@ -302,9 +302,9 @@ Every limit, with the numbers: [docs/limits.md](docs/limits.md).
 
 ## What's new
 
+- **0.7.11:** the guard no longer asks about read-only commands such as `du -sh *` or `find . -name '*.json'`, and asks about `find . -delete`.
 - **0.7.10:** the Claude Code plugin's launcher, rewritten to the Claude plugin directory's checks, and this shorter README. Nothing changes in what jevmem saves, recalls or guards.
 - **0.7.9:** the guard checks the rules already in your `CLAUDE.md`, `AGENTS.md` and Cursor rules, and runs in Cursor and Codex too ([the guard in Cursor and Codex](docs/guardrails.md#cursor-and-codex-079)).
-- **0.7.8:** no turn is lost at the end of a `claude -p` session. If you set a project up with `jevmem init`, run it again there.
 
 Every version, with what was measured: [docs/whats-new.md](docs/whats-new.md) · Upgrading: [docs/upgrading.md](docs/upgrading.md) · [CHANGELOG](CHANGELOG.md)
 

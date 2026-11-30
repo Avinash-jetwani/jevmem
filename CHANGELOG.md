@@ -2,6 +2,20 @@
 
 All notable changes to Jevmem are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.7.11] - 2026-11-30
+
+A fix to the guard's tamper check, which asked about read-only commands, and the README with four recorded guard runs on the npm page. Upgrade with `npm install -g jevmem@latest`, and with the plugin from jevmem's marketplace, `claude plugin update jevmem@jevmem` (or `/plugin`).
+
+### Fixed
+- **The tamper check no longer asks about a command that only reads** ([docs/guardrails.md](docs/guardrails.md)). `du -sh .[!.]* *`, run by Claude Code while we recorded the README's guard runs on 2026-11-30, was asked about as a change to `jevmem.config.json`: `du` was not in the list of known readers, so every file it named counted as written, and `*` matches `jevmem.config.json`. `du`, `df`, `sha224sum`, `sha384sum`, `sha512sum`, `b2sum`, `zcat`, `zgrep` and the other `z` readers, `whoami`, `id`, `uname`, `hostname`, `printenv`, `locale` and `lsof` are now known readers. `find` reads unless it deletes or runs a command on what it finds that is not a known reader (`-exec grep … {} +` reads), and `tree` reads unless `-o` names a file.
+- **`find . -delete` and `find . -exec rm {} +` are asked about.** Before, `find` counted only the words it named, so `find .jevmem -delete` asked but `find . -name '*.json' -delete` did not. Now a `find` that deletes, or runs a command that is not a known reader, changes everything under the folders it names, as `rm -r` does. `find -fprint file` and `tree -o file` change the file named.
+
+### Changed
+- **The npm page shows the README with four real guard runs** (merged after 0.7.10 was published): a Cursor rule that stops a delete of `uploads/`, `npm install` against a pnpm rule, an edit of `.env`, and a rule learned from chat.
+
+### Checked
+- **Tests**: the command from the recording and 14 others (readers that must pass, `find`, `tree` and `du` forms that must ask).
+
 ## [0.7.10] - 2026-11-30
 
 The Claude Code plugin's launcher, rewritten to the Claude plugin directory's checks, and the README and site reworked. Nothing changes in what jevmem saves, recalls or guards. Upgrade with `npm install -g jevmem@latest`, and with the plugin from jevmem's marketplace, `claude plugin update jevmem@jevmem` (or `/plugin`).
