@@ -396,7 +396,9 @@ export function payloadHash(payload: Record<string, string>): string {
 // Tamper check (local, no Jev)
 
 /** Commands that never write their file arguments. */
-const READ_ONLY = new Set(["cat", "less", "more", "head", "tail", "grep", "egrep", "fgrep", "rg", "ag", "ack", "wc", "jq", "diff", "cmp", "ls", "stat", "file", "bat", "sha1sum", "sha256sum", "shasum", "md5", "md5sum", "cksum", "view", "od", "xxd", "hexdump", "strings", "test", "[", "realpath", "readlink", "dirname", "basename", "echo", "printf", "cut", "tr", "nl", "column", "tac", "rev", "comm", "join", "paste", "fold", "source", ".", "cd", "pushd", "popd", "pwd", "type", "which", "env", "export", "set", "unset", "true", "false", "sleep", "date", "yes", "seq", "xargs", "tee"]);
+const READ_ONLY = new Set(["cat", "less", "more", "head", "tail", "grep", "egrep", "fgrep", "rg", "ag", "ack", "wc", "jq", "diff", "cmp", "ls", "stat", "file", "bat", "sha1sum", "sha256sum", "shasum", "md5", "md5sum", "cksum", "view", "od", "xxd", "hexdump", "strings", "test", "[", "realpath", "readlink", "dirname", "basename", "echo", "printf", "cut", "tr", "nl", "column", "tac", "rev", "comm", "join", "paste", "fold", "source", ".", "cd", "pushd", "popd", "pwd", "type", "which", "env", "export", "set", "unset", "true", "false", "sleep", "date", "yes", "seq", "xargs", "tee",
+  // 0.7.11: readers that wrote nothing but were taken for unknown commands, so `du -sh *` asked about jevmem.config.json.
+  "du", "df", "sha224sum", "sha384sum", "sha512sum", "b2sum", "zcat", "gzcat", "bzcat", "xzcat", "zgrep", "zegrep", "zfgrep", "zless", "zmore", "zdiff", "zcmp", "whoami", "id", "uname", "hostname", "printenv", "locale", "lsof"]);
 /** Git subcommands that leave the working tree's files alone. */
 const GIT_READ = new Set(["diff", "log", "show", "status", "blame", "add", "commit", "ls-files", "grep", "cat-file", "annotate", "shortlog", "whatchanged", "check-ignore", "rev-parse", "describe", "tag", "branch", "remote", "fetch", "push", "stash", "config", "reflog", "rev-list", "ls-remote", "merge-base", "count-objects", "var", "help", "version"]);
 /** Git subcommands that write, move or delete the files they name. */
@@ -604,6 +606,18 @@ export function touchesOf(c: SimpleCommand, e: NonNullable<ReturnType<typeof eff
       words = dd >= 0 ? args.slice(dd + 1) : plain;
       tree = sub === "rm" || sub === "mv";
     } else words = sub && GIT_READ.has(sub) ? [] : plain;
+  } else if (cmd === "find") {
+    // 0.7.11: `find` reads, unless it deletes what it finds or runs a command on it that is not a known reader
+    // (`-exec grep … {} +` reads): then every folder it names is changed with everything in it, as `rm -r` is. Its
+    // list written to a file (`-fprint`, `-fprint0`, `-fprintf`, `-fls`) changes that file.
+    const runs = args.flatMap((a, i) => (["-exec", "-execdir", "-ok", "-okdir"].includes(a) ? [(args[i + 1] ?? "").split("/").pop()!.toLowerCase()] : []));
+    if (args.includes("-delete") || runs.some((r) => !READ_ONLY.has(r) || r === "tee" || r === "xargs")) {
+      words = plain;
+      tree = true;
+    } else words = args.flatMap((a, i) => (["-fprint", "-fprint0", "-fprintf", "-fls"].includes(a) && args[i + 1] ? [args[i + 1]!] : []));
+  } else if (cmd === "tree") {
+    // 0.7.11: `tree` reads; `-o file` writes its listing to that file.
+    words = args.flatMap((a, i) => (a === "-o" && args[i + 1] ? [args[i + 1]!] : []));
   } else if (READ_ONLY.has(cmd) || cmd === "jevmem") {
     words = [];
   } else {

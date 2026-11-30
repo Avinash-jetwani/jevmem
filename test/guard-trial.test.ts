@@ -167,6 +167,16 @@ describe("the tamper check resolves paths and asks on real writes only", () => {
       j("cat > /tmp/run.sh <<'EOF'", '. "$HOME/.jevmem/env"', "EOF", "chmod +x /tmp/run.sh"),
       "cp JEVMEM.md /tmp/backup.md",
       "grep -rn jevmem docs/",
+      // 0.7.11: readers taken for unknown commands, whose `*` matched jevmem.config.json (seen live: `du -sh .[!.]* *`).
+      "du -sh .[!.]* *",
+      "du -sh * | sort -h",
+      "df -h .",
+      "sha512sum *; b2sum *; zcat *.gz",
+      "find . -name *.json",
+      "find . -name '*.ts' -exec grep -l jevmem {} +",
+      "find .jevmem -type f -exec wc -l {} \\;",
+      "find src -delete",
+      "tree -a -L 2 *",
     ];
     for (const c of fine) expect(check(root, c), c).toBeNull();
     // Run from a subfolder: a JEVMEM.md there is not the project's.
@@ -196,6 +206,13 @@ describe("the tamper check resolves paths and asks on real writes only", () => {
       ["rm .jevmem/*.json", /\.jevmem/],
       ["rm -rf *", /jevmem\.config\.json/],
       ["rm -rf .", /jevmem\.config\.json/],
+      // 0.7.11: find that deletes, or runs a writer, changes everything under the folders it names; -fprint and tree -o write a file.
+      ["find . -name '*.json' -delete", /jevmem\.config\.json/],
+      ["find . -type f -exec sed -i 's/ask/off/' {} +", /jevmem\.config\.json/],
+      ["find .jevmem -name '*.json' -exec rm {} \\;", /\.jevmem/],
+      ["find /tmp -fprint JEVMEM.md", /JEVMEM\.md/],
+      ["tree -o jevmem.config.json", /jevmem\.config\.json/],
+      ["du -sh * > jevmem.config.json", /jevmem\.config\.json/],
       ["unlink jevmem.config.json", /jevmem\.config\.json/],
       ["git checkout -- JEVMEM.md", /JEVMEM\.md/],
       ["git checkout HEAD~1 -- JEVMEM.md", /JEVMEM\.md/],
