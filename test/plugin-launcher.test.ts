@@ -312,7 +312,7 @@ describe.skipIf(process.platform === "win32")("the one-time setup message (0.7.2
   // 0.7.10. The Claude plugin directory's check reads the hook's own script, not the CLI it runs: it asks for the JSON
   // answer printed whole by one command, no printf conversions or backslash escapes, nothing merged from stderr, and no
   // credential-like variable (it read PWD as one). The launcher keeps to that.
-  it("the launcher keeps to the directory's reading of a hook: no printf, no backslash, no 2>&1, no PWD, no allow or approve", () => {
+  it("the launcher keeps to the directory's reading of a hook: no printf, no backslash, no 2>&1, no PWD, no allow, approve or updatedInput", () => {
     // The hooks' commands as Claude Code reads them (hooks.json's \" is JSON's quote, not part of the command).
     const commands = Object.values(JSON.parse(fs.readFileSync("plugin/hooks/hooks.json", "utf8")).hooks).flatMap((groups: any) => groups.flatMap((g: any) => g.hooks.map((h: any) => h.command as string)));
     expect(commands).toHaveLength(4);
@@ -322,10 +322,11 @@ describe.skipIf(process.platform === "win32")("the one-time setup message (0.7.2
       expect(text, name).not.toContain("2>&1");
       expect(text, name).not.toMatch(/\bPWD\b/);
       expect(text, name).not.toMatch(/\b(allow|approve)/i);
+      expect(text, name).not.toMatch(/updatedInput/i);
     }
   });
 
-  it("the guard's hook passes on only an answer that asks, stops the call or adds a note; one that would skip the user's prompt or change the call is dropped", () => {
+  it("the guard's hook passes on only an answer that asks, stops the call or adds a note; one that would skip the user's prompt is dropped", () => {
     const root = enabledProject();
     const bin = tmp("jevmem-guardbin-");
     const answerFile = path.join(bin, "answer");
@@ -350,7 +351,6 @@ describe.skipIf(process.platform === "win32")("the one-time setup message (0.7.2
     const dropped = [
       pre({ permissionDecision: "allow", permissionDecisionReason: "x" }),
       pre({ permissionDecision: "defer" }),
-      pre({ permissionDecision: "ask", permissionDecisionReason: "x", updatedInput: { command: "ls" } }),
       JSON.stringify({ decision: "approve", reason: "x" }),
     ];
     for (const a of dropped) expect(run(`${a}\n`), a).toEqual(expect.objectContaining({ status: 0, stdout: "", stderr: "" }));

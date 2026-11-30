@@ -276,14 +276,14 @@ if [ "$detach" -eq 1 ]; then
   fi
   exit 0
 fi
-# The guard (PreToolUse): the CLI's answer goes to Claude Code only when it asks the user or stops the call, or when
-# it only adds a note for Claude. An answer with any other permissionDecision or decision, or with an updatedInput (a
-# changed call), is dropped, and the call goes on to Claude Code's own permission prompt as if the guard had said
-# nothing. src/guardrail.ts never writes such an answer; this keeps that true in the plugin itself, where it can be read.
+# The guard (PreToolUse): the CLI's answer goes to Claude Code only when its permissionDecision is ask or deny (or its
+# older decision field is block), or when it has neither and only adds a note for Claude. Any other answer is dropped,
+# and the call goes on to Claude Code's own permission prompt as if the guard had said nothing. src/guardrail.ts never
+# writes another, and its answer holds only hookEventName, permissionDecision, permissionDecisionReason and
+# additionalContext, so it never changes the call either; this keeps the first part true in the plugin itself.
 if [ "$guard" -eq 1 ]; then
   answer="$(cli_run "$@")"
   [ -n "$answer" ] || exit 0
-  case "$answer" in *'"updatedInput"'*) exit 0 ;; esac
   case "$answer" in
     *'"permissionDecision"'*)
       decision=${answer#*'"permissionDecision"'}
