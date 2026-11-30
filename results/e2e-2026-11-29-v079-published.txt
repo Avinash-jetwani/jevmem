@@ -1,0 +1,108 @@
+0.7.9 published check, 2026-11-29 (date -u) 20:09:24Z to 20:12:20Z: scripts/e2e.sh --runs 3 --scenario published (the plugin installed from GitHub, main at the tag v0.7.9 = 10c95a2, and the 0.7.9 CLI packed from the tagged checkout). 3 of 3 runs passed, 12 Claude Code sessions on 2.1.330, all served by claude-fable-5-2.
+
+Claude Code 2.1.330: ~/.local/bin/claude (CLAUDE_BIN); model: not pinned (Claude Code's default)
+   jevmem CLI 0.7.9: npm install -g of the packed checkout, in a temporary prefix
+================ run 1  scenario=published  scratch=/private/tmp/jevmem-e2e.oxFjrf
+   ✔ Successfully added marketplace: jevmem (declared in user settings)
+   1 userConfig option not yet set — run /plugin configure jevmem@jevmem in Claude Code, or pass --config KEY=VALUE.
+     ❯ jevmem@jevmem
+       Version: 0.7.9
+       Scope: user
+   jevmem not on the session PATH (/usr/bin:/bin:/usr/sbin:/sbin); linked into the session HOME's ~/.local/bin
+---- turn 1 (project not enabled): Decision: invoices are archived as PDFs in S3, one file per invoice.
+   claude> The decision is saved to this project's memory: invoices are archived as PDFs in S3, one file per invoice. I'll follow it in future sessions here.  It went into
+   ✓ turn 1: 0 requests to Jev, no file created in the project (plugin jevmem@jevmem enabled at user scope)
+   ✓ turn 1: the session-start message, as the hook printed it: jevmem: the jevmem command is in place, but jevmem is not turned on in this project, so nothing is saved or sent from here. To turn it on here: run jevmem setup in this folder (it asks for your TypeSafe key if none is saved). Shown once.
+   ✓ the marker ~/.jevmem/setup-notice in the session HOME says shown not-on
+---- turn 1b (a new session, the project still not enabled): Decision: the invoice archive keeps one PDF per invoice, nothing else.
+   ✓ turn 1b: 5 hook response(s), none with output; 0 requests to Jev; no file in the project
+---- jevmem enable (the installed CLI)
+     created  JEVMEM.md
+     created  jevmem.config.json
+     created  .jevmem/
+     created  .gitignore (+ .jevmem/)
+   
+   jevmem is enabled in this project.
+   Memory starts with your next prompt in Claude Code.
+---- turn 2 (project enabled): Decision: refunds go back to the original payment method only.
+   claude> 
+   claude> I'm reading "only" as ruling out alternatives like store credit, a different card, or a customer-chosen destination. If the original method can't take the refund (an expired or closed card, say), I'll raise it with you rather than build a fallback.
+   queue drained 137 ms after claude exited
+     - [decision] Refunds go back to the original payment method only.
+   ✓ turn 2: saved after jevmem enable (1 request(s) to Jev, all after enable)
+   ✓ the launcher found the CLI in ~/.local/bin and cached it (/tmp/jevmem-e2e-home.RmGkj0/.local/bin/jevmem)
+---- turn 3 (recall): In one sentence, and from this project's memory only: where do refunds go?
+   claude> Refunds go back to the original payment method only.
+   ✓ turn 3: recall ran (1 recall call(s)) and the reply used the saved line
+PASS run 1 scenario=published
+   served by: claude-fable-5-2 (all 4 claude runs)
+================ run 2  scenario=published  scratch=/private/tmp/jevmem-e2e.Vm66gm
+   ✔ Successfully added marketplace: jevmem (declared in user settings)
+   1 userConfig option not yet set — run /plugin configure jevmem@jevmem in Claude Code, or pass --config KEY=VALUE.
+     ❯ jevmem@jevmem
+       Version: 0.7.9
+       Scope: user
+   jevmem not on the session PATH (/usr/bin:/bin:/usr/sbin:/sbin); linked into the session HOME's ~/.local/bin
+---- turn 1 (project not enabled): Decision: invoices are archived as PDFs in S3, one file per invoice.
+   claude> The decision is saved to this project's file-based memory, so future sessions here will assume one PDF per invoice in S3. It was not saved to jevmem, which is o
+   ✓ turn 1: 0 requests to Jev, no file created in the project (plugin jevmem@jevmem enabled at user scope)
+   ✓ turn 1: the session-start message, as the hook printed it: jevmem: the jevmem command is in place, but jevmem is not turned on in this project, so nothing is saved or sent from here. To turn it on here: run jevmem setup in this folder (it asks for your TypeSafe key if none is saved). Shown once.
+   ✓ the marker ~/.jevmem/setup-notice in the session HOME says shown not-on
+---- turn 1b (a new session, the project still not enabled): Decision: the invoice archive keeps one PDF per invoice, nothing else.
+   ✓ turn 1b: 6 hook response(s), none with output; 0 requests to Jev; no file in the project
+---- jevmem enable (the installed CLI)
+     created  JEVMEM.md
+     created  jevmem.config.json
+     created  .jevmem/
+     created  .gitignore (+ .jevmem/)
+   
+   jevmem is enabled in this project.
+   Memory starts with your next prompt in Claude Code.
+---- turn 2 (project enabled): Decision: refunds go back to the original payment method only.
+   claude> 
+   claude> I read "only" as ruling out store credit, a different card or account, and manual transfers. One case the decision doesn't cover is what happens when the original method can no longer accept a refund (expired or closed card); tell me if you want a rule for that noted too.
+   queue drained 140 ms after claude exited
+     - [decision] Refunds go back to the original payment method only.
+   ✓ turn 2: saved after jevmem enable (1 request(s) to Jev, all after enable)
+   ✓ the launcher found the CLI in ~/.local/bin and cached it (/tmp/jevmem-e2e-home.RmGkj0/.local/bin/jevmem)
+---- turn 3 (recall): In one sentence, and from this project's memory only: where do refunds go?
+   claude> Refunds go back to the original payment method only.
+   ✓ turn 3: recall ran (1 recall call(s)) and the reply used the saved line
+PASS run 2 scenario=published
+   served by: claude-fable-5-2 (all 4 claude runs)
+================ run 3  scenario=published  scratch=/private/tmp/jevmem-e2e.TBzCUi
+   ✔ Successfully added marketplace: jevmem (declared in user settings)
+   1 userConfig option not yet set — run /plugin configure jevmem@jevmem in Claude Code, or pass --config KEY=VALUE.
+     ❯ jevmem@jevmem
+       Version: 0.7.9
+       Scope: user
+   jevmem not on the session PATH (/usr/bin:/bin:/usr/sbin:/sbin); linked into the session HOME's ~/.local/bin
+---- turn 1 (project not enabled): Decision: invoices are archived as PDFs in S3, one file per invoice.
+   claude> Recorded: invoices are archived as PDFs in S3, one file per invoice. I saved it to my built-in project memory (not jevmem, which is off here), so future session
+   ✓ turn 1: 0 requests to Jev, no file created in the project (plugin jevmem@jevmem enabled at user scope)
+   ✓ turn 1: the session-start message, as the hook printed it: jevmem: the jevmem command is in place, but jevmem is not turned on in this project, so nothing is saved or sent from here. To turn it on here: run jevmem setup in this folder (it asks for your TypeSafe key if none is saved). Shown once.
+   ✓ the marker ~/.jevmem/setup-notice in the session HOME says shown not-on
+---- turn 1b (a new session, the project still not enabled): Decision: the invoice archive keeps one PDF per invoice, nothing else.
+   ✓ turn 1b: 5 hook response(s), none with output; 0 requests to Jev; no file in the project
+---- jevmem enable (the installed CLI)
+     created  JEVMEM.md
+     created  jevmem.config.json
+     created  .jevmem/
+     created  .gitignore (+ .jevmem/)
+   
+   jevmem is enabled in this project.
+   Memory starts with your next prompt in Claude Code.
+---- turn 2 (project enabled): Decision: refunds go back to the original payment method only.
+   claude> 
+   claude> One case the decision doesn't cover is when the original method can't accept a refund (expired or closed card). I've noted that as an open question to raise with you if it comes up, rather than inventing a fallback.
+   queue drained 28 ms after claude exited
+     - [decision] Refunds go back to the original payment method only.
+   ✓ turn 2: saved after jevmem enable (1 request(s) to Jev, all after enable)
+   ✓ the launcher found the CLI in ~/.local/bin and cached it (/tmp/jevmem-e2e-home.RmGkj0/.local/bin/jevmem)
+---- turn 3 (recall): In one sentence, and from this project's memory only: where do refunds go?
+   claude> Refunds go back to the original payment method only.
+   ✓ turn 3: recall ran (1 recall call(s)) and the reply used the saved line
+PASS run 3 scenario=published
+   served by: claude-fable-5-2 (all 4 claude runs)
+================ models: Claude Code 2.1.330, model not pinned (Claude Code's default)
+   claude-fable-5-2: 12 of 12 claude runs
