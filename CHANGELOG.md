@@ -12,7 +12,9 @@ The Claude Code plugin's launcher, rewritten to the Claude plugin directory's ch
 
 ### Checked
 - **The Claude plugin directory's validator on the plugin folder of this branch** (2026-11-30, run by the owner without submitting): the credential finding is gone, and the approval finding is no longer a refusal: the directory now lists the guard's hook as one a reviewer reads, since its answer is computed when it runs. What is left is refused for every organization that is not Verified (hooks of type command, an MCP server that runs on the user's computer, shell scripts), so the directory still lists 0.7.6.
+- **The full end-to-end gate on the final build** (2026-11-30, c66feb8, [results](results/e2e-2026-11-30-v0710-full.txt)): 60 of 60 scenario runs passed, the plugin's scenarios (`plugin`, `dormant`, `nocli`, `nokey`, `setup`) among them on the new launcher, 183 real Claude Code sessions on 2.1.330, served by Claude Code's default model (`claude-fable-5-2` in 171, `claude-sonnet-5-5` in 12).
 - **Tests**: the launcher's text and `hooks.json`'s commands hold none of what the check reads, and the guard's filter, run with a stand-in CLI, keeps ask, deny, block and a note and drops every other answer.
+- **0.7.9's published live check** (2026-11-29, [results](results/e2e-2026-11-29-v079-published.txt)): the plugin installed from GitHub at the tag and the 0.7.9 CLI, 3 of 3 runs, 12 Claude Code sessions on 2.1.330.
 
 ## [0.7.9] - 2026-11-29
 
