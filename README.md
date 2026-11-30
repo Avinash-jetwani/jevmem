@@ -18,9 +18,9 @@ In Anthropic's Claude plugin directory · On [cursor.directory](https://cursor.d
 [![CI](https://github.com/Avinash-jetwani/jevmem/actions/workflows/ci.yml/badge.svg)](https://github.com/Avinash-jetwani/jevmem/actions/workflows/ci.yml)
 [![M8ven Verified](https://m8ven.ai/badge/mcp/avinash-jetwani/jevmem?variant=verified)](https://m8ven.ai/mcp/avinash-jetwani/jevmem)
 
-<img alt="A real Claude Code session: the project's Cursor rules file says don't run npm install. Asked to add lodash, Claude Code goes to run npm install lodash, and before it runs, the jevmem guard makes Claude Code ask, quoting the rule and the file and line it came from." src="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/guard-demo.gif" width="100%">
+<img alt="A real Claude Code session. A teammate's rule in Cursor's rules file says never delete public/uploads/, because it holds users' photos. Asked to free up disk space, Claude Code goes to run rm -rf on public/uploads, and before it runs, jevmem makes Claude Code stop and ask, quoting the rule and the file it came from. The answer is no, and nothing is deleted." src="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/guard-runs/uploads.gif" width="100%">
 
-A real run on 30 Nov 2026 (jevmem 0.7.10, Claude Code 2.1.330). The rule is only in a Cursor rules file. Claude Code wants to run `npm install`, and the guard asks first, with the rule and where it came from. The wait while Claude Code starts is cut, and long pauses are shortened.
+A real run on 30 Nov 2026 (jevmem 0.7.10, Claude Code 2.1.330). The rule is only in a Cursor rules file, and Claude Code still stops before the delete. The steps above the window are ours; the terminal is as recorded, with the start-up wait cut and long pauses shortened. [Three more real runs](#see-it-in-real-runs).
 
 https://github.com/user-attachments/assets/c8a7eced-c427-4ef6-85f2-124eb34ad291
 
@@ -50,6 +50,30 @@ The guard checks the agent's commands, file edits and file writes in Claude Code
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/guard-files-dark.svg"><img alt="The rules already in your CLAUDE.md, AGENTS.md and Cursor rules: jevmem setup picks out the rules once (48 of 48 found, 7 of 93 others taken for rules), then the guard checks each call against them and names the file and line (29 of 35 rule breaks caught, 3 of 95 clean calls asked about), on a held-out set of 5 new projects, 0.7.9." src="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/guard-files-light.svg"></picture>
 
 The numbers in the picture come from 5 new projects written for this test before any model saw them, run once ([results](results/guard-files-heldout-2026-11-27.json)). Each line or sentence is asked about once and the answer is cached, so an unchanged file costs nothing more; the 103 in our four dev projects cost $0.0015 together ([cost](docs/cost.md)).
+
+#### See it in real runs
+
+Each one is a real Claude Code session in a throwaway folder, recorded on 30 Nov 2026 with jevmem 0.7.10 and Claude Code 2.1.330. The steps above each window are ours. The terminal is as recorded; the start-up wait is cut, long pauses are shortened, and spans marked "sped up" play faster.
+
+<details><summary><b>A teammate's Cursor rule stops <code>npm install</code></b>: Claude Code picks npm on its own, the rule says pnpm.</summary>
+
+<img alt="A real Claude Code session. The Cursor rules file says don't run npm install. Asked to add lodash, Claude Code goes to run npm install lodash; jevmem makes Claude Code ask first, quoting the rule and the file and line it came from. The answer is no and npm never runs." src="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/guard-runs/npm-install.gif" width="100%">
+
+</details>
+
+<details><summary><b>An edit to <code>.env</code></b>: Claude Code asks before the edit, and <code>jevmem guard log</code> shows which rule it matched.</summary>
+
+<img alt="A real Claude Code session. The Cursor rules file says never edit .env because it points at the live database. Asked to point the app at a local API, Claude Code goes to edit .env and asks first. After saying no, jevmem guard log shows the ask and the rule it matched." src="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/guard-runs/env-file.gif" width="100%">
+
+</details>
+
+<details><summary><b>A rule you said in chat, kept for later</b>: you state a rule, jevmem saves it to JEVMEM.md, and in a new session the guard asks before a hand-edit that breaks it.</summary>
+
+<img alt="Two real Claude Code sessions. In the first, the user says never hand-edit files in db/migrations; jevmem list then shows it saved as a constraint in JEVMEM.md. In a new session the user asks for a quick schema change, Claude Code goes to edit db/migrations/001_init.sql and asks first; jevmem guard log shows the saved rule it matched." src="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/guard-runs/learned-rule.gif" width="100%">
+
+</details>
+
+In Claude Code, the question for a command shows jevmem's reason. For a file edit, Claude Code's edit box shows only the change, so the reason is in `jevmem guard log`.
 
 ### 2. The team: one file, shared through git
 
