@@ -274,9 +274,9 @@ Every limit, with the numbers: [docs/limits.md](docs/limits.md).
 
 ## What's new
 
+- **0.7.10:** the Claude Code plugin's launcher, rewritten to the Claude plugin directory's checks, and this shorter README. Nothing changes in what jevmem saves, recalls or guards.
 - **0.7.9:** the guard checks the rules already in your `CLAUDE.md`, `AGENTS.md` and Cursor rules, and runs in Cursor and Codex too ([the guard in Cursor and Codex](docs/guardrails.md#cursor-and-codex-079)).
 - **0.7.8:** no turn is lost at the end of a `claude -p` session. If you set a project up with `jevmem init`, run it again there.
-- **0.7.7:** measured next to Claude Code's auto memory, and a saved line keeps its rule whole, up to 300 characters.
 
 Every version, with what was measured: [docs/whats-new.md](docs/whats-new.md) · Upgrading: [docs/upgrading.md](docs/upgrading.md) · [CHANGELOG](CHANGELOG.md)
 

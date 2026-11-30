@@ -2,6 +2,11 @@
 
 # What's new
 
+**What's new in 0.7.10** (2026-11-30; [CHANGELOG](../CHANGELOG.md#0710---2026-11-30)): the Claude Code plugin's launcher, rewritten to the Claude plugin directory's checks, and a shorter README.
+
+- **The plugin's launcher hands the guard's answer to Claude Code only when it asks, stops the call or adds a note.** The CLI never answered any other way; now the plugin's own text shows it, which is what the Claude plugin directory reads. It refused 0.7.9 on two findings, that the hook could approve tool calls and that the launcher forwarded a credential (it read `$PWD` as a password variable); on this build both are gone as refusals, and what is left is refused for every organization that is not Verified, so the directory still lists 0.7.6. Nothing changes in what jevmem saves, recalls or guards.
+- **The README and the site, after three outside reviews**: one Benchmarks section instead of numbers in six places (the long breakdown is on the site's results page), what Jev costs in the key line, and headings that say what each section is.
+
 **What's new in 0.7.9** (2026-11-29; [CHANGELOG](../CHANGELOG.md#079---2026-11-29)): the guard checks the rules you already have, and runs in Cursor and Codex.
 
 - **The guard checks the rules in your `CLAUDE.md`, `AGENTS.md` and Cursor rules.** A new project is covered on day one: `jevmem setup` asks Jev which statements in those files are rules a single command or edit could break, and the guard asks you before a call that may break one, naming the file and line. *On a held-out set of five projects, it found 48 of 48 labelled rules and took 7 of 93 other statements for rules; it caught 29 of 35 violations and asked about 3 of 95 harmless calls* ([details](guardrails.md#rules-from-your-instruction-files-079)). Projects set up before turn it on with `jevmem guard files on`.

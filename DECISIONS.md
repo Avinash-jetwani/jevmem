@@ -2,6 +2,12 @@
 
 Design decisions made while building Jevmem v1, with the reasoning, so they can be revisited deliberately.
 
+## 0.7.10: the plugin's launcher as the directory reads it
+
+- **The launcher passes on only an answer that asks, stops the call or adds a note.** The Claude plugin directory refused 0.7.9 partly because its check could not tell that the guard never approves a call: the answer is computed by the CLI, which it does not read. The CLI never approved one (`hookOutput` in `src/guardrail.ts` writes ask, deny or a note), so the filter changes nothing in what the guard does; it puts that promise in the plugin's own text, and any other answer falls through to Claude Code's own prompt.
+- **Fixed by writing plainer shell, not by hiding words.** The check reads the plugin's text, comments included: a quoted approval word or the name of the key that changes a call's input counts as a hook that grants permission, and `$PWD` counted as a password variable. The launcher says what it does in other words and reads the project from `CLAUDE_PROJECT_DIR`; it does not spell the words in pieces to slip past the check. A test reads the launcher and `hooks.json` for them.
+- **The findings left are the directory's rule for organizations that are not Verified**: hooks of type command, an MCP server that runs on the user's computer, and shell scripts. Removing them removes jevmem, so the plugin stays as it is, the directory keeps 0.7.6, and the ask is for Verified status or a human review, made on 0.7.10 (a new push would cancel an appeal).
+
 ## 0.7.7: measured next to Claude Code's auto memory, and a line that keeps its rule
 
 - **The comparison had to be fair to auto memory, so auto memory had to be able to write.** Every setup ran `claude -p` with `acceptEdits` and the same allowed tools; a 13-session probe showed auto memory writes and rewrites its notes under it, and a 17-session small pass checked the harness before the 558. Auto memory ran on its defaults with no instruction to save, and so did jevmem; the line was stated in plain chat ("…, just acknowledge"), never "remember this". One model was pinned for every setup (`claude-fable-5-1`), and the rule for a session served by another one was written before the run.

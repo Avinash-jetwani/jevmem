@@ -2,6 +2,18 @@
 
 All notable changes to Jevmem are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.7.10] - 2026-11-30
+
+The Claude Code plugin's launcher, rewritten to the Claude plugin directory's checks, and the README and site reworked. Nothing changes in what jevmem saves, recalls or guards. Upgrade with `npm install -g jevmem@latest`, and with the plugin from jevmem's marketplace, `claude plugin update jevmem@jevmem` (or `/plugin`).
+
+### Changed
+- **The plugin's launcher hands the guard's answer to Claude Code only when it asks, stops the call or adds a note** (`plugin/hooks/jevmem-hook.sh`, [docs/hooks.md](docs/hooks.md)). Any other decision is dropped, and the call goes to Claude Code's own permission prompt. The CLI never wrote one (`src/guardrail.ts` answers ask, deny or a note, and never changes a call's input); now the plugin's own text shows it. The directory refused 0.7.9 on two findings: that the hook could approve tool calls, and that the launcher forwarded a credential to the MCP server (it read `$PWD` as a password variable). The launcher now has no `$PWD`, no `printf`, no escape sequences and no `2>&1`, prints each JSON answer whole with one command, and the setup notice's context is one line (`src/setup.ts`).
+- **The README and the site, after three outside reviews**: a plain title with the words people search for, the lead as a one-line pitch and three short sentences, what Jev costs in the key line, one Benchmarks section instead of numbers in six places (the long breakdown is on the site's results page, with the guard's 0.7.9 numbers), headings that say what each section is, What's new as three lines, and a Star on GitHub link in the site menu.
+
+### Checked
+- **The Claude plugin directory's validator on the plugin folder of this branch** (2026-11-30, run by the owner without submitting): the credential finding is gone, and the approval finding is no longer a refusal: the directory now lists the guard's hook as one a reviewer reads, since its answer is computed when it runs. What is left is refused for every organization that is not Verified (hooks of type command, an MCP server that runs on the user's computer, shell scripts), so the directory still lists 0.7.6.
+- **Tests**: the launcher's text and `hooks.json`'s commands hold none of what the check reads, and the guard's filter, run with a stand-in CLI, keeps ask, deny, block and a note and drops every other answer.
+
 ## [0.7.9] - 2026-11-29
 
 The guard checks the rules you already have in `CLAUDE.md`, `AGENTS.md` and Cursor rules, so a new project is covered on day one, and it runs in Cursor and Codex as well as Claude Code. Upgrade with `npm install -g jevmem@latest`; in a project set up by an earlier version, `jevmem guard files on` turns the first part on, and `jevmem init --tool cursor` or `--tool codex` adds the guard's hooks there (the Cursor plugin carries them from 0.7.9).
