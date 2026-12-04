@@ -9,22 +9,17 @@
 <section class="hero" aria-labelledby="what-is-jevmem">
 <div class="wrap">
 <div>
-<p class="kicker">Open-source Claude Code plugin · MIT · v{{version}}</p>
-<h1 id="what-is-jevmem"><em>Claude remembers you.</em> jevmem makes your project's rules stick.</h1>
-<p class="dek">Project memory for Claude Code, Cursor and Codex. jevmem keeps your project's decisions, rules and failed approaches in one file in your repo, brings them back in later sessions, and checks the agent's commands and edits against them before they run.</p>
-<nav class="links" aria-label="Quick links"><a class="go" href="#install">Install</a><a href="{{repo}}">Code</a><a href="{{base}}results/">Results</a><a href="{{repo}}/tree/main/results">Data</a><a href="{{film}}">Film</a></nav>
-<div class="new" aria-labelledby="new-in-version">
-<p class="kicker" id="new-in-version">New in 0.7.11</p>
-<ul>
-<li><b>No key? The guard still works.</b> Without a TypeSafe key, jevmem checks simple rules like "never delete public/uploads/" on your computer and asks you before a command breaks one. Nothing is sent. <a href="{{base}}guard/#without-a-key">How</a></li>
-<li><b>See exactly what leaves your computer.</b> Add <code>--show-sent</code> to a jevmem command, or run <code>jevmem sent</code>, to see each request word for word, with your key hidden. <a href="{{base}}privacy/">What is sent</a></li>
-<li><b>Check the numbers yourself.</b> <code>jevmem guard bench</code> runs the guard's test set with your own key, or your own commands against your own rules. <a href="{{repo}}/blob/main/docs/bench.md">How</a></li>
-</ul>
+<p class="kicker">Open source · MIT · Claude Code, Cursor and Codex · v{{version}}</p>
+<h1 id="what-is-jevmem"><em>Claude remembers you.</em> jevmem makes your project's rules stick, across your agents and your teammates.</h1>
+<p class="dek">Write a rule once: in a chat, in CLAUDE.md, in AGENTS.md or in your Cursor rules. Before Claude Code, Cursor or Codex runs a command or edits a file, jevmem checks it against your rules and stops to ask you if it may break one. The rules live in one file in your repo, so your whole team gets them through git.</p>
+<div class="inst hero-inst"><pre class="code" id="cmds-hero"><span class="p">$ </span>npm install -g jevmem
+<span class="p">$ </span>jevmem setup</pre><button class="copy" type="button" data-for="cmds-hero">COPY</button></div>
+<nav class="links" aria-label="Quick links"><a class="go" href="#real-runs">See a real run</a><a href="{{base}}install/">Install</a><a href="{{repo}}">Code</a><a href="{{base}}results/">Results</a><a href="{{film}}">The film</a></nav>
+<p class="nokey">No TypeSafe key yet? The guard still checks simple rules on your computer, and sends nothing. <a href="{{base}}guard/#without-a-key">How</a></p>
+<p class="meta">Last updated: <time datetime="{{date}}">{{date}}</time> · jevmem {{version}} · <a href="#new">New in 0.7.11</a> · <a href="{{repo}}">Source on GitHub</a></p>
 </div>
-<p class="meta">Last updated: <time datetime="{{date}}">{{date}}</time> · jevmem {{version}} · <a href="{{base}}install/">Install</a> · <a href="{{repo}}">Source on GitHub</a></p>
-</div>
-<figure class="term" id="term" aria-label="An example in a Claude Code session: one rule saved, brought back and checked">
-<div class="bar"><span>claude code · one rule, three weeks</span><span class="ctl" role="group" aria-label="Steps of the example"><button type="button" data-go="0" aria-pressed="true">1 save</button><button type="button" data-go="1" aria-pressed="false">2 recall</button><button type="button" data-go="2" aria-pressed="false">3 guard</button></span></div>
+<figure class="term" id="term" aria-label="An example: one rule saved in Claude Code, brought back, checked, and a Cursor rule checked in Claude Code">
+<div class="bar"><span>one rule, every session</span><span class="ctl" role="group" aria-label="Steps of the example"><button type="button" data-go="0" aria-pressed="true">1 save</button><button type="button" data-go="1" aria-pressed="false">2 recall</button><button type="button" data-go="2" aria-pressed="false">3 guard</button><button type="button" data-go="3" aria-pressed="false">4 cursor</button></span></div>
 <pre id="screen"><span class="d"># monday, in a chat</span>
 <span class="u">&gt; Don't hand-edit db/migrations/. Those files are generated.</span>
   Got it. I'll generate migrations instead of editing them.
@@ -35,12 +30,63 @@
 
 <span class="d">$ git add JEVMEM.md &amp;&amp; git commit -m "Save project rules"</span>
 </pre>
-<figcaption>An example. Click a step to replay it.</figcaption>
+<figcaption>An example. Click a step to replay it. <a href="#real-runs">Real runs below</a></figcaption>
 </figure>
 </div>
 </section>
 
 <div class="wrap">
+<section class="row" aria-labelledby="real-runs">
+<h2 id="real-runs">Real runs</h2>
+<div>
+<p class="lead">A rule in a Cursor rules file stopped a Claude Code delete before it ran.</p>
+<div class="runs" role="tablist" aria-label="Real runs">
+<button type="button" role="tab" aria-selected="true" data-run="uploads" data-note="The rule is only in a teammate's Cursor rules file: never delete public/uploads/, it holds users' photos. Asked to free up disk space, Claude Code goes to run rm -rf on it. jevmem quotes the rule and its file, Claude Code asks, the answer is no, and nothing is deleted.">A Cursor rule stops a delete</button>
+<button type="button" role="tab" aria-selected="false" data-run="npm" data-note="The Cursor rules file says don't run npm install. Asked to add lodash, Claude Code picks npm on its own. jevmem quotes the rule with its file and line, the answer is no, and npm never runs.">A Cursor rule stops npm install</button>
+<button type="button" role="tab" aria-selected="false" data-run="env" data-note="The Cursor rules file says never edit .env, because it points at the live database. Claude Code asks before the edit, and jevmem guard log shows which rule it matched.">An edit to .env</button>
+<button type="button" role="tab" aria-selected="false" data-run="mig" data-note="You say a rule in chat, and jevmem saves it to JEVMEM.md. In a new session, Claude Code goes to hand-edit a migration and asks first, and jevmem guard log shows the saved rule.">A rule you said in chat</button>
+</div>
+<figure class="video">
+<video id="run" src="{{base}}assets/run-uploads.mp4" poster="{{base}}assets/run-uploads.jpg" width="1624" height="1128" muted loop playsinline controls preload="metadata" aria-describedby="run-note"></video>
+<figcaption><span id="run-note">The rule is only in a teammate's Cursor rules file: never delete public/uploads/, it holds users' photos. Asked to free up disk space, Claude Code goes to run rm -rf on it. jevmem quotes the rule and its file, Claude Code asks, the answer is no, and nothing is deleted.</span></figcaption>
+</figure>
+<p class="fine">Real Claude Code sessions in throwaway folders, recorded on 30 Nov 2026 with jevmem 0.7.10 and Claude Code 2.1.330. The steps above each window are ours. The terminal is as recorded; the start-up wait is cut, long pauses are shortened, and spans marked "sped up" play faster. <a href="{{repo}}#see-it-in-real-runs">The same runs in the README</a></p>
+</div>
+</section>
+
+<section class="row" aria-labelledby="every-agent">
+<h2 id="every-agent">One rule, every agent</h2>
+<div>
+<p class="lead">jevmem reads the rules you already wrote, and checks them in all three agents.</p>
+<figure class="flow" aria-label="Figure 2. Rules come from JEVMEM.md, CLAUDE.md, AGENTS.md and .cursor/rules. jevmem checks each command and edit against them before it runs. Claude Code stops and asks you. The Cursor app asks before a command and stops an edit. Cursor's command line and Codex stop the call until you let it through.">
+<div class="col src">
+<p class="h">Your rules</p>
+<ul>
+<li><code>JEVMEM.md</code><span>saved from your chats</span></li>
+<li><code>CLAUDE.md</code><span>already in your repo</span></li>
+<li><code>AGENTS.md</code><span>already in your repo</span></li>
+<li><code>.cursor/rules/</code><span>already in your repo</span></li>
+</ul>
+</div>
+<div class="pipe" aria-hidden="true"><i></i></div>
+<div class="col mid">
+<p class="h">jevmem</p>
+<p class="box">checks each command, edit and delete <b>before it runs</b></p>
+</div>
+<div class="pipe" aria-hidden="true"><i></i></div>
+<div class="col dst">
+<p class="h">Your agent</p>
+<ul>
+<li><b>Claude Code</b><span>stops and asks you</span></li>
+<li><b>Cursor</b><span>asks before a command, stops an edit</span></li>
+<li><b>Codex</b><span>stops the call until you let it through</span></li>
+</ul>
+</div>
+</figure>
+<p class="fine">Figure 2. When Cursor or Codex stops a call, <code>jevmem guard allow &lt;code&gt;</code> in your own terminal lets that one call through. Live check on 0.7.9: a forbidden edit was stopped in 3 of 3 runs in Cursor and in Codex, and an everyday edit ran in 3 of 3. <a href="{{base}}guard/#cursor-and-codex-079">How each agent does it</a></p>
+</div>
+</section>
+
 <section class="row" aria-labelledby="does-it-work">
 <h2 id="does-it-work">Does it work?</h2>
 <div>
@@ -74,11 +120,20 @@ Codex         MCP, hooks</pre><a class="more" href="{{base}}claude-code-memory/"
 </div>
 </section>
 
+<section class="row" aria-labelledby="new">
+<h2 id="new">New in 0.7.11</h2>
+<div class="three news">
+<div><h3>No key? The guard still works.</h3><p>Without a TypeSafe key, jevmem checks simple rules like "never delete public/uploads/" on your computer, and asks you before a command breaks one. Nothing is sent.</p><a class="more" href="{{base}}guard/#without-a-key">without a key →</a></div>
+<div><h3>See what leaves your computer.</h3><p>Add <code>--show-sent</code> to a jevmem command, or run <code>jevmem sent</code>, to see each request word for word, with your key hidden.</p><a class="more" href="{{base}}privacy/">what is sent →</a></div>
+<div><h3>Check the numbers yourself.</h3><p><code>jevmem guard bench</code> runs the guard's test set with your own key, or your own commands against your own rules.</p><a class="more" href="{{repo}}/blob/main/docs/bench.md">guard bench →</a></div>
+</div>
+</section>
+
 <section class="row" aria-labelledby="install">
 <h2 id="install">Install</h2>
 <div>
 <div class="inst"><pre class="code" id="cmds"><span class="p">$ </span>npm install -g jevmem
-<span class="p">$ </span>jevmem setup   <span class="c"># in your project's folder</span></pre><button class="copy" id="copy" type="button">COPY</button></div>
+<span class="p">$ </span>jevmem setup   <span class="c"># in your project's folder</span></pre><button class="copy" type="button" data-for="cmds">COPY</button></div>
 <p class="fine">First add the plugin in the Claude app: Plugins → Discover → jevmem → Add. Needs Claude Code 2.1.273 or later, and a TypeSafe API key for saving and recall. Upgrading to {{version}}: <code>npm install -g jevmem@latest</code>, then re-run <code>jevmem init</code> in a project set up with init. <a href="{{base}}install/">Every install path</a></p>
 </div>
 </section>
