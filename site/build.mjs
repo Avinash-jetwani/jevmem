@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds the docs site (https://avinash-jetwani.github.io/jevmem/) into _site/.
+// Builds the docs site (https://jevmem.dev/) into _site/.
 //
 //   node site/build.mjs [--out <dir>] [--answers]
 //
@@ -24,8 +24,10 @@ import { fileURLToPath } from "node:url";
 import { Marked } from "marked";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const SITE = "https://avinash-jetwani.github.io/jevmem";
-export const BASE = "/jevmem/";
+export const SITE = "https://jevmem.dev";
+export const BASE = "/";
+// The custom domain GitHub Pages serves the site at. The old address, avinash-jetwani.github.io/jevmem/, redirects here.
+export const DOMAIN = "jevmem.dev";
 export const REPO = "https://github.com/Avinash-jetwani/jevmem";
 const RAW = "https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/";
 export const TAGLINE = "Shared project rules and memory for AI coding agents in Claude Code, Cursor and Codex.";
@@ -557,6 +559,7 @@ export function build({ out = path.join(ROOT, "_site") } = {}) {
     "sitemap.xml",
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `  <url><loc>${p.url}</loc><lastmod>${p.date}</lastmod></url>`).join("\n")}\n</urlset>\n`,
   );
+  write("CNAME", `${DOMAIN}\n`);
   write("robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
   write("search.json", JSON.stringify(search));
   const lost = { src: "", path: "/404/", title: "This page does not exist", description: "No page at this address.", url: `${SITE}/`, mdPath: "index.md", mdUrl: `${SITE}/index.md`, date: pages[0].date };

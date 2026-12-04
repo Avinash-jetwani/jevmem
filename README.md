@@ -16,7 +16,7 @@ Saving and recall use a paid [TypeSafe API key](https://console.typesafe.ai/keys
 
 In Anthropic's Claude plugin directory · On [cursor.directory](https://cursor.directory/plugins/jevmem) · On the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Avinash-jetwani/jevmem) · Open source, MIT
 
-[Install in three steps](#install) · The docs site, one page per question: [avinash-jetwani.github.io/jevmem](https://avinash-jetwani.github.io/jevmem/)
+[Install in three steps](#install) · The docs site, one page per question: [jevmem.dev](https://jevmem.dev/)
 
 [![npm version](https://img.shields.io/npm/v/jevmem.svg)](https://www.npmjs.com/package/jevmem)
 [![license](https://img.shields.io/npm/l/jevmem.svg)](LICENSE)
@@ -164,7 +164,7 @@ In real Claude Code sessions on three small test projects:
 
 So jevmem did about as well as a `CLAUDE.md` you keep up to date by hand, without you writing it. `CLAUDE.md` did better on a convention nothing in the prompt points at, so jevmem now sends such rules to every session: 18 of 18 on six tasks written for that gap.
 
-**Next to Claude Code's own auto memory** (558 sessions on three new projects), a line taught in an earlier session was followed in 47 of 54 sessions with auto memory alone, 40 with jevmem alone and 45 with both. With jevmem on, no change a rule forbade was left in the code (0 of 15, against 1 of 15 with auto memory alone). [Every row](https://avinash-jetwani.github.io/jevmem/results/#next-to-claude-codes-auto-memory-077).
+**Next to Claude Code's own auto memory** (558 sessions on three new projects), a line taught in an earlier session was followed in 47 of 54 sessions with auto memory alone, 40 with jevmem alone and 45 with both. With jevmem on, no change a rule forbade was left in the code (0 of 15, against 1 of 15 with auto memory alone). [Every row](https://jevmem.dev/results/#next-to-claude-codes-auto-memory-077).
 
 **The guard**, on tool calls it was not tuned on:
 
@@ -173,7 +173,7 @@ So jevmem did about as well as a `CLAUDE.md` you keep up to date by hand, withou
 | Rules saved in `JEVMEM.md` (274 calls) | 66 of 68 | 4 of 206 |
 | Rules in `CLAUDE.md`, `AGENTS.md` and Cursor rules (5 new projects) | 29 of 35 | 3 of 95 |
 
-These are my own test sets, each number from one run; none is an independent benchmark. Every row, how it was run and what each test does not show: [the results page](https://avinash-jetwani.github.io/jevmem/results/) and [docs/benchmark.md](docs/benchmark.md).
+These are my own test sets, each number from one run; none is an independent benchmark. Every row, how it was run and what each test does not show: [the results page](https://jevmem.dev/results/) and [docs/benchmark.md](docs/benchmark.md).
 
 You can check the guard row yourself: `jevmem guard bench` runs the same 274 calls with your own key, and `jevmem guard bench --cases <file>` runs calls you write against your own project's rules ([how](docs/bench.md)). Results other people share go on [one page](docs/community-results.md), as they are.
 

@@ -13,6 +13,14 @@
 <h1 id="what-is-jevmem"><em>Claude remembers you.</em> jevmem makes your project's rules stick.</h1>
 <p class="dek">Project memory for Claude Code, Cursor and Codex. jevmem keeps your project's decisions, rules and failed approaches in one file in your repo, brings them back in later sessions, and checks the agent's commands and edits against them before they run.</p>
 <nav class="links" aria-label="Quick links"><a class="go" href="#install">Install</a><a href="{{repo}}">Code</a><a href="{{base}}results/">Results</a><a href="{{repo}}/tree/main/results">Data</a><a href="{{film}}">Film</a></nav>
+<div class="new" aria-labelledby="new-in-version">
+<p class="kicker" id="new-in-version">New in 0.7.11</p>
+<ul>
+<li><b>No key? The guard still works.</b> Without a TypeSafe key, jevmem checks simple rules like "never delete public/uploads/" on your computer and asks you before a command breaks one. Nothing is sent. <a href="{{base}}guard/#without-a-key">How</a></li>
+<li><b>See exactly what leaves your computer.</b> Add <code>--show-sent</code> to a jevmem command, or run <code>jevmem sent</code>, to see each request word for word, with your key hidden. <a href="{{base}}privacy/">What is sent</a></li>
+<li><b>Check the numbers yourself.</b> <code>jevmem guard bench</code> runs the guard's test set with your own key, or your own commands against your own rules. <a href="{{repo}}/blob/main/docs/bench.md">How</a></li>
+</ul>
+</div>
 <p class="meta">Last updated: <time datetime="{{date}}">{{date}}</time> · jevmem {{version}} · <a href="{{base}}install/">Install</a> · <a href="{{repo}}">Source on GitHub</a></p>
 </div>
 <figure class="term" id="term" aria-label="An example in a Claude Code session: one rule saved, brought back and checked">
@@ -71,7 +79,7 @@ Codex         MCP, hooks</pre><a class="more" href="{{base}}claude-code-memory/"
 <div>
 <div class="inst"><pre class="code" id="cmds"><span class="p">$ </span>npm install -g jevmem
 <span class="p">$ </span>jevmem setup   <span class="c"># in your project's folder</span></pre><button class="copy" id="copy" type="button">COPY</button></div>
-<p class="fine">First add the plugin in the Claude app: Plugins → Discover → jevmem → Add. Needs Claude Code 2.1.273 or later and a TypeSafe API key. Upgrading to {{version}}: <code>npm install -g jevmem@latest</code>, then re-run <code>jevmem init</code> in a project set up with init. <a href="{{base}}install/">Every install path</a></p>
+<p class="fine">First add the plugin in the Claude app: Plugins → Discover → jevmem → Add. Needs Claude Code 2.1.273 or later, and a TypeSafe API key for saving and recall. Upgrading to {{version}}: <code>npm install -g jevmem@latest</code>, then re-run <code>jevmem init</code> in a project set up with init. <a href="{{base}}install/">Every install path</a></p>
 </div>
 </section>
 
@@ -93,7 +101,7 @@ Codex         MCP, hooks</pre><a class="more" href="{{base}}claude-code-memory/"
 <h2 id="the-limits-in-short">The limits, in short</h2>
 <div>
 <ul class="lim">
-<li><b>Needs a TypeSafe API key.</b> Requests to Jev, which decides what to save, are billed to it. <a href="{{base}}install/">Install steps</a></li>
+<li><b>Saving and recall need a TypeSafe API key.</b> Requests to Jev, which decides what to save, are billed to it. Without a key, the guard checks only the simple rules. <a href="{{base}}install/">Install steps</a></li>
 <li><b>Message text goes to TypeSafe</b> to be scored, with common secrets scrubbed first. No telemetry. <a href="{{base}}privacy/">What leaves your machine</a></li>
 <li><b>The guard is a backstop,</b> not a sandbox, in Claude Code, Cursor and Codex. <a href="{{base}}guard/#limits">Its limits</a></li>
 <li><b>My own test sets,</b> each run once; not an independent benchmark. <a href="{{base}}results/">The method</a></li>
