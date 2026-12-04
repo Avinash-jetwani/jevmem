@@ -1,10 +1,10 @@
 # The docs site
 
-The source of [avinash-jetwani.github.io/jevmem](https://avinash-jetwani.github.io/jevmem/): one page per question, written so that a person or an AI assistant gets the answer in the first sentence, with the number it rests on and a link to the results file.
+The source of [jevmem.dev](https://jevmem.dev/): one page per question, written so that a person or an AI assistant gets the answer in the first sentence, with the number it rests on and a link to the results file.
 
 ```bash
 node site/build.mjs     # builds into _site/
-node site/serve.mjs     # serves it at http://localhost:4173/jevmem/
+node site/serve.mjs     # serves it at http://localhost:4173/
 ```
 
 `.github/workflows/pages.yml` builds and publishes it on every push to `main`.

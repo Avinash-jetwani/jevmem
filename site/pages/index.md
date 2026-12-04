@@ -9,6 +9,8 @@ order: 1
 
 Already have a CLAUDE.md, AGENTS.md or Cursor rules? The guard uses the rules in them from the day you set it up. Your teammates get the same file through git, and it works beside Claude Code's own auto memory. To decide what is worth keeping, jevmem asks TypeSafe AI's Jev, a model that answers yes/no questions with probabilities. It is open source (MIT).
 
+New in 0.7.11: without a TypeSafe key, the guard still checks simple rules on your computer and sends nothing ([how](../../docs/guardrails.md#without-a-key)); `--show-sent` or `jevmem sent` shows each request word for word, with your key hidden ([what leaves your machine](../../PRIVACY.md)); and `jevmem guard bench` runs the guard's test set with your own key ([how](../../docs/bench.md)).
+
 [Watch the film](https://github.com/user-attachments/assets/c8a7eced-c427-4ef6-85f2-124eb34ad291)
 
 ## Three ways teams use it

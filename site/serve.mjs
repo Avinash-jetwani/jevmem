@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Serves the built site at http://localhost:4173/jevmem/, the path GitHub Pages gives it. For looking at a build
+// Serves the built site at http://localhost:4173/, the path it has at jevmem.dev. For looking at a build
 // on your own machine only:
 //
 //   node site/build.mjs && node site/serve.mjs [--port 4173]

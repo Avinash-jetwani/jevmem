@@ -18,4 +18,4 @@ In Claude Code, with the jevmem marketplace added (`claude plugin marketplace ad
 
 It needs the jevmem command (`npm install -g jevmem`) and a project that is turned on (`jevmem setup`). The pane opens on its own in a terminal 144 columns wide or wider; `/jevmem` opens or closes it at any width (docked beside the chat from 110 columns in the fullscreen terminal, above the prompt below that). Claude Code only: Cursor has no pane.
 
-The whole description, with what each state means, is in [docs/pane.md](https://avinash-jetwani.github.io/jevmem/pane/).
+The whole description, with what each state means, is in [docs/pane.md](https://jevmem.dev/pane/).

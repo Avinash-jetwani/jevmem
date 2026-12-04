@@ -1,18 +1,18 @@
 ---
 path: /faq/
 nav: FAQ
-description: jevmem needs a TypeSafe API key, costs $0.00018 per message to decide what to save, is not supported on local models, and shares its memory file with your team through git.
+description: jevmem needs a TypeSafe API key to save and recall (the guard checks simple rules without one), costs $0.00018 per message to decide what to save, is not supported on local models, and shares its memory file with your team through git.
 order: 13
 ---
 # Does jevmem need a key, what does it cost, and what are its limits?
 
-jevmem needs a TypeSafe API key; deciding what to save costs $0.00018 per message on that key; a local model is not a supported mode; your team gets the memory file through git; and the known limits are listed at the end of this page.
+jevmem needs a TypeSafe API key to save and bring back lines, and without one the guard still checks simple rules on your computer; deciding what to save costs $0.00018 per message on that key; a local model is not a supported mode; your team gets the memory file through git; and the known limits are listed at the end of this page.
 
 The cost is the average over 66 held-out turns with jevmem 0.7.3, one run on 2026-10-15, at TypeSafe's listed price for Jev ([results](../../results/eval-heldout-2026-10-15-v073.json)). To set jevmem up: [install](install.md).
 
 ## Do I need a key?
 
-Yes: jevmem needs a [TypeSafe API key](https://console.typesafe.ai/keys), because Jev, the model that decides what to save, runs on TypeSafe's API. `jevmem key` saves it in `~/.jevmem/env`, readable only by you. You need no OpenAI or Anthropic key: jevmem writes each line itself unless you set `writer` in `jevmem.config.json`.
+For saving and recall, yes: jevmem needs a [TypeSafe API key](https://console.typesafe.ai/keys), because Jev, the model that decides what to save, runs on TypeSafe's API. Since 0.7.11 the guard works without a key on fewer rules: it checks the rules plain enough to match on your computer, such as "never delete public/uploads/", asks before a call breaks one, and sends nothing ([the guard without a key](../../docs/guardrails.md#without-a-key)). `jevmem key` saves it in `~/.jevmem/env`, readable only by you. You need no OpenAI or Anthropic key: jevmem writes each line itself unless you set `writer` in `jevmem.config.json`.
 
 ## What does it cost?
 

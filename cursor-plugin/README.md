@@ -3,7 +3,7 @@
 Automatic project memory for Cursor. When an agent turn finishes, TypeSafe's Jev decides whether it is worth
 remembering and saves it as one line in `JEVMEM.md` in your repository; the agent reads those lines back over MCP when
 a task needs them. It is opt-in per project and does nothing until you turn jevmem on there. Full documentation:
-https://github.com/Avinash-jetwani/jevmem and https://avinash-jetwani.github.io/jevmem/cursor/
+https://github.com/Avinash-jetwani/jevmem and https://jevmem.dev/cursor/
 
 ## What it needs
 
