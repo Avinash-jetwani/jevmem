@@ -285,6 +285,18 @@ Your messages go to TypeSafe's API to be scored, with common secrets removed fir
 - No telemetry. Nothing goes to OpenAI or Anthropic unless you set `writer` in `jevmem.config.json`.
 - Lines a teammate or a pull request adds are checked before Claude sees them.
 
+### What leaves your machine, and how to see it
+
+You don't have to trust this list. Add `--show-sent` to any jevmem command and it prints each request to TypeSafe as it goes out, byte for byte, and keeps a copy:
+
+```sh
+jevmem guard test "rm -rf public/uploads" --show-sent
+```
+
+To see what the hooks send while you work, put `"jev": { "showSent": true }` in `jevmem.config.json`. jevmem then keeps a copy of each request in `.jevmem/sent.jsonl`, on your machine only, and `jevmem sent -n 5` shows the last five. Your key is never in the copy.
+
+Secrets are masked before anything is sent: API keys and tokens in the usual shapes, values named like passwords, secrets, tokens and keys, passwords in connection strings, private keys, email addresses and card numbers. It works by pattern, so a secret in a shape it doesn't know can still get through, and names, phone numbers and postal addresses are not removed. The copy shows you exactly what got through.
+
 Exactly what is sent, scrubbed and checked, with the third parties' privacy policies and how to delete your data: [PRIVACY.md](PRIVACY.md). What the check on planted lines does not cover: [SECURITY.md](SECURITY.md).
 
 ## Limits

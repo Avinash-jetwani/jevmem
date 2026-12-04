@@ -33,7 +33,7 @@ import { CURSOR_HOOK_EVENTS, cursorHooksStatus, cursorTurnFromInput, dropStash, 
 import { markDecided } from "./turns.js";
 import { watchCodex } from "./watch.js";
 import { mergeTurn } from "./transcript.js";
-import { appendLog, createJev, hasJevKey, readLog, summarizeLog } from "./jev.js";
+import { appendLog, createJev, formatSent, hasJevKey, readLog, readSent, setSentPrinter, showSentFromEnv, summarizeLog } from "./jev.js";
 import { serveMcp } from "./mcp.js";
 import { enqueueTurn, queueStats } from "./queue.js";
 import { alwaysOnServed, rankGuarded } from "./recall.js";
@@ -80,11 +80,14 @@ Usage: jevmem <command> [options]
   doctor                                  Is this project enabled, where the TypeSafe key comes from, which writer is active and why
   key                                     Save your TypeSafe API key to ~/.jevmem/env (asks for it without showing it)
   log                                     Summarise .jevmem/log.jsonl (Jev latency and cost)
+  sent [-n 1] [--json]                    What left your machine: the last requests to TypeSafe, exactly as sent
+  <any command> --show-sent               Print each request to TypeSafe as it goes out
 
 Env: TYPESAFE_API_KEY (required for Jev; or put it in ~/.jevmem/env), OPENAI_API_KEY / ANTHROPIC_API_KEY (used only
      when jevmem.config.json sets "writer": "openai" or "anthropic"), JEVMEM_WRITER=none (turns the LLM writer off),
      JEVMEM_WRITER_MODEL, JEVMEM_VERBOSE=1, JEVMEM_DAEMON=0|1,
-     JEVMEM_CACHE=0, JEVMEM_DEBUG=1, TYPESAFE_BASE_URL, JEVMEM_ROOT (MCP project root)
+     JEVMEM_CACHE=0, JEVMEM_DEBUG=1, JEVMEM_SHOW_SENT=1 (keep a copy of each request, jevmem sent),
+     TYPESAFE_BASE_URL, JEVMEM_ROOT (MCP project root)
 `;
 
 function flag(args: string[], name: string): boolean {
@@ -111,7 +114,7 @@ const stderrWrite = (s: string) => void process.stderr.write(s);
 const defaultIo: CliIo = { out: stdoutWrite, err: stderrWrite };
 let io: CliIo = defaultIo;
 
-export const COMMANDS = ["enable", "setup", "disable", "init", "hook", "daemon", "mcp", "audit", "guard", "search", "list", "add", "always", "import", "why", "right", "wrong", "forget", "trust", "missed", "fit", "stats", "doctor", "key", "log", "watch"] as const;
+export const COMMANDS = ["enable", "setup", "disable", "init", "hook", "daemon", "mcp", "audit", "guard", "search", "list", "add", "always", "import", "why", "right", "wrong", "forget", "trust", "missed", "fit", "stats", "doctor", "key", "log", "watch", "sent"] as const;
 
 export const COMMAND_HELP: Record<(typeof COMMANDS)[number], string> = {
   enable: `jevmem enable
@@ -357,6 +360,17 @@ in the Claude app (jevmem@synced), one installed from a marketplace, and the hoo
 
 Per-label summary of .jevmem/log.jsonl (calls, latency, tokens, cost).
 `,
+  sent: `jevmem sent [-n 1] [--json]
+
+What left your machine: the last requests to TypeSafe from this project, exactly as they were sent (the URL, the
+headers with your key replaced, and the body), newest last. A copy is kept only while it is turned on, in
+.jevmem/sent.jsonl (the last 200 to 400 requests; local and gitignored): "jev": { "showSent": true } in
+jevmem.config.json, or JEVMEM_SHOW_SENT=1. Any command also takes --show-sent, which prints each request as it goes
+out and keeps a copy, for example: jevmem guard test "rm -rf public/uploads" --show-sent. Secrets are masked before anything is sent,
+by pattern (PRIVACY.md lists what is and is not caught). A cached answer sends nothing, so it shows nothing.
+  -n <count>  How many to show (default 1)
+  --json      One JSON object per line, as stored
+`,
   watch: `jevmem watch [--replay] [--once] [--tool codex]
 
 Tail Codex's session rollouts for this project and run decide → write on every completed turn.
@@ -380,6 +394,13 @@ export async function main(argv: string[], ioArg: CliIo = defaultIo, opts: { std
   termIo = opts.terminal ?? null;
   applyPluginOption(); // the Claude Code plugin's typesafe_api_key option comes first
   const args = [...argv];
+  // `--show-sent`, on any command: print each request to TypeSafe as it goes out, and keep a copy (src/jev.ts).
+  if (args.includes("--show-sent") && args[0] !== "hook") {
+    args.splice(args.indexOf("--show-sent"), 1);
+    process.env.JEVMEM_SHOW_SENT = "1";
+    process.env.JEVMEM_DAEMON = "0"; // the request must leave from this process to be printed here
+    setSentPrinter((e) => io.err(formatSent(e)));
+  }
   const cmd = args.shift();
   const root = io.cwd ?? process.cwd();
   // `<cmd> --help` / `-h`: print that command's help and stop before anything runs.
@@ -991,6 +1012,19 @@ export async function main(argv: string[], ioArg: CliIo = defaultIo, opts: { std
       io.err("\n");
       io.out(formatImport(rows, { apply, files, notFound }) + "\n");
       printJevSummary(jev.log);
+      return 0;
+    }
+    case "sent": {
+      const json = flag(args, "--json");
+      const n = Number(opt(args, "-n") ?? 1);
+      if (!Number.isInteger(n) || n < 1 || args.length) return fail("usage: jevmem sent [-n 1] [--json]");
+      const all = readSent(root);
+      if (!all.length) {
+        const on = loadConfig(root).jev.showSent === true || showSentFromEnv();
+        io.out(on ? "Nothing sent yet since the copy was turned on. A request is kept here as it goes out.\n" : 'No copy kept. Turn it on with "jev": { "showSent": true } in jevmem.config.json (or JEVMEM_SHOW_SENT=1), or add --show-sent to a command to print its requests.\n');
+        return 0;
+      }
+      for (const e of all.slice(-n)) io.out(json ? JSON.stringify(e) + "\n" : formatSent(e) + "\n");
       return 0;
     }
     case "log":

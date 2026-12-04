@@ -24,7 +24,7 @@
   },
   "jev": { "model": "jev-1.13.0", "timeoutMs": 2000, "recallTimeoutMs": 1000, "maxIdsPerCall": 200, "maxRecallCandidates": 60,
            "maxRecallLines": 250, "usdPerMillionTokens": 0.042, "cache": true, "zeroDataRetention": "auto",
-           "askAboutReply": true },
+           "askAboutReply": true, "showSent": false },
   "writer": { "provider": "none", "maxChars": 200, "timeoutMs": 8000 },
   "daemon": { "enabled": true, "idleMinutes": 30 },
   "tiers": {
@@ -44,6 +44,8 @@
 `thresholds.alwaysMin` and `alwaysOn` are new in 0.7.1 ([How it works](how-it-works.md#always-on-rules-071)): a saved rule whose always-on question is at `alwaysMin` is marked always-on and goes into Claude's context at the start of every session; `alwaysOn.mode` is `always` (the marked lines), `constraints` (every live `[constraint]` line instead) or `off`, and `maxLines` caps the session-start context. A `jevmem.config.json` from before 0.7.1 has neither key and gets these defaults.
 
 `thresholds.deadEndMin`, `thresholds.recallRelevanceMin`, `thresholds.recallChoiceMin`, `jev.maxRecallLines`, `jev.recallTimeoutMs` and `guard` are new in 0.6.0; 0.5.10 accepts them in the file and does nothing with them, and a file written by an earlier version has none of them and gets the defaults. `thresholds.duplicateMin` is new in 0.7.0: the restatement question's answer at or above which a turn that says the same as a listed live line is not saved ([How it works](how-it-works.md#duplicates-070)); a file written by an earlier version has no such key and gets 0.7. `jev.askAboutReply` is new in 0.6.6: with `true`, a turn whose message reads as a request to try or change something gets one small extra request that asks whether Claude's reply reports a failed attempt and why, and is decided with the reply when it does ([How it works](how-it-works.md#the-decider-two-tiers-srcdecidets-srcquestionsts-srccombinets), [PRIVACY.md](../PRIVACY.md)); `false` reads the reply only as 0.6.5 did. A file written by an earlier version has no such key and gets `true`.
+
+`jev.showSent` (off by default) keeps a copy of every request to TypeSafe, exactly as it was sent, in `.jevmem/sent.jsonl`, and `jevmem sent` shows the last ones; the key is never in the copy. It is read at each request, so the daemon follows a change without a restart. `--show-sent` on any command prints the requests that command sends ([Privacy](../README.md#what-leaves-your-machine-and-how-to-see-it)).
 
 `jev.model` names the Jev model every request uses. Since 0.7.2 the default is `jev-1.13.0`, not the `jev-latest` alias: TypeSafe moves the alias to each new release (to 1.14.0 about a week after 2026-10-14), and 1.14 measured worse than 1.13 on the attempts held-out sets and the benchmark's contradictions in every one of three runs ([benchmark](benchmark.md#jev-114-against-113-2026-10-15)). A `jevmem.config.json` written before 0.7.2 says `"model": "jev-latest"` and follows the alias; `jevmem doctor` says so, and setting it to `jev-1.13.0` pins the project.
 
@@ -83,6 +85,7 @@ Environment:
 | `JEVMEM_DEBUG` | `1` appends every raw hook payload (and whether the key was found) to `.jevmem/hook-debug.log`. Set it under `"env"` in `.claude/settings.local.json` to debug the desktop app. |
 | `JEVMEM_DAEMON` | `0` disables the warm daemon (hook runs inline), `1` forces it on. |
 | `JEVMEM_CACHE` | `0` disables the answer cache. |
+| `JEVMEM_SHOW_SENT` | `1` keeps a copy of each request to TypeSafe in `.jevmem/sent.jsonl`, as `jev.showSent` does. |
 | `JEVMEM_ROOT` | Project root for `jevmem mcp` when the client has no working directory (same as `--root`). |
 | `TYPESAFE_BASE_URL` | Route Jev through a proxy or gateway. A Vercel AI Gateway URL adds the `zeroDataRetention: true` request field automatically. |
 | `JEVMEM_LIVE` | `1` enables the live Jev test in `pnpm test`. |
