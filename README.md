@@ -6,7 +6,7 @@
 
 jevmem saves your project's decisions, rules and failed approaches from your chats to JEVMEM.md, one file in your repo that Claude Code, Cursor and Codex read. It checks the agent's commands and edits against those rules before they run, in all three. Claude Desktop can use it too, over MCP.
 
-You need a paid [TypeSafe API key](https://console.typesafe.ai/keys). To decide what is worth keeping, jevmem asks TypeSafe AI's Jev, a model that answers yes/no questions with probabilities, and that costs about 19 cents per 1,000 messages; bringing lines back costs more as the file grows ([cost](docs/cost.md)). Your message text is sent to TypeSafe's API to be scored, with common secrets removed first. No telemetry. Opt-in per project.
+Saving and recall need a paid [TypeSafe API key](https://console.typesafe.ai/keys). Without one, the guard still checks plain rules such as "never delete X" on your machine and asks before a call breaks one; with a key, Jev checks every rule ([without a key](docs/guardrails.md#without-a-key)). To decide what is worth keeping, jevmem asks TypeSafe AI's Jev, a model that answers yes/no questions with probabilities, and that costs about 19 cents per 1,000 messages; bringing lines back costs more as the file grows ([cost](docs/cost.md)). Your message text is sent to TypeSafe's API to be scored, with common secrets removed first. No telemetry. Opt-in per project.
 
 In Anthropic's Claude plugin directory · On [cursor.directory](https://cursor.directory/plugins/jevmem) · On the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Avinash-jetwani/jevmem) · Open source, MIT
 

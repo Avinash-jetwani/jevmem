@@ -214,6 +214,12 @@ export interface GuardConfig {
    * an earlier version has no key, which is off.
    */
   files?: boolean;
+  /**
+   * Without a TypeSafe key: `auto` (the default) checks the plain rules on this machine (src/localrules.ts), asking
+   * about a call that does what one forbids, never denying; `off` leaves the guard without a decision, as before.
+   * With a key it does nothing: Jev checks every rule.
+   */
+  local?: "auto" | "off";
 }
 
 export interface BorderlineRule {

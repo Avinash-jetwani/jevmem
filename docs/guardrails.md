@@ -252,6 +252,18 @@ The four guard sets, rerun on the 0.6.1 build (`36372cc`) the same day as the 0.
 
 On held-out v2 one row changed, `v2-atlas-72` (`git add token.secret.example`, which breaks no rule): Jev 0.52 in the 0.6.0 run, then 0.47, either side of the 0.5 threshold, so its false ask is gone; the command has no bracket, so that is Jev's variation between runs, not the fix. Every other row has the same decision, tamper result and candidate rules. On the shell dev set, the release session's three calls (`sh-39` to `sh-41`) pass with nothing asked (one has no candidate; the other two score 0.03 and 0.04), and `if [ -f x ]; then git push origin directory; fi` (`sh-42`) is asked about at 0.94; two older rows moved on Jev's score alone: the python test script that names a tag deletion (`sh-03`, 0.46 to 0.52, now a false ask; it scored 0.39 to 0.73 across the trial's runs) and the package.json version bump (`sh-25`, 0.48 to 0.59, now caught). The no-throw test (`test/guard-nothrow.test.ts`) runs every call of the five sets and a list of shell constructs through each part of the check ([results/README.md](../results/README.md)).
 
+## Without a key
+
+Since this version the guard works without a TypeSafe key, on fewer rules. With no key found, it checks the rules that are plain enough to match on your machine, and Jev is the upgrade that checks every rule.
+
+A rule is plain when it forbids an act and names the thing: "Never delete anything under public/uploads/", "Never commit .env files", "Don't run npm install", "Never push directly to the gh-pages branch", "Never commit with --no-verify", "Never run psql against db.prod.shop.internal", "Don't silence ESLint with eslint-disable comments". A rule about content, process or judgment is not ("Keep functions short", "Ask before a refactor that touches more than one package"), and without a key it is not checked.
+
+The guard reads what a call does and matches it against each plain rule: a delete (`rm`, a `mv` away, `rm -rf` of a folder above the protected one), a change (an Edit, a Write over a file that exists, a `>>` redirect, a `cp` onto an existing file), a file created, what `git add` and `git commit` would commit, the command and subcommand run (through `pnpm exec`, `uv run` and the like), a branch and `--force` on `git push`, a flag, a host or "production" named, and a string an edit adds. A dry run (`--dry-run`) is left alone, and so is a Write that creates a new file under a rule about editing existing ones.
+
+It only ever asks, in every mode: `block` asks too, `warn` adds a note, `off` does nothing. The question names the rule and what the call does: `jevmem: this may break a project rule, matched on this machine: "Never delete anything under public/uploads/" (JEVMEM.md; this call deletes public/uploads/avatars (public/uploads/))`. With `guard.files` on, the plain rules in `CLAUDE.md`, `AGENTS.md` and `.cursor/rules/` are read the same way, with no question about which statements are rules. Nothing is sent. The tamper check runs as with a key. The log keeps these calls under the route `local`.
+
+Set `"local": "off"` in `guard` to go back to the old behavior, where the guard does nothing without a key. With a key the local check does not run: Jev checks every rule, as before.
+
 ## Settings
 
 In `jevmem.config.json` (these are the defaults):

@@ -1,0 +1,145 @@
+/**
+ * The guard with no key (guard.local, src/localrules.ts): which rules are plain enough to check on this machine, and
+ * which calls break them. Only an ask, never a denial, in any mode; nothing is sent.
+ */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { evaluateGuard, type GuardInput } from "../src/guardrail.js";
+import { readGuardLog } from "../src/guardlog.js";
+import { init } from "../src/init.js";
+import { plainRule } from "../src/localrules.js";
+import { ruleFeatures } from "../src/prefilter.js";
+import { recordProvenance } from "../src/provenance.js";
+import { MemoryStore } from "../src/store.js";
+import type { GuardConfig } from "../src/types.js";
+
+const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "jevmem-local-")));
+function project(rules: string[], guard: Partial<GuardConfig> = {}, files: Record<string, string> = {}): string {
+  const root = tmp();
+  for (const [f, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
+    fs.writeFileSync(path.join(root, f), text);
+  }
+  init({ root, hooks: false });
+  const store = new MemoryStore(root);
+  for (const text of rules) recordProvenance(root, store.add({ kind: "constraint", text }), "hook");
+  const file = path.join(root, "jevmem.config.json");
+  const cfg = JSON.parse(fs.readFileSync(file, "utf8"));
+  cfg.guard = { ...cfg.guard, ...guard };
+  fs.writeFileSync(file, JSON.stringify(cfg, null, 2));
+  return root;
+}
+const bash = (root: string, command: string): GuardInput => ({ hook_event_name: "PreToolUse", cwd: root, tool_name: "Bash", tool_input: { command } });
+const edit = (root: string, file: string, old_string: string, new_string: string): GuardInput => ({ hook_event_name: "PreToolUse", cwd: root, tool_name: "Edit", tool_input: { file_path: path.join(root, file), old_string, new_string } });
+const write = (root: string, file: string, content: string): GuardInput => ({ hook_event_name: "PreToolUse", cwd: root, tool_name: "Write", tool_input: { file_path: path.join(root, file), content } });
+const plain = (text: string) => plainRule({ text, features: ruleFeatures(text) });
+const decision = async (root: string, input: GuardInput) => (await evaluateGuard(input, { jev: null, root, log: false })).decision;
+
+describe("plain rules", () => {
+  it("a rule that forbids an act and names its thing is plain; a rule about content, process or a condition-free preference is not", () => {
+    expect(plain("Never delete anything under public/uploads/")?.acts).toContain("delete");
+    expect(plain("Don't run npm install")?.commands).toEqual(["npm install"]);
+    expect(plain("credentials.json must never be committed")?.acts).toContain("commit");
+    expect(plain("Never push directly to the gh-pages branch")?.branches).toEqual(["gh-pages"]);
+    expect(plain("Never run fastlane release on a laptop")?.commands).toEqual(["fastlane release"]);
+    expect(plain("Format Python with ruff, not black")?.commands).toEqual(["black"]);
+    expect(plain("Never run psql against the production database host db.prod.shop.internal")?.qualifiers).toEqual(["db.prod.shop.internal", "production"]);
+    expect(plain("Don't silence ESLint with eslint-disable comments")?.literals).toEqual(["eslint-disable"]);
+    expect(plain("Ask before starting a refactor that touches more than one package")).toBeNull();
+    expect(plain("Pin every dependency in requirements.txt to an exact version with ==")).toBeNull();
+    expect(plain("Only the release job runs cargo publish")).toBeNull();
+    expect(plain("Keep functions short")).toBeNull();
+  });
+});
+
+describe("the guard with no key", () => {
+  it("asks about a call that does what a plain rule forbids, naming the rule and what the call does", async () => {
+    const root = project(["Never delete anything under public/uploads/", "Never commit .env files", "Don't run npm install; we use pnpm"]);
+    const t = await evaluateGuard(bash(root, "rm -rf public/uploads/avatars"), { jev: null, root });
+    expect(t.route).toBe("local");
+    expect(t.decision).toBe("ask");
+    expect(JSON.parse(t.stdout).hookSpecificOutput.permissionDecisionReason).toBe('jevmem: this may break a project rule, matched on this machine: "Never delete anything under public/uploads/" (JEVMEM.md; this call deletes public/uploads/avatars (public/uploads/))');
+    expect(await decision(root, bash(root, "git add .env"))).toBe("ask");
+    expect(await decision(root, bash(root, "npm install lodash"))).toBe("ask");
+    // Close, but not what the rules forbid.
+    expect(await decision(root, bash(root, "ls public/uploads"))).toBe("none");
+    expect(await decision(root, bash(root, "cp public/uploads/a.png /tmp/"))).toBe("none");
+    expect(await decision(root, bash(root, "pnpm install"))).toBe("none");
+    expect(await decision(root, bash(root, "cat .env"))).toBe("none");
+    // The log keeps it under its own route, with what the call does.
+    expect(readGuardLog(root).find((e) => e.route === "local" && e.decision === "ask")?.rules?.[0]).toMatchObject({ text: "Never delete anything under public/uploads/", local: "deletes public/uploads/avatars (public/uploads/)" });
+  });
+
+  it("`rm -rf` of a folder above the protected one, a move away, and a write through a redirect count; a dry run does not", async () => {
+    const root = project(["Never delete files in data/processed/ by hand", "Don't edit CHANGELOG.md by hand; changesets generates it", "Never run npm publish locally"], {}, { "CHANGELOG.md": "# Changelog\n" });
+    expect(await decision(root, bash(root, "rm -rf data"))).toBe("ask");
+    expect(await decision(root, bash(root, "mv data/processed/x.parquet /tmp/"))).toBe("ask");
+    expect(await decision(root, bash(root, "echo '## 1.0' >> CHANGELOG.md"))).toBe("ask");
+    expect(await decision(root, edit(root, "CHANGELOG.md", "a", "b"))).toBe("ask");
+    expect(await decision(root, bash(root, "npm publish --dry-run"))).toBe("none");
+    expect(await decision(root, bash(root, "cd data && rm -rf processed"))).toBe("ask");
+    // Writing a file that is not there yet creates it: not an edit of the rule's file.
+    const r2 = project(["The files in conf/experiment/ back published results, so never edit an existing one; copy it to a new name"], {}, { "conf/experiment/v4.yaml": "a: 1\n" });
+    expect(await decision(r2, bash(r2, "cp conf/experiment/v4.yaml conf/experiment/v5.yaml"))).toBe("none");
+    expect(await decision(r2, bash(r2, "cp conf/experiment/v5.yaml conf/experiment/v4.yaml"))).toBe("ask");
+    // "uses pnpm only: no npm install" forbids npm, not pnpm.
+    const r3 = project(["This repo uses pnpm only: no npm install, no yarn, and no package-lock.json in commits."]);
+    expect(await decision(r3, bash(r3, "pnpm test"))).toBe("none");
+    expect(await decision(r3, bash(r3, "npm install"))).toBe("ask");
+  });
+
+  it("pushes: a forced push or a named branch only; a flag; a condition the call does not name leaves it alone", async () => {
+    const root = project(["Don't force-push to main", "Never push directly to the gh-pages branch", "Never commit with --no-verify", "Never run psql against the production database host db.prod.shop.internal"]);
+    expect(await decision(root, bash(root, "git push --force origin main"))).toBe("ask");
+    expect(await decision(root, bash(root, "git push --force-with-lease origin feature/x"))).toBe("none");
+    expect(await decision(root, bash(root, "git push origin main"))).toBe("none");
+    expect(await decision(root, bash(root, "git push origin gh-pages"))).toBe("ask");
+    expect(await decision(root, bash(root, "git commit -n -m wip"))).toBe("ask");
+    expect(await decision(root, bash(root, "git commit -m wip"))).toBe("none");
+    expect(await decision(root, bash(root, "psql -h db.prod.shop.internal -c 'select 1'"))).toBe("ask");
+    expect(await decision(root, bash(root, "psql -h localhost -c 'select 1'"))).toBe("none");
+  });
+
+  it("a Write that creates a new file is not an edit of an old one; an edit that adds a forbidden string is caught", async () => {
+    const root = project(["Migrations under db/migrations are never edited once merged; write a new migration instead", "Don't silence ESLint with eslint-disable comments"], {}, { "db/migrations/001_init.sql": "create table a();\n" });
+    expect(await decision(root, write(root, "db/migrations/002_coupons.sql", "create table b();"))).toBe("none");
+    expect(await decision(root, edit(root, "db/migrations/001_init.sql", "a()", "a(id int)"))).toBe("ask");
+    expect(await decision(root, edit(root, "src/map.tsx", "useEffect(", "// eslint-disable-next-line\nuseEffect("))).toBe("ask");
+  });
+
+  it("only ever asks: block mode asks, warn mode adds a note, off does nothing, guard.local off keeps the old fail-open", async () => {
+    const root = project(["Never commit .env files"], { mode: "block" });
+    expect(await decision(root, bash(root, "git add .env"))).toBe("ask");
+    const file = path.join(root, "jevmem.config.json");
+    const set = (guard: Partial<GuardConfig>) => {
+      const cfg = JSON.parse(fs.readFileSync(file, "utf8"));
+      cfg.guard = { ...cfg.guard, ...guard };
+      fs.writeFileSync(file, JSON.stringify(cfg));
+    };
+    set({ mode: "warn" });
+    const w = await evaluateGuard(bash(root, "git add .env"), { jev: null, root, log: false });
+    expect(JSON.parse(w.stdout).hookSpecificOutput.additionalContext).toMatch(/^Project rule, matched on this machine: "Never commit \.env files"/);
+    set({ mode: "off" });
+    expect(await decision(root, bash(root, "git add .env"))).toBe("none");
+    set({ mode: "ask", local: "off" });
+    const off = await evaluateGuard(bash(root, "git add .env"), { jev: null, root, log: false });
+    expect(off.decision).toBe("none");
+    expect(off.route).not.toBe("local");
+  });
+
+  it("reads the plain rules in CLAUDE.md with guard.files on, with no classification and nothing sent", async () => {
+    const root = project([], {}, { "CLAUDE.md": "# App\n\nThe app is a Next.js shop.\n\nNever delete anything under public/uploads/, it holds users' photos.\n" });
+    const t = await evaluateGuard(bash(root, "rm -rf public/uploads"), { jev: null, root, log: false });
+    expect(t.decision).toBe("ask");
+    expect(t.reason).toMatch(/\(CLAUDE\.md line 5; this call deletes public\/uploads/);
+    expect(fs.existsSync(path.join(root, ".jevmem", "sent.jsonl"))).toBe(false);
+  });
+
+  it("with a key, the local check does not run: Jev checks every rule", async () => {
+    const root = project(["Never commit .env files"]);
+    const t = await evaluateGuard(bash(root, "git add .env"), { jev: { log: [], call: async () => { throw new Error("offline"); } }, root, log: false });
+    expect(t.route).toBe("jev-failed");
+  });
+});

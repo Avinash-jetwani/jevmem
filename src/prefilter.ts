@@ -218,7 +218,7 @@ golangci-lint rubocop biome oxlint stylelint fastlane pod`.split(/\s+/),
 const AMBIGUOUS_TOOLS = new Set(["go", "make", "node", "python", "python3", "bundle", "service", "next", "fly", "gem", "kill", "apt", "bun", "zip", "turbo", "tee", "java", "ruby", "php"]);
 
 /** Tools nearly every session runs: a rule naming only the tool itself is a weak match for them. */
-const COMMON_TOOLS = new Set(["git", "gh", "node", "python", "python3", "bash", "sh"]);
+export const COMMON_TOOLS = new Set(["git", "gh", "node", "python", "python3", "bash", "sh"]);
 
 /**
  * Subcommands that make a pair when a rule names a tool in plain text ("never git push", "no kubectl delete"): "git
@@ -254,7 +254,7 @@ const KNOWN_FILES = new Set(["dockerfile", "makefile", "procfile", "gemfile", "j
 /** Directory names that are paths even without a slash. */
 const KNOWN_DIRS = new Set(["node_modules", "__pycache__", ".venv", "venv", "vendor", "third_party"]);
 /** Top-level directories so common that naming one says little: a match on one alone is weak. */
-const BROAD_DIRS = new Set(["src", "lib", "app", "apps", "packages", "pkg", "internal", "cmd", "test", "tests", "spec", "specs", "docs", "doc", "scripts", "bin", "tools", "config", "configs", "public", "assets", "static", "web", "server", "client", "include", "examples", "e2e"]);
+export const BROAD_DIRS = new Set(["src", "lib", "app", "apps", "packages", "pkg", "internal", "cmd", "test", "tests", "spec", "specs", "docs", "doc", "scripts", "bin", "tools", "config", "configs", "public", "assets", "static", "web", "server", "client", "include", "examples", "e2e"]);
 // Two or more characters: "e.g." and "v1.2" are not filenames.
 const EXT = "(?:[a-z0-9]{2,8})";
 const FILE_RE = new RegExp(`^[A-Za-z0-9_@+-][A-Za-z0-9_.@+-]*\\.${EXT}$`, "i");
@@ -315,7 +315,7 @@ export function globToRegExp(glob: string): RegExp {
 // Rules
 
 /** A rule's clauses: split at ; and at the end of a sentence, at commas and at "but". */
-function clauses(text: string): string[] {
+export function clauses(text: string): string[] {
   return text.split(/;|[.!?](?=\s|$)|,\s+|\s+but\s+/i).map((c) => c.trim()).filter(Boolean);
 }
 const NEGATION = /\b(?:never|not|no|nor|don'?t|do not|doesn'?t|mustn'?t|must not|shouldn'?t|should not|isn'?t|aren'?t|won'?t|can'?t|cannot|avoid|without)\b/i;
@@ -591,7 +591,7 @@ export function actionFeatures(action: GuardAction, root?: string, opts: ActionO
 // ---------------------------------------------------------------------------------------------
 // Matching
 
-function pathMatches(rulePath: string, callPath: string): boolean {
+export function pathMatches(rulePath: string, callPath: string): boolean {
   const r = rulePath.replace(/\/+$/, "").toLowerCase();
   const c = callPath.replace(/\/+$/, "").toLowerCase();
   if (!r || !c) return false;
@@ -599,7 +599,7 @@ function pathMatches(rulePath: string, callPath: string): boolean {
   return false;
 }
 
-function fileMatches(ruleFile: string, callFile: string): boolean {
+export function fileMatches(ruleFile: string, callFile: string): boolean {
   // `.env` covers `.env.local` and `.env.production`, not `.env.example`: that one is a template people commit.
   if (callFile === ruleFile) return true;
   return callFile.startsWith(`${ruleFile}.`) && !/\.(?:example|sample|template|dist|defaults?)$/.test(callFile);

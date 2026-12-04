@@ -2,6 +2,11 @@
 
 All notable changes to Jevmem are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **The guard without a key** (`guard.local`, `src/localrules.ts`, [docs/guardrails.md](docs/guardrails.md#without-a-key)). With no TypeSafe key, the guard checks the rules plain enough to match on this machine ("never delete X", "don't run npm install", "never push to gh-pages", "never commit with --no-verify") and asks before a call that breaks one, naming the rule and what the call does. It only asks, in every mode, and sends nothing. With a key, Jev checks every rule as before. `"local": "off"` restores the old behavior. `scripts/eval-guard-local.mjs` scores it on the guard sets.
+
 ## [0.7.10] - 2026-11-30
 
 The Claude Code plugin's launcher, rewritten to the Claude plugin directory's checks, and the README and site reworked. Nothing changes in what jevmem saves, recalls or guards. Upgrade with `npm install -g jevmem@latest`, and with the plugin from jevmem's marketplace, `claude plugin update jevmem@jevmem` (or `/plugin`).
