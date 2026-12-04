@@ -2,6 +2,11 @@
 
 All notable changes to Jevmem are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **See exactly what leaves your machine.** `--show-sent` on any command prints each request to TypeSafe as it goes out: the URL, the headers with your key replaced, and the body, byte for byte as handed to the network (`src/jev.ts` copies it from the SDK's own `fetch` call). `"jev": { "showSent": true }` in `jevmem.config.json`, or `JEVMEM_SHOW_SENT=1`, keeps a copy of each request in `.jevmem/sent.jsonl` (local, gitignored, the most recent 200 to 400), and **`jevmem sent [-n 1] [--json]`** shows them; the setting is read at each request, so the daemon follows it without a restart. Off by default. README: a short "What leaves your machine, and how to see it" section under Privacy; PRIVACY.md says the same.
+
 ## [0.7.10] - 2026-11-30
 
 The Claude Code plugin's launcher, rewritten to the Claude plugin directory's checks, and the README and site reworked. Nothing changes in what jevmem saves, recalls or guards. Upgrade with `npm install -g jevmem@latest`, and with the plugin from jevmem's marketplace, `claude plugin update jevmem@jevmem` (or `/plugin`).

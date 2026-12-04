@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -64,6 +65,107 @@ export interface CreateJevOptions {
   zeroDataRetention?: boolean | "auto";
   baseURL?: string;
   fetch?: (input: string, init?: RequestInit) => Promise<Response>;
+  /**
+   * Keep a copy of every request exactly as it goes out (URL, headers without the key, body) in
+   * `.jevmem/sent.jsonl` (`jev.showSent` in jevmem.config.json, or `JEVMEM_SHOW_SENT=1`); `jevmem sent` shows them.
+   */
+  showSent?: boolean;
+}
+
+// ---------------------------------------------------------------------------------------------
+// What leaves your machine: a copy of each request, as sent
+
+/** One request as it went out: the URL, the headers (the key replaced), and the body, byte for byte. */
+export interface SentEntry {
+  ts: string;
+  /** What asked: `guard`, `decide`, `recall`, `gate`, … */
+  label: string;
+  url: string;
+  headers: Record<string, string>;
+  /** The request body as sent (JSON text). */
+  body: string;
+}
+
+/** Requests kept in `.jevmem/sent.jsonl`; past twice this many lines, the oldest are dropped. */
+export const SENT_KEEP = 200;
+export const sentFile = (root: string) => path.join(root, ".jevmem", "sent.jsonl");
+
+/** Turned on by `JEVMEM_SHOW_SENT=1` (and `--show-sent` on the command line). */
+export function showSentFromEnv(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.JEVMEM_SHOW_SENT === "1" || env.JEVMEM_SHOW_SENT === "true";
+}
+
+/** `"jev": { "showSent": true }` in the project's jevmem.config.json. */
+function configShowSent(root: string): boolean {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(root, "jevmem.config.json"), "utf8"))?.jev?.showSent === true;
+  } catch {
+    return false;
+  }
+}
+
+let sentPrinter: ((entry: SentEntry) => void) | null = null;
+/** `--show-sent`: print each request as it goes out, besides keeping it. */
+export function setSentPrinter(fn: ((entry: SentEntry) => void) | null): void {
+  sentPrinter = fn;
+}
+
+function recordSent(root: string | undefined, entry: SentEntry): void {
+  try {
+    sentPrinter?.(entry);
+  } catch {
+    /* printing is best effort */
+  }
+  if (!root) return;
+  try {
+    const file = sentFile(root);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.appendFileSync(file, JSON.stringify(entry) + "\n");
+    const lines = fs.readFileSync(file, "utf8").split("\n").filter(Boolean);
+    if (lines.length > SENT_KEEP * 2) fs.writeFileSync(file, lines.slice(-SENT_KEEP).join("\n") + "\n");
+  } catch {
+    /* a lost copy never stops the request */
+  }
+}
+
+export function readSent(root: string): SentEntry[] {
+  try {
+    return fs
+      .readFileSync(sentFile(root), "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => JSON.parse(l) as SentEntry);
+  } catch {
+    return [];
+  }
+}
+
+/** A request as `jevmem sent` and `--show-sent` print it: where it went, the headers, and the body, indented. */
+export function formatSent(e: SentEntry): string {
+  let body = e.body;
+  try {
+    body = JSON.stringify(JSON.parse(e.body), null, 2);
+  } catch {
+    /* not JSON: as sent */
+  }
+  const headers = Object.entries(e.headers).map(([k, v]) => `${k}: ${v}`).join("\n");
+  return `--- sent ${e.ts} (${e.label}), ${Buffer.byteLength(e.body)} bytes\nPOST ${e.url}\n${headers}\n\n${body}\n`;
+}
+
+/** The label of the call in progress, for the copy of the request (several calls can be in flight in the daemon). */
+const currentLabel = new AsyncLocalStorage<string>();
+
+/** Headers as sent, with the key replaced: what else goes out with the body. */
+function shownHeaders(h: RequestInit["headers"]): Record<string, string> {
+  const out: Record<string, string> = {};
+  const set = (k: string, v: string) => {
+    out[k] = /^authorization$/i.test(k) ? "Bearer <your TypeSafe key, not shown>" : v;
+  };
+  if (!h) return out;
+  if (Array.isArray(h)) for (const [k, v] of h) set(k!, v!);
+  else if (h instanceof Headers) h.forEach((v, k) => set(k, v));
+  else for (const [k, v] of Object.entries(h as Record<string, string>)) if (v !== undefined) set(k, String(v));
+  return out;
 }
 
 export function hasJevKey(): boolean {
@@ -217,6 +319,14 @@ export function readLog(root: string): JevLogEntry[] {
 
 /** Real Jev caller: one `POST /v1/systemone` per `call`, secrets scrubbed, latency and cost logged. */
 export function createJev(opts: CreateJevOptions = {}): JevCaller {
+  const send = opts.fetch ?? globalThis.fetch;
+  // Asked at each request, so a long-running daemon follows the project's config as it is now.
+  const show = () => opts.showSent === true || showSentFromEnv() || (opts.root !== undefined && configShowSent(opts.root));
+  // The copy is made from the bytes handed to the network, after the SDK has built the request.
+  const recording = (url: string, init?: RequestInit) => {
+    if (show()) recordSent(opts.root, { ts: new Date().toISOString(), label: currentLabel.getStore() ?? "jev", url, headers: shownHeaders(init?.headers), body: typeof init?.body === "string" ? init.body : String(init?.body ?? "") });
+    return send(url, init);
+  };
   const client = new TypeSafeClient({
     apiKey: opts.apiKey,
     baseURL: opts.baseURL,
@@ -225,7 +335,7 @@ export function createJev(opts: CreateJevOptions = {}): JevCaller {
     // The hook path has its own hard deadline; the SDK's retries would blow through it.
     retry: { maxRetries: 1 },
     logLevel: "off",
-    fetch: opts.fetch,
+    fetch: recording,
   });
   const usdPerM = opts.usdPerMillionTokens ?? 0.042;
   const useCache = (opts.cache ?? true) && Boolean(opts.root) && process.env.JEVMEM_CACHE !== "0";
@@ -248,11 +358,11 @@ export function createJev(opts: CreateJevOptions = {}): JevCaller {
         }
       }
       try {
-        const res = await client.systemOne(
+        const res = await currentLabel.run(callOpts.label, () => client.systemOne(
           // Extra request fields are forwarded by the SDK; Vercel AI Gateway honours `zeroDataRetention`.
           { state: safeState, questions, ...(zdr ? { zeroDataRetention: true } : {}) } as any,
           { timeout: callOpts.timeoutMs ?? opts.timeoutMs, signal: callOpts.signal, retry: callOpts.timeoutMs ? { maxRetries: 0 } : undefined },
-        );
+        ));
         if (key) writeCache(opts.root!, key, { model: res.model, answers: res.answers, usage: res.usage });
         // Jev is billed on input tokens only ($0.042/M by default; output tokens are free per TypeSafe's launch post).
         const entry: JevLogEntry = {

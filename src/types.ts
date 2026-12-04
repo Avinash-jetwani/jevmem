@@ -140,6 +140,8 @@ export interface JevmemConfig {
     askAboutReply: boolean;
     /** Send `zeroDataRetention: true` with every request. `"auto"` turns it on when the base URL is a Vercel AI Gateway. */
     zeroDataRetention: boolean | "auto";
+    /** Keep a copy of every request exactly as sent in `.jevmem/sent.jsonl` (`jevmem sent` shows them). Off by default; `JEVMEM_SHOW_SENT=1` turns it on too. */
+    showSent?: boolean;
   };
   writer: {
     /**
@@ -283,6 +285,7 @@ export const DEFAULT_CONFIG: JevmemConfig = {
     cache: true,
     askAboutReply: true,
     zeroDataRetention: "auto",
+    showSent: false,
   },
   writer: {
     provider: "none",
