@@ -136,7 +136,8 @@ describe("the docs site", () => {
         const h = file(f);
         if (f === "index.html") {
           expect(h.slice(0, h.indexOf("</head>")).split(`<meta name="${v.name}" content="${v.content}">`), f).toHaveLength(2);
-          expect(h.split(v.name), f).toHaveLength(2);
+          // One tag per property: an engine can have more than one (Google: the old github.io address and jevmem.dev).
+          expect(h.split(v.name), f).toHaveLength((VERIFICATION as { name: string }[]).filter((x) => x.name === v.name).length + 1);
           expect(h.split(v.content), f).toHaveLength(2);
         } else {
           expect(h, f).not.toContain(v.name);
