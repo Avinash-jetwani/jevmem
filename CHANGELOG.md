@@ -20,7 +20,8 @@ The guard without a TypeSafe key, a way to see exactly what is sent, and the gua
 - **The npm page shows the README with four real guard runs** (merged after 0.7.10 was published): a Cursor rule that stops a delete of `uploads/`, `npm install` against a pnpm rule, an edit of `.env`, and a rule learned from chat. The page loads them from GitHub; the package leaves the GIFs out (`docs/img/guard-runs/`, 7.4 MB), so an install stays the size it was.
 
 ### Checked
-- **Tests**: the command from the recording and 14 others (readers that must pass, `find`, `tree` and `du` forms that must ask).
+- **The full end-to-end gate on the final build** (2026-12-04, b482c05, [results](results/e2e-2026-12-04-v0711-full.txt)): 60 of 60 scenario runs passed, 183 real Claude Code sessions on 2.1.330, served by Claude Code's default model (`claude-fable-5-2` in 171, `claude-sonnet-5-5` in 12).
+- **Tests**: the command from the recording and 14 others (readers that must pass, `find`, `tree` and `du` forms that must ask). The guard without a key, `--show-sent` and `jevmem guard bench` have their own tests; 1,025 pass in all.
 
 ## [0.7.10] - 2026-11-30
 
