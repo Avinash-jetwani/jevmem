@@ -1,6 +1,6 @@
 ---
 path: /codex/
-description: Run jevmem init --tool codex in your project and keep jevmem watch running. watch saves from each Codex turn. Codex's agent looks saved lines up through jevmem's MCP server.
+description: Run jevmem init --tool codex in your project and keep jevmem watch running. watch saves from each Codex turn. Codex's agent looks saved lines up through jevmem's MCP server, and since 0.7.9 Codex's hooks run the guard.
 order: 8
 ---
 # How do I use jevmem in Codex?

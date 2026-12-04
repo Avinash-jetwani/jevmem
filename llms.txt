@@ -2,21 +2,23 @@
 
 > jevmem saves your project's decisions, rules and failed approaches from your chats to JEVMEM.md, one file in your repo that Claude Code, Cursor and Codex read. It checks the agent's commands and edits against those rules before they run, in all three.
 
-jevmem works beside Claude Code's own auto memory and adds the guard, a shared file in git, and Cursor and Codex. It needs a paid TypeSafe API key: message text is sent to TypeSafe to be scored, with common secrets scrubbed first.
+jevmem works beside Claude Code's own auto memory and adds the guard, a shared file in git, and Cursor and Codex. Saving and recall need a paid TypeSafe API key: message text is sent to TypeSafe to be scored, with common secrets scrubbed first. Since 0.7.11 the guard also works without a key: it checks simple rules on your own machine and sends nothing.
+
+Problems it helps with: an AI coding agent that ignores the rules in CLAUDE.md, AGENTS.md or .cursor/rules; keeping the same project rules across Claude Code, Cursor, Codex and teammates; stopping an agent before it runs a destructive command (such as rm -rf on a folder it must not touch) or edits a generated or secret file (such as db/migrations/ or .env); making Claude Code remember project decisions across sessions. In a recorded run, a rule written only in a Cursor rules file made Claude Code stop and ask before an rm -rf, and nothing was deleted.
 
 ## Docs
 
-- [What is jevmem?](https://jevmem.dev/index.md): what it does (the guard, one JEVMEM.md shared through git, Claude Code, Cursor and Codex), what was measured next to Claude Code's auto memory, how to install it, which tools it works with
+- [What is jevmem?](https://jevmem.dev/index.md): what it does (the guard, one JEVMEM.md shared through git, Claude Code, Cursor and Codex), what is new in 0.7.11 (the guard without a key, --show-sent, jevmem guard bench), what was measured next to Claude Code's auto memory, how to install it, which tools it works with
 - [How do I make Claude Code remember project decisions across sessions?](https://jevmem.dev/claude-code-memory.md): why a file, how jevmem keeps it, and CLAUDE.md, auto memory and jevmem side by side
 - [How does jevmem compare with CLAUDE.md, Claude Code's auto memory and other memory tools?](https://jevmem.dev/compare.md): how each saves, where it stores, what it works with, whether it needs a key, its licence
 - [What is Jev used for in coding agents, and how does jevmem use it?](https://jevmem.dev/jev.md): the three places jevmem calls Jev, and why Jev and not an LLM
-- [Can Claude Code check commands against my project's rules before they run?](https://jevmem.dev/guard.md): the guard in Claude Code, Cursor and Codex, the rules it reads (JEVMEM.md, CLAUDE.md, AGENTS.md, Cursor rules), how it reads a command, its modes and its limits
+- [Can Claude Code check commands against my project's rules before they run?](https://jevmem.dev/guard.md): the guard in Claude Code, Cursor and Codex, the rules it reads (JEVMEM.md, CLAUDE.md, AGENTS.md, Cursor rules), how it reads a command, its modes, what it does without a key, and its limits
 - [Can I see what jevmem recalled and saved, beside my Claude Code chat?](https://jevmem.dev/pane.md): the side pane (0.7.5), what each block shows, the buttons, where it shows, what was measured
 - [How do I install jevmem?](https://jevmem.dev/install.md): the four steps, the other install paths, upgrading
-- [How do I use jevmem in Cursor?](https://jevmem.dev/cursor.md): the jevmem plugin for Cursor (0.7.6: the hooks, the MCP server and the rule in every window, nothing written into a project; from the Marketplace once listed, from the repository's folder now) or `jevmem init --tool cursor` (one command writes the hooks, the launcher, the MCP config and the rule; one toggle in the Cursor app turns that server on), saving automatic since 0.7.4 and what was measured, recall over MCP
-- [How do I use jevmem in Codex?](https://jevmem.dev/codex.md): setup, `jevmem watch`, the MCP config
+- [How do I use jevmem in Cursor?](https://jevmem.dev/cursor.md): the jevmem plugin for Cursor (0.7.6: the hooks, the MCP server and the rule in every window, nothing written into a project; from the Marketplace once listed, from the repository's folder now) or `jevmem init --tool cursor` (one command writes the hooks, the launcher, the MCP config and the rule; one toggle in the Cursor app turns that server on), saving automatic since 0.7.4 and what was measured, recall over MCP, and the guard in Cursor since 0.7.9 (the app asks before a shell command and stops an edit until you allow it)
+- [How do I use jevmem in Codex?](https://jevmem.dev/codex.md): setup, `jevmem watch`, the MCP config, and the guard in Codex since 0.7.9 (its hooks stop a call until you allow it)
 - [How do I use jevmem in Claude Desktop?](https://jevmem.dev/claude-desktop.md): setup and the MCP config
-- [What leaves my machine?](https://jevmem.dev/privacy.md): what is sent to TypeSafe, what is scrubbed, what is stored, how to delete it
+- [What leaves my machine?](https://jevmem.dev/privacy.md): what is sent to TypeSafe, what is scrubbed, what is stored, how to delete it, and how to see each request with --show-sent or jevmem sent
 - [How do I keep the same rules across Cursor chats, Claude Code and my teammates?](https://jevmem.dev/cursor-rules.md): Cursor's own rules, what jevmem adds, one file per repository
 - [How do I stop an AI coding agent from breaking my project's rules?](https://jevmem.dev/stop-rule-breaks.md): write the rule where the agent reads it, and check each action before it runs with the guard
 - [Should I use CLAUDE.md or JEVMEM.md?](https://jevmem.dev/claude-md-vs-jevmem.md): both, side by side, importing an existing CLAUDE.md, and the guard checking the rules in it (0.7.9)
