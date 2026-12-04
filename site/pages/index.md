@@ -1,6 +1,6 @@
 ---
 path: /
-description: Claude Code memory for your project: jevmem saves decisions and rules to JEVMEM.md in git, brings them back in later sessions, and checks commands before they run.
+description: Shared project rules for Claude Code, Cursor and Codex. jevmem checks each command and edit against your CLAUDE.md, AGENTS.md, Cursor rules and JEVMEM.md before it runs.
 order: 1
 ---
 # What is jevmem?

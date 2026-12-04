@@ -1,6 +1,6 @@
 ---
 path: /cursor/
-description: Install the jevmem plugin for Cursor (0.7.6), or run jevmem init --tool cursor in your project. Since jevmem 0.7.4, Cursor's hooks save the decisions, rules and failed approaches from each finished agent turn, as Claude Code's do; the agent reads memory over MCP.
+description: Install the jevmem plugin for Cursor (0.7.6), or run jevmem init --tool cursor in your project. Since jevmem 0.7.4, Cursor's hooks save the decisions, rules and failed approaches from each finished agent turn, as Claude Code's do; the agent reads memory over MCP. Since 0.7.9 the guard runs in Cursor too.
 order: 6
 ---
 # How do I use jevmem in Cursor?

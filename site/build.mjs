@@ -414,7 +414,7 @@ function layout({ page, pages, version, body }) {
     url: `${SITE}/`,
     applicationCategory: "DeveloperApplication",
     operatingSystem: "macOS, Linux, Windows",
-    keywords: "Claude Code memory, project rules, CLAUDE.md, AGENTS.md, JEVMEM.md, Cursor rules, Codex, MCP, AI coding agents, guardrails",
+    keywords: "Claude Code memory, project rules, CLAUDE.md, AGENTS.md, JEVMEM.md, Cursor rules, Codex, MCP, AI coding agents, guardrails, Claude Code hooks, PreToolUse hook, stop AI agent deleting files, shared rules across Claude Code Cursor and Codex",
     sameAs: [REPO, "https://www.npmjs.com/package/jevmem", "https://cursor.directory/plugins/jevmem"],
   };
   const menu = pages.filter((p) => p.nav).map((p) => `<a href="${BASE}${p.path.slice(1)}"${p === page ? ' aria-current="page"' : ""}>${esc(p.nav)}</a>`);
