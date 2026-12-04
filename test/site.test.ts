@@ -115,13 +115,14 @@ describe("the docs site", () => {
     expect(file("assets/site.js")).not.toMatch(/https?:\/\//);
     for (const p of pages) {
       const h = html(p);
-      // Scripts, stylesheets, fonts and images come from this site; the one outside file is the README's film, a video GitHub hosts.
+      // Scripts, stylesheets, fonts and images come from this site; the one outside file is the README's film, a video GitHub
+      // hosts. The home page's real runs are videos this site serves.
       for (const m of h.matchAll(/<(?:script|link|img|source|iframe)\b[^>]*? (?:src|href)="([^"]+)"/g)) {
         const tag = m[0]!;
         if (/rel="(canonical|alternate)"/.test(tag)) continue;
         expect(m[1]!.startsWith(BASE), `${p.path}: ${tag}`).toBe(true);
       }
-      expect([...h.matchAll(/<video\b[^>]*? src="([^"]+)"/g)].every((m) => m[1]!.startsWith("https://github.com/user-attachments/assets/")), p.path).toBe(true);
+      expect([...h.matchAll(/<video\b[^>]*? src="([^"]+)"/g)].every((m) => m[1]!.startsWith("https://github.com/user-attachments/assets/") || m[1]!.startsWith(`${BASE}assets/run-`)), p.path).toBe(true);
       expect(h, p.path).not.toMatch(/<iframe|google-analytics|googletagmanager|gtag\(|plausible|fonts\.googleapis|fonts\.gstatic/i);
       expect(h, p.path).not.toContain("<!--");
       expect(h, p.path).not.toMatch(/display:\s*none|visibility:\s*hidden|font-size:\s*0/);

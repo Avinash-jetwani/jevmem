@@ -12,7 +12,7 @@ import { BASE } from "./build.mjs";
 const out = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "_site");
 const at = process.argv.indexOf("--port");
 const port = Number(at > 0 ? process.argv[at + 1] : (process.env.PORT ?? 4173));
-const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json", ".md": "text/markdown; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json", ".md": "text/markdown; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".mp4": "video/mp4", ".jpg": "image/jpeg" };
 
 http
   .createServer((req, res) => {
