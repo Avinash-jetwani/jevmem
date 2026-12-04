@@ -42,7 +42,11 @@ export const SHORT = "jevmem saves your project's decisions, rules and failed ap
 // The search engines' ownership checks, for the home page's <head> only: each proves to that engine that the site's
 // owner asked for its reports (Google Search Console; Bing imports the site from Google). They are not trackers: a tag
 // loads nothing, sets no cookie and sends nothing.
-export const VERIFICATION = [{ name: "google-site-verification", content: "Xyo_J2ZkqTQKTX6d2kRwxPfq8hq7QpGogzVTEfN2hcs" }];
+export const VERIFICATION = [
+  // The old avinash-jetwani.github.io/jevmem/ property, then the jevmem.dev property (2026-12-04).
+  { name: "google-site-verification", content: "Xyo_J2ZkqTQKTX6d2kRwxPfq8hq7QpGogzVTEfN2hcs" },
+  { name: "google-site-verification", content: "CotUbP_BVGdTNbn5PlDPLmORjBzX8-ByUUBLySUN-dI" },
+];
 const LIMITS = "site/partials/limits.md";
 const COVER = { file: "assets/cover.png", width: 1280, height: 640 };
 const FONTS = [
