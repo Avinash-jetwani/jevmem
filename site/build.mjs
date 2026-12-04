@@ -392,6 +392,7 @@ function homeBody(body, pages, version) {
 ${all.join("\n")}
 </ul></nav>
 <p><a href="${REPO}">GitHub</a> · <a href="https://www.npmjs.com/package/jevmem">npm</a> · <a href="${BASE}llms.txt">llms.txt</a> · <a href="${BASE}llms-full.txt">llms-full.txt</a> · <a href="${BASE}index.md">This page as Markdown</a></p>
+<p>Made by Avinash Jetwani (<a href="https://github.com/Avinash-jetwani">@Avinash-jetwani on GitHub</a>). Open source, MIT.</p>
 <p>jevmem ${esc(version)}. Open source, MIT. Built on Jev by TypeSafe AI. This site sets no cookies and has no analytics.</p>
 </div></footer>
 <script src="${asset("site.js")}" defer></script>
@@ -409,6 +410,7 @@ function layout({ page, pages, version, body }) {
     description: SHORT,
     license: "https://opensource.org/licenses/MIT",
     codeRepository: REPO,
+    author: { "@type": "Person", name: "Avinash Jetwani", url: "https://github.com/Avinash-jetwani" },
     softwareVersion: version,
     dateModified: page.date,
     url: `${SITE}/`,
@@ -472,6 +474,7 @@ ${body}
 ${all.join("\n")}
 </ul></nav>
 <p><a href="${REPO}">GitHub</a> · <a href="https://www.npmjs.com/package/jevmem">npm</a> · <a href="${BASE}llms.txt">llms.txt</a> · <a href="${BASE}llms-full.txt">llms-full.txt</a> · <a href="${BASE}${page.mdPath}">This page as Markdown</a></p>
+<p>Made by Avinash Jetwani (<a href="https://github.com/Avinash-jetwani">@Avinash-jetwani on GitHub</a>). Open source, MIT.</p>
 <p>jevmem ${esc(version)}. Open source, MIT. Built on Jev by TypeSafe AI. This site sets no cookies and has no analytics.</p>
 </footer>
 <script src="${asset("site.js")}" defer></script>`}
