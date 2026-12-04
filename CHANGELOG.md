@@ -6,6 +6,8 @@ All notable changes to Jevmem are documented here. The format follows [Keep a Ch
 
 ### Added
 - **The guard without a key** (`guard.local`, `src/localrules.ts`, [docs/guardrails.md](docs/guardrails.md#without-a-key)). With no TypeSafe key, the guard checks the rules plain enough to match on this machine ("never delete X", "don't run npm install", "never push to gh-pages", "never commit with --no-verify") and asks before a call that breaks one, naming the rule and what the call does. It only asks, in every mode, and sends nothing. With a key, Jev checks every rule as before. `"local": "off"` restores the old behavior. `scripts/eval-guard-local.mjs` scores it on the guard sets.
+- **`jevmem guard bench`: run the guard's test set yourself** ([docs/bench.md](docs/bench.md)). With no file it runs the published held-out set behind the README's guard row (`eval/guard-heldout-v2.jsonl`, now in the npm package) with your own TypeSafe key, each set project as a scratch git repository in the temp folder; nothing in your own project is read or changed, and it asks before sending. `--cases <file>` checks calls you write about your own project, each labelled `"breaks": true` or `false`, against the project's own rules, in place; nothing is run. Both print the counts in ask and block mode, the ids of misses and false asks, and a block of counts to share (no rules, commands or file names), and write the full result as JSON.
+- **Results from other people**: [docs/community-results.md](docs/community-results.md), and an issue form (`guard_result.yml`) to send one in.
 
 ## [0.7.10] - 2026-11-30
 

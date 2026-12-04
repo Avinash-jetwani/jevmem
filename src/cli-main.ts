@@ -27,6 +27,7 @@ import { disableProject, enableProject, init, projectHasInitHooks, unregisterCla
 import { findDecision, formatFit, formatWhy, labelMissed, labelRight, labelWrong, MIN_LABELS, readFitInfo, readLabels, runFit } from "./labels.js";
 import { TOOLS, codexHooksStatus, detectTools, setupClaudeDesktop, setupCodex, setupCursor, type Tool, unregisterCodexHooks, unregisterCursorFiles } from "./tools.js";
 import { allowStop, PASS_MS } from "./guardtools.js";
+import { benchCases, benchPublished, formatBench, parseBenchFile, PUBLISHED_SET, publishedSetPath } from "./bench.js";
 import { classifyFileRules, fileRulesOn, fileRuleStates, instructionStatements } from "./filerules.js";
 import { CURSOR_HOOK_EVENTS, cursorHooksStatus, cursorTurnFromInput, dropStash, isCursorPayload, readCursorPluginMarker, stashPrompt, stashResponse, unregisterCursorHooks } from "./cursor.js";
 import { markDecided } from "./turns.js";
@@ -58,6 +59,7 @@ Usage: jevmem <command> [options]
   audit --security [--ci]                 List lines that read as instructions to an AI (--ci: exit 1 if any)
   guard test "<command>" | --edit <path>  Dry run of the PreToolUse guard on a call: rules, prefilter, Jev's answer, hook output
   guard log [-n 20]                       The guard's recent asks and denials in this project, with the rule and score
+  guard bench [--cases <file>]            Run the guard's published test set with your own key, or your own labelled calls against this project's rules
   guard allow <code>                      Let a call the guard stopped in Cursor or Codex through, once (asks on a terminal)
   guard files [on|off]                    Whether the guard also checks the rules in CLAUDE.md, AGENTS.md and .cursor/rules
   search <query> [--limit N]              Rank memories by relevance to a query (one Jev call)
@@ -169,6 +171,7 @@ jevmem guard test --write <path> [--content "<text>"]
 jevmem guard log [-n 20]
 jevmem guard allow <code>
 jevmem guard files [on|off]
+jevmem guard bench [--cases <file>] [--out <file>] [--yes]
 
 test  Dry run of the PreToolUse guard on one Bash, Edit or Write call: the rules it enforces (live [constraint] lines
       that passed the poisoning gate) and the ones it skips (superseded, or no gate verdict yet), which rules the
@@ -185,6 +188,13 @@ allow In Cursor and Codex, where a hook cannot ask, the guard stops a call that 
 files Whether the guard also checks the rules in CLAUDE.md, .claude/CLAUDE.md, AGENTS.md and .cursor/rules/* (0.7.9;
       guard.files, on in a new project): with no argument, what it found; \`on\` classifies the statements now;
       \`off\` needs a terminal.
+bench Check the guard's numbers yourself, with your own TypeSafe key (docs/bench.md). With no file: the published
+      held-out set the README's guard numbers come from (eval/guard-heldout-v2.jsonl, in the npm package), each of its
+      projects as a scratch git repository in the temp folder; nothing in your project is read or changed. It asks
+      first on a terminal (--yes skips the question). With --cases <file>: your own calls, one JSON object per line,
+      each with "breaks": true or false, checked against this project's own rules in place; a call is only checked,
+      never run. The answer cache is off and nothing is logged. Prints the result and a block of counts to share
+      (no rules, commands or file names); --out writes the full result as JSON (default .jevmem/bench/).
 The mode and thresholds come from "guard" in jevmem.config.json (docs/guardrails.md).
 `,
   daemon: `jevmem daemon [status|start|stop]
@@ -719,8 +729,10 @@ export async function main(argv: string[], ioArg: CliIo = defaultIo, opts: { std
     }
     case "guard": {
       const sub = args.shift();
-      const usage = 'usage: jevmem guard test "<command>" | --edit <path> [--old "<text>"] [--content "<new text>"] | --write <path> [--content "<text>"] [--no-cache]\n       jevmem guard log [-n 20]\n       jevmem guard allow <code>\n       jevmem guard files [on|off]';
-      if (sub !== "test" && sub !== "log" && sub !== "allow" && sub !== "files") return fail(usage);
+      const usage = 'usage: jevmem guard test "<command>" | --edit <path> [--old "<text>"] [--content "<new text>"] | --write <path> [--content "<text>"] [--no-cache]\n       jevmem guard log [-n 20]\n       jevmem guard allow <code>\n       jevmem guard files [on|off]\n       jevmem guard bench [--cases <file>] [--out <file>] [--yes]';
+      if (sub !== "test" && sub !== "log" && sub !== "allow" && sub !== "files" && sub !== "bench") return fail(usage);
+      // The published set runs in scratch repositories, so it needs no enabled project; your own calls do.
+      if (sub === "bench") return guardBench(root, args, usage, opts);
       if (!isEnabled(root)) return fail(NOT_ENABLED_MESSAGE);
       if (sub === "log") {
         const n = Number(opt(args, "-n") ?? 20);
@@ -1586,6 +1598,53 @@ async function handOffStop(root: string, cfg: ReturnType<typeof loadConfig>, inp
 }
 
 /** Is there a person at a terminal to answer a question? Tests pass their own stdin, which is never a terminal. */
+/** `jevmem guard bench` (src/bench.ts). */
+async function guardBench(root: string, args: string[], usage: string, opts: { stdin?: string; terminal?: TerminalIo }): Promise<number> {
+  const casesFile = opt(args, "--cases");
+  const outArg = opt(args, "--out");
+  const yes = flag(args, "--yes");
+  if (args.length) return fail(usage);
+  if (casesFile && !isEnabled(root)) return fail(NOT_ENABLED_MESSAGE);
+  const cfg = loadConfig(root);
+  loadEnvFallbacks(root);
+  if (!hasJevKey()) return fail(`jevmem guard bench: no TypeSafe API key found.\n${missingKeyHelp()}`);
+  let text: string;
+  let name: string;
+  try {
+    name = casesFile ? path.resolve(root, casesFile) : publishedSetPath();
+    text = fs.readFileSync(name, "utf8");
+  } catch (err) {
+    return fail(`jevmem guard bench: cannot read ${casesFile ?? "the published set"}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  let count: number;
+  try {
+    count = parseBenchFile(text, Boolean(casesFile)).calls.length;
+  } catch (err) {
+    return fail(`jevmem guard bench: ${casesFile ?? PUBLISHED_SET}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  if (!casesFile) {
+    io.out(`This runs the ${count} calls of the published held-out set (${PUBLISHED_SET}) through the guard, with your TypeSafe key and the shipped settings. Each set project is a scratch git repository in the temp folder, removed at the end. A call that shares nothing with a rule is never sent; the others are, one request each, billed to your key.\n`);
+    if (!yes) {
+      if (!isTerminal(opts)) return fail("jevmem guard bench: not a terminal, so nothing was sent. Run it in a terminal, or add --yes.");
+      if (!(await confirmOnTerminal("Run it? [y/N] "))) {
+        io.out("Nothing sent.\n");
+        return 0;
+      }
+    }
+  } else io.out(`Checking ${count} calls from ${casesFile} against this project's rules (nothing is run).\n`);
+  const model = cfg.jev.model;
+  const jev = createJev({ noLogFile: true, cache: false, timeoutMs: cfg.guard.budgetMs, model, zeroDataRetention: cfg.jev.zeroDataRetention });
+  const o = { jev, version: PACKAGE_VERSION, model, progress: (d: number, n: number) => io.err(`\r${d}/${n}`) };
+  const result = casesFile ? await benchCases(root, text, casesFile, o) : await benchPublished(text, o);
+  io.err("\n");
+  const out = outArg ? path.resolve(root, outArg) : path.join(isEnabled(root) ? root : os.tmpdir(), ".jevmem", "bench", `${result.set.replace(/[^A-Za-z0-9._-]+/g, "-")}-${result.date}.json`);
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(out, JSON.stringify(result, null, 2) + "\n");
+  io.out(formatBench(result, Boolean(casesFile)) + "\n");
+  io.out(`Full result: ${out}\n`);
+  return 0;
+}
+
 function isTerminal(opts: { stdin?: string; terminal?: TerminalIo }): boolean {
   return opts.terminal !== undefined || (opts.stdin === undefined && process.stdin.isTTY === true);
 }
