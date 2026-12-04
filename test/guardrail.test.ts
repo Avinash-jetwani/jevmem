@@ -365,8 +365,8 @@ describe("fails open, or asks when the match was strong (v0.6, the trial's late 
     expect(late[0]!.rules).toEqual([{ id: expect.any(String), text: ENV, unchecked: true }]);
   });
 
-  it("no key: no decision, logged; cached answers still count", async () => {
-    const { root } = project([ENV]);
+  it("no key, guard.local off: no decision, logged; cached answers still count", async () => {
+    const { root } = project([ENV], { local: "off" });
     const t = await evaluateGuard(bash(root, "git add .env"), { jev: null });
     expect(t.stdout).toBe("");
     expect(t.notes.join()).toMatch(/no TypeSafe API key/);

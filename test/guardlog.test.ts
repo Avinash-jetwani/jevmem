@@ -42,7 +42,7 @@ async function cli(argv: string[], cwd: string) {
 
 describe("the guard's local log", () => {
   it("one line per checked call with its route; an ask keeps the rule, the score and a scrubbed summary of the call", async () => {
-    const root = project([ENV]);
+    const root = project([ENV], { local: "off" }); // the no-key check on this machine is tested in localrules.test.ts
     await evaluateGuard(bash(root, "ls -la"), { jev: breaks(0.93) }); // no candidate: nothing sent
     await evaluateGuard(bash(root, "DB_PASSWORD=hunter2 git add .env"), { jev: breaks(0.93) }); // sent, asked
     await evaluateGuard(bash(root, "DB_PASSWORD=hunter2 git add .env"), { jev: null }); // the cached answer, asked again

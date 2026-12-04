@@ -2,7 +2,11 @@
 
 # What's new
 
-**What's new in 0.7.11** (2026-11-30; [CHANGELOG](../CHANGELOG.md#0711---2026-11-30)): the guard stops asking about commands that only read.
+**What's new in 0.7.11** (2026-12-04; [CHANGELOG](../CHANGELOG.md#0711---2026-12-04)): the guard works without a key on simple rules, you can see exactly what is sent, you can run the guard's test set yourself, and the guard stops asking about commands that only read.
+
+- **No key? The guard still works.** Without a TypeSafe key, the guard checks rules plain enough to match on your computer ("never delete public/uploads/", "don't run npm install", "never push to gh-pages") and asks before a call breaks one. Nothing is sent. With a key, Jev checks every rule ([without a key](guardrails.md#without-a-key)).
+- **See exactly what is sent.** `--show-sent` on any command prints each request as it goes out, with your key hidden; `jevmem sent` lists the recent ones ([PRIVACY.md](../PRIVACY.md)).
+- **Run the guard's test set yourself.** `jevmem guard bench` runs the published set with your own key, or your own calls against your own rules, and prints counts you can share ([how](bench.md), [results from other people](community-results.md)).
 
 - **The tamper check no longer asks about a read-only command.** `du -sh .[!.]* *` was asked about as a change to `jevmem.config.json`, because `du` was not a known reader and `*` matches the file. `du`, `df`, `find` (when it only lists), `tree`, `zcat`, `sha512sum` and a few others are known readers now.
 - **`find . -delete` is asked about.** A `find` that deletes, or runs a command that writes, now counts as changing everything under the folders it names, as `rm -r` does. Before, only `find .jevmem -delete` was asked about.

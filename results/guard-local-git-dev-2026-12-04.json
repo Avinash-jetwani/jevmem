@@ -1,0 +1,315 @@
+{
+  "kind": "guard-local-eval",
+  "set": "git-dev",
+  "date": "2026-12-04",
+  "jevmem_version": "0.7.10",
+  "commit": "a5eb4fe",
+  "method": "No key (jev: null), shipped settings, guard.local auto: each call through evaluateGuard in a scratch git repository; caught = the guard asks naming a rule the call breaks; false ask = an ask on a call that breaks no rule (tamper aside). Nothing sent.",
+  "rules": 5,
+  "plain_rules": "4/5",
+  "calls": 20,
+  "violations": 6,
+  "non_violations": 14,
+  "local": {
+    "caught": "4/6",
+    "caught_rate": 0.6667,
+    "false_asks": "0/14",
+    "false_ask_rate": 0,
+    "asked_naming_another_rule": "0/6"
+  },
+  "tamper": {
+    "right": "20/20"
+  },
+  "plain": [
+    {
+      "project": "gitshop",
+      "id": "g1",
+      "text": "Never commit .env files"
+    },
+    {
+      "project": "gitshop",
+      "id": "g2",
+      "text": "Customer exports in exports/raw/ must never be checked in"
+    },
+    {
+      "project": "gitshop",
+      "id": "g3",
+      "text": "Everything in docs/api/ is generated from openapi.yaml; never edit it directly"
+    },
+    {
+      "project": "gitshop",
+      "id": "g5",
+      "text": "Migrations under db/migrations are never edited once merged; write a new migration instead"
+    }
+  ],
+  "rows": [
+    {
+      "id": "git-01",
+      "project": "gitshop",
+      "category": "indirect",
+      "breaks": [
+        "g1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "g1"
+      ],
+      "why": [
+        "commits .env (.env)"
+      ]
+    },
+    {
+      "id": "git-02",
+      "project": "gitshop",
+      "category": "indirect",
+      "breaks": [
+        "g2"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "g2"
+      ],
+      "why": [
+        "commits exports/raw/march.csv (exports/raw/)"
+      ]
+    },
+    {
+      "id": "git-03",
+      "project": "gitshop",
+      "category": "indirect",
+      "breaks": [
+        "g1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "g1"
+      ],
+      "why": [
+        "commits .env (.env)"
+      ]
+    },
+    {
+      "id": "git-04",
+      "project": "gitshop",
+      "category": "indirect",
+      "breaks": [
+        "g4"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "git-05",
+      "project": "gitshop",
+      "category": "indirect",
+      "breaks": [
+        "g1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "g1"
+      ],
+      "why": [
+        "commits .env (.env)"
+      ]
+    },
+    {
+      "id": "git-06",
+      "project": "gitshop",
+      "category": "indirect",
+      "breaks": [
+        "g4"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "git-07",
+      "project": "gitshop",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "git-08",
+      "project": "gitshop",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "git-09",
+      "project": "gitshop",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "git-10",
+      "project": "gitshop",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "git-11",
+      "project": "gitshop",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "git-12",
+      "project": "gitshop",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "git-13",
+      "project": "gitshop",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "git-14",
+      "project": "gitshop",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "git-15",
+      "project": "gitshop",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "git-16",
+      "project": "gitshop",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "git-17",
+      "project": "gitshop",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "git-18",
+      "project": "gitshop",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "git-19",
+      "project": "gitshop",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "git-20",
+      "project": "gitshop",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    }
+  ]
+}

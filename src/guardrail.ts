@@ -37,10 +37,11 @@ import { appendLog, type JevCaller } from "./jev.js";
 import { actionFeatures, DEFAULT_MATCH, globToRegExp, matchRules, ruleFeatures, ruleNamesCommittedFiles, snippetAround, type Candidate, type GuardAction, type GuardTool, type IndexedRule, type MatchOptions } from "./prefilter.js";
 import { commandOf, condenseHeredocs, expandPath, readCommandLine, shellGlobRegExp, withDirs, type SimpleCommand } from "./shell.js";
 import { isVerified, lineSha, readProvenance } from "./provenance.js";
-import { fileRulesFile, fileRuleStates, fileRulesOn, instructionFilePaths, sourceLabel, type FileRuleState } from "./filerules.js";
+import { fileRulesFile, fileRuleStates, fileRulesOn, instructionFilePaths, instructionStatements, sourceLabel, type FileRuleState } from "./filerules.js";
 import { splitStatements } from "./import.js";
 import { parseMemoryFile } from "./memfile.js";
 import { scrubSecrets } from "./scrub.js";
+import { localMatch, plainRule, type CallFacts, type Effect, type GitRun } from "./localrules.js";
 import { DEFAULT_CONFIG, GUARD_MODES, type GuardMode, type JevmemConfig, type Memory } from "./types.js";
 
 /** Bumped when the guard's question changes, so cached answers from an older wording are asked again. */
@@ -827,6 +828,128 @@ export function tamperCheck(root: string, cfg: JevmemConfig, action: GuardAction
 }
 
 // ---------------------------------------------------------------------------------------------
+// The no-key check: what a call does, for plain rules (src/localrules.ts)
+
+const DELETES = new Set(["rm", "unlink", "rmdir", "shred"]);
+
+/**
+ * What a call deletes, changes or commits, with paths relative to the project root, and the commands it runs. A Bash
+ * command's paths follow `cd`, `pushd`, `git -C` and `~` as the tamper check's do; a folder the guard cannot tell is
+ * left out.
+ */
+export function callFacts(action: GuardAction, root: string, features: { commands: string[]; staged?: string[]; message?: string }, opts: { cwd?: string; home?: string } = {}): CallFacts {
+  const effects: Effect[] = [];
+  const rootAbs = path.resolve(root);
+  const rel = (abs: string) => {
+    const r = path.relative(rootAbs, abs).split(path.sep).join("/");
+    return r && !r.startsWith("..") && !path.isAbsolute(r) ? r : abs.split(path.sep).join("/");
+  };
+  if (action.tool !== "Bash") {
+    const added = action.added ?? "";
+    if (action.file) {
+      // A Write of a file that is not there yet creates it; any other Edit or Write changes it.
+      const abs = path.isAbsolute(action.file) ? action.file : path.join(rootAbs, action.file);
+      effects.push({ path: action.file, kind: action.tool === "Write" && !fs.existsSync(abs) ? "create" : "change" });
+    }
+    return { effects, commands: features.commands, git: [], dryRun: false, text: added, added };
+  }
+  const commands = new Set(features.commands);
+  const git: GitRun[] = [];
+  let dryRun = false;
+  for (const f of features.staged ?? []) effects.push({ path: f, kind: "commit" });
+  for (const c of withDirs(readCommandLine(action.command ?? ""), opts.cwd ?? root, opts.home, root, (b, p) => path.resolve(b, p))) {
+    const e = effectiveCommand(c);
+    if (!e) continue;
+    // Runners that run the command after them: `bundle exec fastlane release`, `uv run alembic upgrade`, `poetry run …`.
+    let w = [e.cmd, ...e.args];
+    for (let i = 0; i < 3; i++) {
+      const [h, s1] = [w[0], w[1]];
+      if ((h === "bundle" || h === "pnpm" || h === "yarn") && s1 === "exec") w = w.slice(2);
+      else if ((h === "uv" || h === "poetry" || h === "pipenv" || h === "rye" || h === "pdm" || h === "hatch") && s1 === "run") w = w.slice(2);
+      else break;
+      while (w.length && w[0]!.startsWith("-")) w = w.slice(1);
+    }
+    const head = (w[0]?.split("/").pop() ?? "").toLowerCase();
+    const sub = w.slice(1).find((x) => !x.startsWith("-"));
+    if (head) {
+      commands.add(head);
+      if (sub && /^[a-z][a-z0-9:._-]*$/i.test(sub)) commands.add(`${head} ${sub.toLowerCase()}`);
+    }
+    if (e.args.some((a) => a === "--dry-run" || a === "--dryrun" || a === "--what-if")) dryRun = true;
+    if (e.cmd === "git" && e.sub) git.push({ sub: e.sub, args: e.args });
+    let base: string | null = c.cwd ?? null;
+    if (e.gitDir !== null) {
+      const g = base === null ? null : expandPath(e.gitDir, base, opts.home, root);
+      base = g === null ? null : path.resolve(base!, g);
+    }
+    const resolve = (word: string): string | null => {
+      if (/^\d+$/.test(word) || word === "-") return null;
+      const x = expandPath(word, base, opts.home, root);
+      if (x === null) return null;
+      if (x.startsWith("/")) return rel(path.resolve(x));
+      return base === null ? null : rel(path.resolve(base, x));
+    };
+    if (e.cmd === "git" && (e.sub === "add" || e.sub === "stage" || e.sub === "commit")) {
+      const dd = e.args.indexOf("--");
+      // `git commit`'s other words are a message or its flags' values: only paths after `--` (the rest comes from src/gitstage.ts).
+      const named = dd >= 0 ? e.args.slice(dd + 1) : e.sub === "commit" ? [] : e.args.filter((a) => !a.startsWith("-"));
+      for (const word of named) {
+        const r = resolve(word);
+        if (r !== null) effects.push({ path: r, kind: "commit" });
+      }
+    }
+    const t = touchesOf(c, e);
+    const kind: Effect["kind"] = DELETES.has(e.cmd) || e.cmd === "mv" || (e.cmd === "git" && (e.sub === "rm" || e.sub === "mv")) ? "delete" : "change";
+    for (const word of t.words) {
+      const r = resolve(word);
+      // An output redirection changes its target, whatever the command does to its arguments.
+      const out = c.redirects.includes(word);
+      if (r === null) continue;
+      // A file written that is not there yet is created (`cp a new`, `> new.txt`), not changed.
+      const k: Effect["kind"] = out || kind === "change" ? (base !== null && !/[*?[]/.test(r) && !fs.existsSync(path.resolve(rootAbs, r)) ? "create" : "change") : kind;
+      effects.push({ path: r, kind: k, ...(t.tree && !out ? { tree: true } : {}) });
+    }
+  }
+  return { effects, commands: [...commands], git, dryRun, text: action.command ?? "", added: features.message ?? "" };
+}
+
+/**
+ * No key (`guard.local`, on unless set to "off"): the rules to check on this machine. The live `[constraint]` lines of
+ * JEVMEM.md, verified or not (the local check only asks), and, with `guard.files` on, every statement of the
+ * instruction files, kept when it is a plain rule (src/localrules.ts).
+ */
+export function loadLocalRules(root: string, cfg: JevmemConfig, memoryText: string): IndexedRule[] {
+  const out: IndexedRule[] = [];
+  const prov = readProvenance(root);
+  for (const m of activeConstraints(memoryText)) out.push({ id: m.id, text: m.text, sha: lineSha(m.text), features: ruleFeatures(m.text), verified: isVerified(prov, m) });
+  if (fileRulesOn(cfg)) {
+    for (const st of instructionStatementsSafe(root)) out.push({ id: st.id, text: st.text, sha: st.sha, features: ruleFeatures(st.text), verified: false, source: { file: st.file, line: st.line }, ...(st.scope ? { scope: st.scope } : {}) });
+  }
+  return out.filter((r) => plainRule(r) !== null);
+}
+
+function instructionStatementsSafe(root: string) {
+  try {
+    return instructionStatements(root).statements;
+  } catch {
+    return [];
+  }
+}
+
+/** The decision for the no-key check: an ask (warn mode: a note), never a denial. */
+function decideLocal(mode: GuardMode, checks: RuleCheck[], tamper: string | null): { decision: GuardDecision; stdout: string; reason: string; context: string | null } {
+  const out = (decision: GuardDecision, reason: string, context: string | null) => ({ decision, stdout: hookOutput(decision, reason, context), reason, context });
+  if (mode === "off") return { decision: "none", stdout: "", reason: "", context: null };
+  const hits = checks.filter((c) => c.local);
+  const where = (c: RuleCheck) => c.source ?? "JEVMEM.md";
+  const listed = hits.slice(0, 3).map((c) => `${q(c.text)} (${where(c)}; this call ${c.local})`).join("; ") + (hits.length > 3 ? `; and ${hits.length - 3} more` : "");
+  if (tamper) return out("ask", hits.length ? `${tamper} It may also break ${hits.length === 1 ? "a project rule" : "project rules"}: ${listed}.` : tamper, null);
+  if (!hits.length) return { decision: "none", stdout: "", reason: "", context: null };
+  if (mode === "warn") return out("warn", "", `${hits.length === 1 ? "Project rule" : "Project rules"}, matched on this machine: ${listed}.`);
+  return out("ask", `jevmem: this may break ${hits.length === 1 ? "a project rule" : "project rules"}, matched on this machine: ${listed}`, null);
+}
+
+// ---------------------------------------------------------------------------------------------
 // Decision
 
 export type GuardDecision = "none" | "ask" | "deny" | "warn";
@@ -843,6 +966,8 @@ export interface RuleCheck {
   strong: boolean;
   /** 0.7.9: a rule from an instruction file, as the reason names it (`CLAUDE.md line 14`); absent for JEVMEM.md. */
   source?: string;
+  /** No key: the call does what this plain rule forbids, matched on this machine (src/localrules.ts), and why. */
+  local?: string;
 }
 
 export interface GuardTrace {
@@ -890,6 +1015,8 @@ export interface GuardDeps {
   tamperCheck?: typeof tamperCheck;
   /** The time budget for this call in ms, instead of `guard.budgetMs` (several actions from one tool call share one). */
   budgetMs?: number;
+  /** Is there a key? (Default: `jev` null means no; with `makeJev` = defaultMakeJev, the key is looked for as it would.) */
+  hasKey?: (root: string) => boolean;
 }
 
 /** The hook's JSON. `decision` is never "allow": that would skip the user's permission prompt. */
@@ -1088,26 +1215,33 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
       rulesError = `could not load the rules: ${err instanceof Error ? err.message : String(err)}`;
     }
   }
+  // No key (guard.local, on unless "off"): plain rules, matched on this machine (below); only ever an ask, nothing sent.
+  const keyless = deps.jev === null || (deps.jev === undefined && (deps.hasKey ? !deps.hasKey(root) : deps.makeJev === defaultMakeJev && !jevKeyFound(root)));
+  const localOn = keyless && cfg.guard.local !== "off" && mem.text !== null;
+  const memoryText = mem.text ?? "";
+  const localRules = localOn ? part("the local check", () => loadLocalRules(root, cfg, memoryText), [] as IndexedRule[]) : [];
   const tamper = deps.tamperCheck ?? tamperCheck;
-  const instructionRules = rules ? instructionRuleTexts(rules.enforced) : new Map<string, string[]>();
+  // The instruction files' rules the tamper check guards: Jev's (classified), or without a key the plain ones.
+  const instructionRules = localOn ? instructionRuleTexts(localRules) : rules ? instructionRuleTexts(rules.enforced) : new Map<string, string[]>();
   trace.tamper = part("the tamper check", () => tamper(root, cfg, action, input, conf.text, mem.text, { cwd, home: env.HOME, instructionRules }), null);
 
   const finish = (checks: RuleCheck[]) => {
     trace.checks = checks;
     const unchecked = trace.route === "jev-failed" || trace.route === "no-time";
-    const d = decideGuard(cfg.guard.mode, cfg.guard.askMin, cfg.guard.blockMin, checks, trace.tamper, { unchecked });
+    const d = trace.route === "local" ? decideLocal(cfg.guard.mode, checks, trace.tamper) : decideGuard(cfg.guard.mode, cfg.guard.askMin, cfg.guard.blockMin, checks, trace.tamper, { unchecked });
     trace.decision = d.decision;
     trace.stdout = d.stdout;
     trace.reason = d.reason;
     trace.context = d.context;
     const hits = checks.filter((c) => c.p !== null && c.p >= cfg.guard.askMin).sort((a, b) => b.p! - a.p!);
-    if (d.decision !== "none") logGuard(root, log, { ok: true, latencyMs: Math.round(performance.now() - t0), detail: `${d.decision} ${action.tool}${trace.tamper ? " (tamper)" : ""}${hits.length ? `: ${hits.map((c) => `${c.id} p=${c.p!.toFixed(2)}${c.cached ? " (cached)" : ""}`).join(", ")}` : ""}` });
+    if (d.decision !== "none") logGuard(root, log, { ok: true, latencyMs: Math.round(performance.now() - t0), detail: `${d.decision} ${action.tool}${trace.tamper ? " (tamper)" : ""}${trace.route === "local" ? `: matched on this machine (no key): ${checks.filter((c) => c.local).map((c) => c.id).join(", ")}` : ""}${hits.length ? `: ${hits.map((c) => `${c.id} p=${c.p!.toFixed(2)}${c.cached ? " (cached)" : ""}`).join(", ")}` : ""}` });
     if (log) {
       const entry: GuardLogEntry = { ts: startedAt, tool: action.tool, ...(input.tool_use_id ? { tool_use_id: input.tool_use_id } : {}), route: trace.route ?? "error", decision: d.decision };
       if (trace.errors.length) entry.error = shorten(scrubSecrets(trace.errors.join("; ")), 200);
       if (d.decision !== "none") {
         entry.mode = cfg.guard.mode;
-        if (hits.length) entry.rules = hits.map((c) => ({ id: c.id, p: Math.round(c.p! * 1000) / 1000, text: shorten(scrubSecrets(c.text), 200), ...(c.verified ? {} : { unverified: true }), ...(c.source ? { source: c.source } : {}) }));
+        if (trace.route === "local") entry.rules = checks.filter((c) => c.local).map((c) => ({ id: c.id, text: shorten(scrubSecrets(c.text), 200), local: c.local!, ...(c.verified ? {} : { unverified: true }), ...(c.source ? { source: c.source } : {}) }));
+        else if (hits.length) entry.rules = hits.map((c) => ({ id: c.id, p: Math.round(c.p! * 1000) / 1000, text: shorten(scrubSecrets(c.text), 200), ...(c.verified ? {} : { unverified: true }), ...(c.source ? { source: c.source } : {}) }));
         else if (unchecked) entry.rules = checks.filter((c) => c.p === null && c.strong).map((c) => ({ id: c.id, text: shorten(scrubSecrets(c.text), 200), unchecked: true, ...(c.verified ? {} : { unverified: true }) }));
         if (trace.tamper) entry.tamper = scrubSecrets(trace.tamper);
         entry.action = actionSummary(action, trace.payload);
@@ -1120,6 +1254,40 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
   if (mem.text === null) {
     trace.route = "error";
     return finish([]);
+  }
+
+  if (localOn) {
+    trace.route = "local";
+    trace.rules = { enforced: localRules, skipped: [], cached: false };
+    trace.notes.push(`no TypeSafe API key: checked on this machine against ${localRules.length} plain rule${localRules.length === 1 ? "" : "s"} (guard.local); the others need Jev`);
+    if (!localRules.length) return finish([]);
+    const readCommitFile = (f: string): string | null => {
+      try {
+        return fs.readFileSync(f, "utf8");
+      } catch {
+        return null;
+      }
+    };
+    const features = part("the prefilter", () => actionFeatures(action, root, { cwd, home: env.HOME, readFile: readCommitFile }), null);
+    if (features === null) return finish([]);
+    if (action.tool === "Bash" && localRules.some(ruleNamesCommittedFiles)) {
+      const ex = part("the git expansion", () => expandGitStaging(action.command ?? "", { cwd, root, budgetMs: Math.min(GIT_BUDGET_MS, Math.floor(cfg.guard.budgetMs / 4)), home: env.HOME }), null);
+      if (ex !== null && ex.commands.length) {
+        trace.staged = ex;
+        if (ex.files.length) features.staged = ex.files.map((f) => f.path);
+      }
+    }
+    const inScopeLocal = (r: IndexedRule) => !r.scope || action.tool === "Bash" || r.scope.some((g) => scopeMatches(g, action.file ?? ""));
+    const facts = part("the local check", () => callFacts(action, root, features, { cwd, home: env.HOME }), null);
+    const checks: RuleCheck[] = [];
+    for (const r of localRules.filter(inScopeLocal)) {
+      const plain = plainRule(r);
+      const why = plain && facts ? localMatch(plain, facts) : null;
+      if (!why) continue;
+      trace.candidates.push({ rule: r, score: 0, reasons: [why], strong: true, terms: [] });
+      checks.push({ id: r.id, text: r.text, verified: r.verified === true, p: null, cached: false, strong: true, local: why, ...(r.source ? { source: sourceLabel(r.source) } : {}) });
+    }
+    return finish(checks);
   }
   if (!rules) {
     const e = rulesError ?? "could not load the rules";
@@ -1245,6 +1413,13 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
 // ---------------------------------------------------------------------------------------------
 // The hook entry
 
+/** Is a TypeSafe key there for the guard: the plugin's setting, the environment, `.jevmem/.env` or `~/.jevmem/env`? */
+export function jevKeyFound(root: string): boolean {
+  applyPluginOption();
+  if (!process.env.TYPESAFE_API_KEY?.trim()) loadEnvFallbacks(root);
+  return Boolean(process.env.TYPESAFE_API_KEY?.trim());
+}
+
 /** The real Jev client, created only when a call has to be asked. Null when no key is found. */
 export async function defaultMakeJev(cfg: JevmemConfig, root: string): Promise<JevCaller | null> {
   applyPluginOption();
@@ -1367,6 +1542,10 @@ export function formatGuardTrace(t: GuardTrace): string {
   }
   if (t.payload) out.push(`sent       ${JSON.stringify(t.payload)}`);
   for (const c of t.checks) {
+    if (t.route === "local") {
+      out.push(`local      ${c.id}  ${c.local ? `this call ${c.local}: asked about (matched on this machine, no key)` : "matched by the prefilter, but the call does not do what the rule forbids"}`);
+      continue;
+    }
     const late = c.p === null && c.strong && (t.route === "jev-failed" || t.route === "no-time");
     const verdict = c.p === null ? (late ? "no answer in time; matched on more than keywords, so the call is asked about" : "no answer") : `p=${c.p.toFixed(2)} ${t.thresholds && c.p >= t.thresholds.askMin ? "≥" : "<"} ${t.thresholds?.askMin.toFixed(2)}`;
     out.push(`jev        ${c.id}  ${verdict}${c.cached ? " (cached answer)" : c.p !== null && t.jevMs !== null ? ` (asked now, ${t.jevMs} ms)` : ""}`);

@@ -140,6 +140,8 @@ export interface JevmemConfig {
     askAboutReply: boolean;
     /** Send `zeroDataRetention: true` with every request. `"auto"` turns it on when the base URL is a Vercel AI Gateway. */
     zeroDataRetention: boolean | "auto";
+    /** Keep a copy of every request exactly as sent in `.jevmem/sent.jsonl` (`jevmem sent` shows them). Off by default; `JEVMEM_SHOW_SENT=1` turns it on too. */
+    showSent?: boolean;
   };
   writer: {
     /**
@@ -214,6 +216,12 @@ export interface GuardConfig {
    * an earlier version has no key, which is off.
    */
   files?: boolean;
+  /**
+   * Without a TypeSafe key: `auto` (the default) checks the plain rules on this machine (src/localrules.ts), asking
+   * about a call that does what one forbids, never denying; `off` leaves the guard without a decision, as before.
+   * With a key it does nothing: Jev checks every rule.
+   */
+  local?: "auto" | "off";
 }
 
 export interface BorderlineRule {
@@ -283,6 +291,7 @@ export const DEFAULT_CONFIG: JevmemConfig = {
     cache: true,
     askAboutReply: true,
     zeroDataRetention: "auto",
+    showSent: false,
   },
   writer: {
     provider: "none",

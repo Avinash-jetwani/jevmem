@@ -6,7 +6,13 @@
 
 jevmem saves your project's decisions, rules and failed approaches from your chats to JEVMEM.md, one file in your repo that Claude Code, Cursor and Codex read. It checks the agent's commands and edits against those rules before they run, in all three. Claude Desktop can use it too, over MCP.
 
-You need a paid [TypeSafe API key](https://console.typesafe.ai/keys). To decide what is worth keeping, jevmem asks TypeSafe AI's Jev, a model that answers yes/no questions with probabilities, and that costs about 19 cents per 1,000 messages; bringing lines back costs more as the file grows ([cost](docs/cost.md)). Your message text is sent to TypeSafe's API to be scored, with common secrets removed first. No telemetry. Opt-in per project.
+**New in 0.7.11, in plain words:**
+
+- **No key? The guard still works.** Without a TypeSafe key, jevmem checks simple rules like "never delete public/uploads/" or "don't run npm install" right on your computer. If a command would break one, you are asked first. Nothing is sent anywhere. With a key, Jev checks every rule, not just the simple ones ([how](docs/guardrails.md#without-a-key)).
+- **See exactly what leaves your computer.** Add `--show-sent` to any jevmem command, or run `jevmem sent`, to see each request word for word. Your key is never shown, and common secrets are removed before anything is sent ([what is sent](#what-leaves-your-machine-and-how-to-see-it)).
+- **Check our numbers yourself.** `jevmem guard bench` runs the guard's test set with your own key, or runs your own commands against your own rules. You get counts you can share, and other people's results are on [one page](docs/community-results.md) ([how](docs/bench.md)).
+
+Saving and recall use a paid [TypeSafe API key](https://console.typesafe.ai/keys). To decide what is worth keeping, jevmem asks TypeSafe AI's Jev, a model that answers yes/no questions with probabilities. It costs about 19 cents per 1,000 messages; bringing lines back costs more as the file grows ([cost](docs/cost.md)). Your message text is sent to TypeSafe's API to be scored, with common secrets removed first. No telemetry. Opt-in per project.
 
 In Anthropic's Claude plugin directory · On [cursor.directory](https://cursor.directory/plugins/jevmem) · On the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Avinash-jetwani/jevmem) · Open source, MIT
 
@@ -169,6 +175,8 @@ So jevmem did about as well as a `CLAUDE.md` you keep up to date by hand, withou
 
 These are my own test sets, each number from one run; none is an independent benchmark. Every row, how it was run and what each test does not show: [the results page](https://avinash-jetwani.github.io/jevmem/results/) and [docs/benchmark.md](docs/benchmark.md).
 
+You can check the guard row yourself: `jevmem guard bench` runs the same 274 calls with your own key, and `jevmem guard bench --cases <file>` runs calls you write against your own project's rules ([how](docs/bench.md)). Results other people share go on [one page](docs/community-results.md), as they are.
+
 ### Fast and cheap
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/benchmark-dark.svg"><img alt="Median time to decide one message on 66 held-out turns: jevmem 0.16 s, six current LLMs 2.78 to 4.29 s." src="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/benchmark-light.svg"></picture>
@@ -283,13 +291,25 @@ Your messages go to TypeSafe's API to be scored, with common secrets removed fir
 - No telemetry. Nothing goes to OpenAI or Anthropic unless you set `writer` in `jevmem.config.json`.
 - Lines a teammate or a pull request adds are checked before Claude sees them.
 
+### What leaves your machine, and how to see it
+
+You don't have to trust this list. Add `--show-sent` to any jevmem command and it prints each request to TypeSafe as it goes out, byte for byte, and keeps a copy:
+
+```sh
+jevmem guard test "rm -rf public/uploads" --show-sent
+```
+
+To see what the hooks send while you work, put `"jev": { "showSent": true }` in `jevmem.config.json`. jevmem then keeps a copy of each request in `.jevmem/sent.jsonl`, on your machine only, and `jevmem sent -n 5` shows the last five. Your key is never in the copy.
+
+Secrets are masked before anything is sent: API keys and tokens in the usual shapes, values named like passwords, secrets, tokens and keys, passwords in connection strings, private keys, email addresses and card numbers. It works by pattern, so a secret in a shape it doesn't know can still get through, and names, phone numbers and postal addresses are not removed. The copy shows you exactly what got through.
+
 Exactly what is sent, scrubbed and checked, with the third parties' privacy policies and how to delete your data: [PRIVACY.md](PRIVACY.md). What the check on planted lines does not cover: [SECURITY.md](SECURITY.md).
 
 ## Limits
 
 jevmem is young, and these are the limits to know before you rely on it:
 
-- **Early:** first released on 2026-09-22, and every test set was written by the author or captured from Claude Code sessions on scratch projects built for it. None is an independent benchmark.
+- **Early:** first released on 2026-09-22, and every test set was written by the author or captured from Claude Code sessions on scratch projects built for it. None is an independent benchmark. You can now run the guard's set yourself with `jevmem guard bench` ([how](docs/bench.md)).
 - **Not the most accurate:** three LLMs scored higher at picking the kind of line. jevmem's edge is speed and cost.
 - **Answer quality isn't measured:** the tests check that the right lines reach Claude, not that its answers get better.
 - **Use it beside Claude Code's auto memory, not instead of it:** on a line taught in an earlier session, auto memory alone was followed more often than jevmem alone ([Benchmarks](#benchmarks-next-to-claudemd-and-claude-codes-auto-memory)). Beside it, jevmem's guard kept every forbidden change out of the code.
@@ -302,7 +322,7 @@ Every limit, with the numbers: [docs/limits.md](docs/limits.md).
 
 ## What's new
 
-- **0.7.11:** the guard no longer asks about read-only commands such as `du -sh *` or `find . -name '*.json'`, and asks about `find . -delete`.
+- **0.7.11:** no key? The guard still checks simple rules on your computer and asks before one is broken. `--show-sent` shows exactly what is sent, and `jevmem guard bench` lets you check the guard's numbers yourself. The guard also no longer asks about read-only commands such as `du -sh *`, and asks about `find . -delete`.
 - **0.7.10:** the Claude Code plugin's launcher, rewritten to the Claude plugin directory's checks, and this shorter README. Nothing changes in what jevmem saves, recalls or guards.
 - **0.7.9:** the guard checks the rules already in your `CLAUDE.md`, `AGENTS.md` and Cursor rules, and runs in Cursor and Codex too ([the guard in Cursor and Codex](docs/guardrails.md#cursor-and-codex-079)).
 

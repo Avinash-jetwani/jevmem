@@ -31,6 +31,8 @@ Before anything is sent, secrets are replaced with `[REDACTED]` by pattern match
 
 **To OpenAI** (`https://api.openai.com`) **or Anthropic** (`https://api.anthropic.com`), or the URL in `OPENAI_BASE_URL` or `ANTHROPIC_BASE_URL`, only when the project's `jevmem.config.json` sets `"writer": "openai"` or `"anthropic"` and that provider's key is set. Then, for each turn Jev decides to save, the text of that turn, to condense it into one line. A key in your environment is not enough on its own (tested). By default jevmem writes the line itself and sends nothing to either.
 
+**See it yourself.** Any jevmem command takes `--show-sent`, which prints each request to TypeSafe as it goes out: the URL, the headers with your key replaced, and the body, byte for byte as handed to the network. With `"jev": { "showSent": true }` in `jevmem.config.json` (or `JEVMEM_SHOW_SENT=1`), jevmem keeps a copy of each request in `.jevmem/sent.jsonl`, local and gitignored, the last 200 to 400 of them, and `jevmem sent` shows them. It is off by default. A cached answer sends nothing, so it has no copy.
+
 These are the only network calls in jevmem's code (a test checks the source for others). The side pane (`jevmem-pane`, 0.7.5; [docs/pane.md](docs/pane.md)) makes none: it reads three local files under `.jevmem/` and runs the jevmem command on your machine, and nothing of its own is written to disk.
 
 ## Third parties
