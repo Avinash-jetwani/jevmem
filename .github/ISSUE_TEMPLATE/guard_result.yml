@@ -1,0 +1,34 @@
+name: Guard benchmark result
+description: Share what jevmem guard bench found for you
+labels: [benchmark]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for running it. Paste the block of counts from the end of `jevmem guard bench`. It holds no rules, commands or file names. Results are added to docs/community-results.md as they are.
+  - type: dropdown
+    id: set
+    attributes:
+      label: Which test
+      options:
+        - The published set (jevmem guard bench)
+        - My own calls (jevmem guard bench --cases)
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: The result block
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Optional. What kind of project, what surprised you, calls it missed (only if you are happy to share them).
+  - type: input
+    id: credit
+    attributes:
+      label: How to credit you
+      description: Optional. A name or handle for the results page, or leave empty to stay anonymous.

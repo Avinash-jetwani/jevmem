@@ -12,6 +12,7 @@ export { gateNoul, gateKey, gateQuestions, gateQuestionsFor, gateScore, deadEndG
 export type { GatePlan, Withheld, Verdict } from "./guard.js";
 export { lineSha, recordProvenance, readProvenance, isVerified, provenanceFile } from "./provenance.js";
 export { evaluateGuard, runGuardHook, decideGuard, tamperCheck, loadRules, readGuardConfig, callPayload, payloadHash, answerKey, readAnswers, breakNoul, breakKey, gatePendingRules, formatGuardTrace, hookOutput, toAction, stagedLabel, GUARD_VERSION, GUARD_MATCHER, GUARDED_TOOLS, GUARD_HOOK_TIMEOUT_S, GIT_BUDGET_MS, SEND } from "./guardrail.js";
+export { benchPublished, benchCases, formatBench, parseBenchFile, scoreBench, publishedSetPath, PUBLISHED_SET } from "./bench.js";
 export { expandGitStaging, parseGitStaging, gitTop } from "./gitstage.js";
 export type { GitExpansion, GitStaging, StagedFile, StagedState } from "./gitstage.js";
 export type { GuardInput, GuardTrace, GuardDeps, GuardDecision, RuleCheck, LoadedRules, SkippedRule } from "./guardrail.js";

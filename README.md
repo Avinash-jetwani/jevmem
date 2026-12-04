@@ -169,6 +169,8 @@ So jevmem did about as well as a `CLAUDE.md` you keep up to date by hand, withou
 
 These are my own test sets, each number from one run; none is an independent benchmark. Every row, how it was run and what each test does not show: [the results page](https://avinash-jetwani.github.io/jevmem/results/) and [docs/benchmark.md](docs/benchmark.md).
 
+You can check the guard row yourself: `jevmem guard bench` runs the same 274 calls with your own key, and `jevmem guard bench --cases <file>` runs calls you write against your own project's rules ([how](docs/bench.md)). Results other people share go on [one page](docs/community-results.md), as they are.
+
 ### Fast and cheap
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/benchmark-dark.svg"><img alt="Median time to decide one message on 66 held-out turns: jevmem 0.16 s, six current LLMs 2.78 to 4.29 s." src="https://raw.githubusercontent.com/Avinash-jetwani/jevmem/main/docs/img/benchmark-light.svg"></picture>

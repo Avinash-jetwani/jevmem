@@ -2,6 +2,12 @@
 
 All notable changes to Jevmem are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **`jevmem guard bench`: run the guard's test set yourself** ([docs/bench.md](docs/bench.md)). With no file it runs the published held-out set behind the README's guard row (`eval/guard-heldout-v2.jsonl`, now in the npm package) with your own TypeSafe key, each set project as a scratch git repository in the temp folder; nothing in your own project is read or changed, and it asks before sending. `--cases <file>` checks calls you write about your own project, each labelled `"breaks": true` or `false`, against the project's own rules, in place; nothing is run. Both print the counts in ask and block mode, the ids of misses and false asks, and a block of counts to share (no rules, commands or file names), and write the full result as JSON.
+- **Results from other people**: [docs/community-results.md](docs/community-results.md), and an issue form (`guard_result.yml`) to send one in.
+
 ## [0.7.10] - 2026-11-30
 
 The Claude Code plugin's launcher, rewritten to the Claude plugin directory's checks, and the README and site reworked. Nothing changes in what jevmem saves, recalls or guards. Upgrade with `npm install -g jevmem@latest`, and with the plugin from jevmem's marketplace, `claude plugin update jevmem@jevmem` (or `/plugin`).
