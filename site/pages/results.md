@@ -101,6 +101,12 @@ The results files: [Jev](../../results/local-model-2026-10-02-jev.json), [winnow
 
 **Limits.** One run each, on one Mac, with two models. The set was written for Jev's behaviour. Both local models needed the client's timeout raised from 10 s to 180 s. `winnow:e4b` was measured on these 66 turns only, not on recall or the guard.
 
+## Can Google's Gemini Decision 1 do the guard's job?
+
+About as well, with jevmem's questions, but slower and at a higher cost per check. On 2026-12-09, on the guard's two held-out test sets, 3 runs each, both caught 66 of 68 rule breaks on the main set, and Jev 29 and Gemini 28 of 35 on the file-rules set. Jev took a median of 136 ms a check and Gemini 335 ms on the main set. With plain questions, Gemini held up better on the file-rules set: 24 of 35 against Jev's 7 ([the full comparison](gemini-vs-jev.md), [results](../../results/gemini-vs-jev-2026-12-09.json)).
+
+**Limits.** Both sets are jevmem's own. jevmem's questions were first tuned with Jev. Times are from one Mac on one connection. Gemini ran on a free-tier key.
+
 ## What these results do not show
 
 {{include docs/limits.md#honest-limits}}
