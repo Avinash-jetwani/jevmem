@@ -33,6 +33,10 @@ Jev also checks lines that jevmem did not write on your machine, such as a teamm
 
 jevmem was tried once against a local model server, Ollaya 0.9.0, on an Apple M4 with 16 GB, on 2026-10-02, next to a Jev run of the same set the same afternoon. On the 66 held-out turns, in jevmem's default mode, Jev was right on save or skip for 65/66 at a median of 0.23 s a turn; `winnow:e4b` for 60/66 at 28.5 s; `laya:typed-decisions` for 19/66. This was one run each on one Mac, with two models, on a set written for Jev's behaviour ([Jev](../../results/local-model-2026-10-02-jev.json), [winnow:e4b](../../results/local-model-2026-10-02-winnow-e4b.json), [laya:typed-decisions](../../results/local-model-2026-10-02-laya-typed-decisions.json)). A local model is not a supported mode ([FAQ](faq.md#can-jevmem-run-on-a-local-model)).
 
+## Google's Gemini Decision 1 in Jev's place
+
+Google's Gemini Decision 1 answers the same kinds of questions. On the guard's two held-out test sets, 3 runs each on 2026-12-09, it caught about as many rule breaks as Jev with jevmem's questions, answered more slowly and cost more per check, and held up better when the questions were cut down to a bare line ([the full comparison](gemini-vs-jev.md)).
+
 ## Set it up
 
 Jev needs a TypeSafe API key, and jevmem sends message text to TypeSafe to be scored, with common secrets scrubbed first. The four steps: [install](install.md).
