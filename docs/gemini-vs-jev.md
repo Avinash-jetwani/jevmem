@@ -58,7 +58,7 @@ On the file-rules set it did. Jev 1.13 and 1.14 found 3 and 4 of the 48 rules wi
 
 - **Gemini Decision 2 is a clear step up from Decision 1**: faster, cheaper per check, and better at finding rules, with the same request format.
 - **jevmem's guard stays on Jev.** With the questions jevmem asks, Gemini Decision 2 catches the same rule breaks but answers more slowly and costs more per check.
-- **Jev 1.16 does the guard's job as well as 1.13** with jevmem's questions and much better with plain ones. Before jevmem moves to it, it has to pass the rest of jevmem's tests, not only the guard's.
+- **jevmem stays on Jev 1.13 for now.** Jev 1.16 does the guard's job as well as 1.13 with jevmem's questions, and much better with plain ones. But on jevmem's other held-out tests, run the same afternoon, it found more of the memory a prompt needs while saving fewer dead ends, so it needs tuning before jevmem moves to it.
 
 ### What to keep in mind for this run
 
