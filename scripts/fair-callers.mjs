@@ -2,7 +2,8 @@
 //
 // makeCaller({ lib, provider: "jev" | "gemini", wording: "shipped" | "plain" }) returns a JevCaller:
 // - provider "jev": jevmem's own createJev (no cache, no log file).
-// - provider "gemini": Google's Gemini Decisions API (gemini-decision-1), same interface.
+// - provider "gemini": Google's Gemini Decisions API, same interface: gemini-decision-1, or the model named in GEMINI_DECISION_MODEL.
+// The Jev version is the one named in TYPESAFE_DEFAULT_MODEL (jev-latest when unset, which TypeSafe moves to new releases).
 // - wording "shipped": the questions exactly as jevmem asks them (written and tuned with Jev).
 //   wording "plain": every yes/no question keeps its one-line question but loses the extra guidance (the yes/no
 //   descriptions and their examples), for both models. Neither model's house style; just the bare question.
@@ -53,7 +54,7 @@ function toGemini(questions) {
 const sleepSync = (ms) => ms > 0 && Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function createGemini(apiKey, model = "gemini-decision-1") {
+function createGemini(apiKey, model = process.env.GEMINI_DECISION_MODEL || "gemini-decision-1") {
   const log = [];
   const window = [];
   const recent = () => {

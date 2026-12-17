@@ -28,7 +28,7 @@ const started = new Date().toISOString();
 const r = await lib.benchPublished(setText, {
   jev: caller,
   version,
-  model: provider === "jev" ? "jev-latest" : "gemini-decision-1",
+  model: provider === "jev" ? (process.env.TYPESAFE_DEFAULT_MODEL || "jev-latest") : (process.env.GEMINI_DECISION_MODEL || "gemini-decision-1"),
   progress: () => caller.pace(),
 });
 const s = guardStats(caller.log);

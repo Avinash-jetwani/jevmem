@@ -101,9 +101,9 @@ The results files: [Jev](../../results/local-model-2026-10-02-jev.json), [winnow
 
 **Limits.** One run each, on one Mac, with two models. The set was written for Jev's behaviour. Both local models needed the client's timeout raised from 10 s to 180 s. `winnow:e4b` was measured on these 66 turns only, not on recall or the guard.
 
-## Can Google's Gemini Decision 1 do the guard's job?
+## Can Google's Gemini Decision models do the guard's job?
 
-About as well, with jevmem's questions, but slower and at a higher cost per check. On 2026-12-09, on the guard's two held-out test sets, 3 runs each, both caught 66 of 68 rule breaks on the main set, and Jev 29 and Gemini 28 of 35 on the file-rules set. Jev took a median of 136 ms a check and Gemini 335 ms on the main set. With plain questions, Gemini held up better on the file-rules set: 24 of 35 against Jev's 7 ([the full comparison](gemini-vs-jev.md), [results](../../results/gemini-vs-jev-2026-12-09.json)).
+About as well, with jevmem's questions, but slower and at a higher cost per check. On 2026-12-17, on the guard's two held-out test sets, 3 runs each, Jev 1.13, Jev 1.14, Jev 1.16, Gemini Decision 1 and Gemini Decision 2 all caught 66 of 68 rule breaks on the main set, and all but Decision 1 caught 29 of 35 on the file-rules set (Decision 1 caught 28). On the main set Jev took a median of about 135 to 146 ms a check, Gemini Decision 2 188 ms and Decision 1 287 ms. With plain questions on the file-rules set, Jev 1.16 caught 29 of 35, Gemini Decision 2 25 and Jev 1.13 7 ([the full comparison](gemini-vs-jev.md), [results](../../results/decision-models-2026-12-17.json)). The first run, of 2026-12-09, had Gemini Decision 1 against Jev 1.14 ([results](../../results/gemini-vs-jev-2026-12-09.json)).
 
 **Limits.** Both sets are jevmem's own. jevmem's questions were first tuned with Jev. Times are from one Mac on one connection. Gemini ran on a free-tier key.
 

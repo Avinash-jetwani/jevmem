@@ -49,7 +49,7 @@ const USD_PER_M = PRICES[PROVIDER];
 const recs = fs.readFileSync(`eval/guard-files-${SET}.jsonl`, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
 const projects = recs.filter((r) => r.type === "project");
 const calls = recs.filter((r) => r.type === "call");
-const model = PROVIDER === "jev" ? lib.DEFAULT_CONFIG.jev.model : "gemini-decision-1";
+const model = PROVIDER === "jev" ? (process.env.TYPESAFE_DEFAULT_MODEL || "jev-latest") : (process.env.GEMINI_DECISION_MODEL || "gemini-decision-1");
 const jev = makeCaller({ lib, provider: PROVIDER, wording: WORDING });
 const HOME = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "jevmem-guardfiles-eval-home-")));
 const ENV = { ...process.env, HOME };
