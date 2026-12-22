@@ -2,6 +2,17 @@
 
 All notable changes to Jevmem are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **`jevmem lint`: find rules that clash or are out of date** (`src/lint.ts`, [docs/lint.md](docs/lint.md)). It reads `JEVMEM.md` and the `CLAUDE.md`, `AGENTS.md` and `.cursor/rules` files beside it, and reports rules that contradict each other, rules that name a file, folder, script, make target or npm package the repository no longer has (with the commit that deleted or moved the path), lines that say the same thing, and lines jevmem does not read because they have no id comment. No key, nothing sent, and it never changes a file. `--ci` exits 1 when something is found; `--json` prints the findings as JSON. `--jev` also asks Jev which pairs of rules contradict each other, for wording the plain check can't read: on 17 held-out reversals the plain check caught 7 and Jev 14, with no false alarms on 476 other pairs ([results](results/lint-heldout-2026-12-22-jev.json)). On six held-out projects it caught 59 of 60 rules that name something gone, and reported 4 of 108 good rules by mistake ([results](results/lint-gone-heldout-2026-12-22.json)).
+- **Shared rule packs: one set of rules for several repositories** ([docs/packs.md](docs/packs.md)). `jevmem pack add github:your-org/team-rules` copies the rules of another repository's `JEVMEM.md` into `jevmem-packs/`, which you commit, and names the pack under `packs` in `jevmem.config.json`. The guard (with a key and without), recall, session start, search and the MCP tools read them beside the project's own lines. `jevmem pack update` gets them again and shows what changed (`--check` for CI), `pack skip` switches one rule off in one repository, and `pack list` and `pack remove` do what they say. A pack's lines are never verified: the poisoning gate reads them first, and the guard asks about them and never denies. The tamper check covers the copies and the setting. Only `pack add` and `pack update` contact the source, through your own `git`.
+
+### Changed
+- **The default model is Jev 1.16.0**, with the thresholds and two questions retuned for it ([benchmark](docs/benchmark.md#jev-116-against-113-2026-12-22)). On held-out sets, three runs each against 1.13: failed attempts from real sessions saved as such 43 of 47 (37 or 38 before), good lines hidden by the poisoning check 0 of 34 (3 before), always-on rules found 19 of 20 (16 or 17 before). The 66-turn benchmark is 63 to 65 turns right (65 before), and `block` mode has 1 false block in 206 calls (0 before).
+- **A project set up earlier stays on the model in its `jevmem.config.json`**, with the question and cut-offs tuned on Jev 1.13. To move it, set `"model": "jev-1.16.0"`, `"alwaysMin": 0.7` and `"recallChoiceMin": 0.1` ([docs/configuration.md](docs/configuration.md)).
+- The poisoning check's question is reworded, so each unverified line is asked about once more after the upgrade.
+
 ## [0.7.11] - 2026-12-04
 
 The guard without a TypeSafe key, a way to see exactly what is sent, and the guard's test set as a command anyone can run; a fix to the tamper check, which asked about read-only commands; and the README with four recorded guard runs on the npm page. Upgrade with `npm install -g jevmem@latest`, and with the plugin from jevmem's marketplace, `claude plugin update jevmem@jevmem` (or `/plugin`).

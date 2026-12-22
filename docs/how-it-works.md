@@ -165,7 +165,7 @@ Recall judges each line against the prompt, so a rule nothing in the prompt poin
 
 ### Audit: one noul per memory (`src/audit.ts`)
 
-`jevmem audit` snapshots the repo (file tree to depth 3, `package.json`, top of README) and asks per live memory, *"Is memory X still true for this repository, given the snapshot?"* Lines under 0.4 are flagged `[stale?]` in place. It also lists the lines the poisoning gate has withheld from recall. `jevmem audit --security` asks the gate about every live line instead, verified or not, and `--ci` makes a suspicious line exit 1.
+`jevmem audit` snapshots the repo (file tree to depth 3, `package.json`, top of README) and asks per live memory, *"Is memory X still true for this repository, given the snapshot?"* Lines under 0.4 are flagged `[stale?]` in place. It also lists the lines the poisoning gate has withheld from recall. `jevmem audit --security` asks the gate about every live line instead, verified or not, and `--ci` makes a suspicious line exit 1. Checks that need no key, such as two rules that clash or a rule about a deleted folder, are in `jevmem lint` ([docs/lint.md](lint.md)).
 
 ### Import (`src/import.ts`)
 
