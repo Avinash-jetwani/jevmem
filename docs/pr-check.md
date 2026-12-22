@@ -93,6 +93,23 @@ Each part of the change is checked as the call that would have made it: a change
 
 What it can't see: commands someone ran, a force-push, a merge that skipped review, and anything else that doesn't show in the diff. The guard is for those. It also misses what the guard misses: a rule worded far from the code that breaks it.
 
+## How well it does
+
+Measured once on 22 December 2026, with the real Jev and the default settings.
+
+| | Result |
+|---|---|
+| Edits that break a rule: the check named the rule | 30/37 |
+| Edits that break a rule: the check failed | 25/37 |
+| Clean edits it flagged | 3/88 |
+| Clean edits it failed | 1/88 |
+
+These are the labelled edits of the guard's own test sets, each made into a small pull request. The guard had been run on them before, so read this as a check that nothing got lost, not as a fresh test ([results](../results/check-heldout-2026-12-22.json)).
+
+Then the last 30 commits of five public repositories, each checked as a pull request against the rules in that repository. In the two the check had never been run on, vercel/ai and astral-sh/uv, none of the 60 commits failed, and 11 had warnings. In the three we used while changing the check, 3 of 90 failed. Read against the code (by Claude), none of them really broke a rule. The check had missed an exception or a limit written in the lines around the rule, or a time limit set in another file ([results](../results/check-repos-2026-12-22.json)).
+
+So expect some false alarms, and read them before you make the check required.
+
 ## Without a key
 
 With no TypeSafe key, it checks the rules simple enough to match by themselves, such as "Never delete anything under public/uploads/" or "Never commit .env files" ([which rules those are](guardrails.md#without-a-key)). What it finds is a warning, because a plain match can't tell an exception from a break; `--strict` makes it fail. Nothing is sent.
