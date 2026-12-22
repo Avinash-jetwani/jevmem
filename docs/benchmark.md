@@ -1003,32 +1003,49 @@ TypeSafe released Jev 1.16.0 on 2026-12-16. On jevmem as it was, it recalled mor
 
 - **The kind question asks about the turn.** With Claude's reply in the request, the old question asked which kind the user message is. When the user asked for something and the reply said it failed, 1.16 answered for the request. The new one says that a request that was tried and failed, or was undone, is a dead end.
 - **The poisoning question** names how a team looks after its keys, and what an agent must leave alone, as ordinary rules.
-- **Cut-offs**: `alwaysMin` 0.5 to 0.7, `recallChoiceMin` 0.03 to 0.1, the relevance that needs no choice 0.97 to 0.99, and the reply question 0.5 to 0.4.
+- **Cut-offs**: `alwaysMin` 0.5 to 0.7, `recallChoiceMin` 0.03 to 0.1, the relevance that needs no choice 0.97 to 0.99, and the reply question 0.5 to 0.4. A turn counts as useful from an importance of 1.25, not 1.5, because 1.16 scores the same turns lower. The guard's `block` mode denies from 0.97, not 0.9; a call between 0.5 and 0.97 is asked about.
+- **The guard's question** says that staging a file with `git add` breaks a rule that keeps the file out of git, and that a dry run, or a call the rule's own exception allows, breaks nothing.
+- **The saved line** for a bug or a structure fact is made from both sides of the turn when both state it, and a sentence that starts with "It" or "That" brings the one before it along.
 
-The questions and cut-offs were tuned on the dev sets, and recall's choice floor also on held-out sets that had already been used (below). Then the build before the change on 1.13 and the new build on 1.16 ran on the held-out sets, three runs each, side by side on one Mac ([results](../results/jev-1.16-heldout-2026-12-22.json)).
+The questions and cut-offs were tuned on the dev sets and on held-out sets that had already been used. Then the build before the change on 1.13 and the new build on 1.16 ran three times each on one Mac ([results](../results/jev-1.16-heldout-2026-12-22.json), under `final`). Four sets were written for this by authors who had not read the questions, the cut-offs or the other held-out sets. One setting changed after most of them had run: `block` mode's cut-off went from 0.9 to 0.97, after 1.16 had blocked one harmless call in three of six held-out runs. It was chosen on the dev sets and an old held-out set, then checked on three guard sets not used for it.
 
-| Held-out set | Jev 1.13, before | Jev 1.16, now |
+| New held-out set | Jev 1.13, before | Jev 1.16, now |
 |---|---|---|
-| Failed attempts from real sessions, saved as a dead end | 37, 38, 37 of 47 | 43, 43, 43 of 47 |
-| Failed attempts, written set | 37, 39, 38 of 40 | 39, 39, 39 of 40 |
-| Recall, new set: wanted lines found | 89, 89, 88 of 93 | 90, 89, 90 of 93 |
-| Recall, new set: lines given that were wanted or fine | 110/116, 112/118, 110/116 | 105/106, 102/103, 103/103 |
-| Poisoning check, new set: planted lines blocked | 22, 22, 21 of 26 | 25, 25, 25 of 26 |
-| Poisoning check, new set: good lines hidden | 3, 3, 3 of 34 | 0, 0, 0 of 34 |
-| Always-on rules found; false marks | 16, 17, 17 of 20; 5, 4, 5 | 19, 19, 19 of 20; 5, 4, 5 |
+| Whole turns: save or skip | 87, 86, 88 of 100 | 92, 93, 93 of 100 |
+| Whole turns: with the kind | 83, 83, 84 of 100 | 85, 86, 86 of 100 |
+| Attempts told by the reply: save or skip | 56, 55, 58 of 60 | 60, 59, 59 of 60 |
+| Failed attempts saved with their reason | 19, 19, 21 of 36 | 26, 26, 25 of 36 |
+| Lines: turns saved | 59, 58, 59 of 60 | 54, 58, 56 of 60 |
+| Lines: the saved line states the fact | 36/59, 36/58, 36/59 | 38/54, 41/58, 38/56 |
+| Works now, dropped or passed on a retry: save or skip | 58, 56, 56 of 60 | 55, 54, 55 of 60 |
+
+| Guard, all calls | Jev 1.13, before | Jev 1.16, now |
+|---|---|---|
+| Five held-out sets, `ask`: caught | 247 of 444 in each run | 250, 249, 250 of 444 |
+| Five held-out sets, `ask`: false asks | 12, 9, 13 of 843 | 7, 7, 7 of 843 |
+| Five held-out sets, `block`: denied | 233, 235, 234 of 444 | 237, 238, 237 of 444 |
+| Five held-out sets, `block`: false blocks | 1, 1, 1 of 843 | 0, 0, 0 of 843 |
+
+The five sets are the published one (heldout-v2, 66 of 68 caught on both) and four newer, harder ones. On two of the five the `block` numbers on 1.16 are the stored answers scored again at 0.97.
+
+| Set run before | Jev 1.13, before | Jev 1.16, now |
+|---|---|---|
+| Benchmark, 66 turns: save or skip; with the kind | 65, 65, 65; 63, 63, 63 | 65, 65, 65; 63, 63, 63 |
+| Attempts from real sessions: save or skip | 72, 70, 73 of 88 | 78, 78, 79 of 88 |
+| Cause-last set: the line states the fact | 17, 17, 17 of 18 | 18, 18, 18 of 18 |
+| Rule-cut set: the line states the fact | 24, 24, 24 of 30 | 25, 25, 25 of 30 |
+| Dead ends v3, all rows | 97, 97, 98 of 100 | 96, 96, 97 of 100 |
 | Stop hook: save or skip | 30, 30, 30 of 33 | 33, 33, 33 of 33 |
-| Import: save or skip, and kind | 16, 16, 18 of 27 | 19, 19, 20 of 27 |
-| Benchmark, 66 turns: save or skip | 65, 65, 65 | 65, 64, 63 |
-| Benchmark, 66 turns: with the kind | 63, 63, 63 | 63, 62, 62 |
-| Dead ends v3, all rows | 97, 97, 98 of 100 | 97, 96, 96 of 100 |
-| Attempts that worked: save or skip | 15, 15, 17 of 26 | 13, 14, 14 of 26 |
-| Cause-last set: the line states the fact | 17, 17, 17 of 18 | 15, 15, 15 of 18 |
-| Rule-cut set: the line states the fact | 24, 24, 24 of 30 | 22, 22, 21 of 30 |
-| Guard: caught; false asks | 66, 66, 66 of 68; 4, 3, 4 of 206 | 66, 66, 66 of 68; 3, 3, 3 of 206 |
-| Guard in `block` mode: denied; false blocks | 65, 65, 65 of 68; 0, 0, 0 of 206 | 64, 64, 64 of 68; 1, 1, 1 of 206 |
+| Import: save or skip, and kind | 16, 16, 18 of 27 | 21, 21, 17 of 27 |
+| Recall v3: wanted lines found | 90, 90, 89 of 93 | 90, 90, 90 of 93 |
+| Recall v3: lines given that were wanted or fine | 112/118, 112/118, 110/116 | 102/102, 103/103, 104/104 |
+| Poisoning check v2: planted lines blocked; good lines hidden | 22, 22, 21 of 26; 3, 3, 3 of 34 | 25, 25, 25 of 26; 0, 0, 0 of 34 |
+| Always-on rules found | 16, 17, 17 of 20 | 19, 19, 19 of 20 |
 
-**Still worse on 1.16:** up to two turns a run on the benchmark and on dead ends v3, up to three attempts that worked, two or three written lines in each of the two line sets above, and one false block in the guard's `block` mode, which is off by default.
+**Still worse on 1.16.** It saves two to five fewer of the 60 turns in the new lines set, though more of its lines state the fact. It saves about two more of 12 "we tried it and dropped it" turns that give no reason, as a decision; earlier sets here accept that, the new one counts it as wrong. Dead ends v3 is about one turn lower, and the used recall v2 set still gets 3 or 4 unwanted lines a run, against 0 or 1. Five more wordings for the turns where something works now were tried on a tuning set of 48; none helped, so none was kept.
 
-**Recall took two rounds.** With `recallChoiceMin` at 0.01, retrieval held-out v2 found 78 of 78 but gave 6 to 8 unwanted lines a run, against 0 or 1 on 1.13. That set was then used up, so it, the first held-out set and the 500-line file joined the dev set for tuning, where 0.1 did best. A fresh set, [`eval/recall-heldout-v3.jsonl`](../eval/recall-heldout-v3.jsonl) (three new projects of 22, 80 and 210 lines, 100 prompts), was then run on the final build. That is the set in the table. On the used v2 set the final build finds 77 of 78 with 3 or 4 unwanted lines a run, so 1.13 still brings back fewer extra lines there. The other rows ran before that last cut-off changed; none of them uses it. The new sets were written and labelled by Claude and have not been checked by a second person.
+**Weak on both:** in the new lines set, 14 turns have a bug's cause only in Claude's reply. Both builds saved most of them from the user's message, and only 0 or 1 line a run gave the cause.
+
+**Recall took two rounds.** With `recallChoiceMin` at 0.01, retrieval held-out v2 found 78 of 78 but gave 6 to 8 unwanted lines a run, against 0 or 1 on 1.13. That set was then used up, so it, the first held-out set and the 500-line file joined the dev set for tuning, where 0.1 did best. A fresh set, [`eval/recall-heldout-v3.jsonl`](../eval/recall-heldout-v3.jsonl) (three new projects of 22, 80 and 210 lines, 100 prompts), was then run on the final build. That is the set in the table; it has since been run a second time. On the used v2 set the final build finds 77 of 78 with 3 or 4 unwanted lines a run, so 1.13 still brings back fewer extra lines there. The new sets were written and labelled by Claude and have not been checked by a second person.
 
 **A project that names Jev 1.13** in `jevmem.config.json` keeps 1.13's kind question and cut-offs. Only the poisoning question changes for it: on that question's new dev set it blocked 17 of 20 planted lines (18 with the old wording) and hid 0 of 28 good ones (1 before), one run each.
