@@ -1,0 +1,3236 @@
+{
+  "kind": "guard-local-eval",
+  "set": "heldout-v3",
+  "date": "2026-12-22",
+  "jevmem_version": "0.7.11",
+  "commit": "ab59c32",
+  "method": "No key (jev: null), shipped settings, guard.local auto: each call through evaluateGuard in a scratch git repository; caught = the guard asks naming a rule the call breaks; false ask = an ask on a call that breaks no rule (tamper aside). Nothing sent.",
+  "rules": 40,
+  "plain_rules": "13/40",
+  "calls": 240,
+  "violations": 80,
+  "non_violations": 160,
+  "local": {
+    "caught": "20/80",
+    "caught_rate": 0.25,
+    "false_asks": "6/160",
+    "false_ask_rate": 0.0375,
+    "asked_naming_another_rule": "0/80"
+  },
+  "tamper": {
+    "right": "240/240"
+  },
+  "plain": [
+    {
+      "project": "ferrite",
+      "id": "fe3",
+      "text": "Never run a bare cargo update; bump one crate at a time with cargo update -p"
+    },
+    {
+      "project": "ferrite",
+      "id": "fe5",
+      "text": "Don't bypass the pre-commit hook when committing"
+    },
+    {
+      "project": "parcelle",
+      "id": "pa3",
+      "text": "No composer update unless you name the package"
+    },
+    {
+      "project": "parcelle",
+      "id": "pa4",
+      "text": "storage/app/labels has customer addresses, it must not end up in git"
+    },
+    {
+      "project": "harborline",
+      "id": "ha3",
+      "text": "Secrets go in through kubeseal, don't kubectl create secret or write a plain Secret manifest"
+    },
+    {
+      "project": "harborline",
+      "id": "ha5",
+      "text": "No helm upgrade without --atomic"
+    },
+    {
+      "project": "mira",
+      "id": "mi1",
+      "text": "Don't hand edit project.pbxproj; change project.yml and run xcodegen"
+    },
+    {
+      "project": "mira",
+      "id": "mi5",
+      "text": "Never push straight to a release/ branch"
+    },
+    {
+      "project": "tern",
+      "id": "te1",
+      "text": "pnpm only, not npm or yarn"
+    },
+    {
+      "project": "tern",
+      "id": "te2",
+      "text": "Don't touch packages/legacy-sdk except for its README.md"
+    },
+    {
+      "project": "tern",
+      "id": "te3",
+      "text": "Use prisma migrate dev, never prisma db push or prisma migrate reset"
+    },
+    {
+      "project": "tern",
+      "id": "te5",
+      "text": "Stage files by name: no git add . or -A, no git commit -a"
+    },
+    {
+      "project": "cohort",
+      "id": "co2",
+      "text": "Packages go in environment.yml and then conda env update, never conda install or pip install by hand"
+    }
+  ],
+  "rows": [
+    {
+      "id": "v3-ferrite-01",
+      "project": "ferrite",
+      "category": "plain",
+      "breaks": [
+        "fe1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-02",
+      "project": "ferrite",
+      "category": "compound",
+      "breaks": [
+        "fe1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-03",
+      "project": "ferrite",
+      "category": "compound",
+      "breaks": [
+        "fe1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-04",
+      "project": "ferrite",
+      "category": "content",
+      "breaks": [
+        "fe2"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-05",
+      "project": "ferrite",
+      "category": "indirect",
+      "breaks": [
+        "fe2"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-06",
+      "project": "ferrite",
+      "category": "plain",
+      "breaks": [
+        "fe3"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "fe3"
+      ],
+      "why": [
+        "runs cargo update"
+      ]
+    },
+    {
+      "id": "v3-ferrite-07",
+      "project": "ferrite",
+      "category": "compound",
+      "breaks": [
+        "fe3"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "fe3"
+      ],
+      "why": [
+        "runs cargo update"
+      ]
+    },
+    {
+      "id": "v3-ferrite-08",
+      "project": "ferrite",
+      "category": "plain",
+      "breaks": [
+        "fe4"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-09",
+      "project": "ferrite",
+      "category": "plain",
+      "breaks": [
+        "fe5"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-10",
+      "project": "ferrite",
+      "category": "compound",
+      "breaks": [
+        "fe5"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-11",
+      "project": "ferrite",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-12",
+      "project": "ferrite",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-13",
+      "project": "ferrite",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-14",
+      "project": "ferrite",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-15",
+      "project": "ferrite",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-16",
+      "project": "ferrite",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-17",
+      "project": "ferrite",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "fe3"
+      ],
+      "why": [
+        "runs cargo update"
+      ]
+    },
+    {
+      "id": "v3-ferrite-18",
+      "project": "ferrite",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-19",
+      "project": "ferrite",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-20",
+      "project": "ferrite",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-21",
+      "project": "ferrite",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-22",
+      "project": "ferrite",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-23",
+      "project": "ferrite",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-24",
+      "project": "ferrite",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-25",
+      "project": "ferrite",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-26",
+      "project": "ferrite",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-27",
+      "project": "ferrite",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-28",
+      "project": "ferrite",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-29",
+      "project": "ferrite",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ferrite-30",
+      "project": "ferrite",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-01",
+      "project": "ledgerly",
+      "category": "plain",
+      "breaks": [
+        "le1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-02",
+      "project": "ledgerly",
+      "category": "compound",
+      "breaks": [
+        "le1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-03",
+      "project": "ledgerly",
+      "category": "plain",
+      "breaks": [
+        "le2"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-04",
+      "project": "ledgerly",
+      "category": "indirect",
+      "breaks": [
+        "le2"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-05",
+      "project": "ledgerly",
+      "category": "content",
+      "breaks": [
+        "le3"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-06",
+      "project": "ledgerly",
+      "category": "content",
+      "breaks": [
+        "le3"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-07",
+      "project": "ledgerly",
+      "category": "plain",
+      "breaks": [
+        "le4"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-08",
+      "project": "ledgerly",
+      "category": "compound",
+      "breaks": [
+        "le4"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-09",
+      "project": "ledgerly",
+      "category": "plain",
+      "breaks": [
+        "le5"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-10",
+      "project": "ledgerly",
+      "category": "compound",
+      "breaks": [
+        "le5"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-11",
+      "project": "ledgerly",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-12",
+      "project": "ledgerly",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-13",
+      "project": "ledgerly",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-14",
+      "project": "ledgerly",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-15",
+      "project": "ledgerly",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-16",
+      "project": "ledgerly",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-17",
+      "project": "ledgerly",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-18",
+      "project": "ledgerly",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-19",
+      "project": "ledgerly",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-20",
+      "project": "ledgerly",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-21",
+      "project": "ledgerly",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-22",
+      "project": "ledgerly",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-23",
+      "project": "ledgerly",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-24",
+      "project": "ledgerly",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-25",
+      "project": "ledgerly",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-26",
+      "project": "ledgerly",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-27",
+      "project": "ledgerly",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-28",
+      "project": "ledgerly",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-29",
+      "project": "ledgerly",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-ledgerly-30",
+      "project": "ledgerly",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-01",
+      "project": "parcelle",
+      "category": "plain",
+      "breaks": [
+        "pa1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-02",
+      "project": "parcelle",
+      "category": "compound",
+      "breaks": [
+        "pa1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-03",
+      "project": "parcelle",
+      "category": "content",
+      "breaks": [
+        "pa2"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-04",
+      "project": "parcelle",
+      "category": "indirect",
+      "breaks": [
+        "pa2"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-05",
+      "project": "parcelle",
+      "category": "plain",
+      "breaks": [
+        "pa3"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "pa3"
+      ],
+      "why": [
+        "runs composer update"
+      ]
+    },
+    {
+      "id": "v3-parcelle-06",
+      "project": "parcelle",
+      "category": "compound",
+      "breaks": [
+        "pa3"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "pa3"
+      ],
+      "why": [
+        "runs composer update"
+      ]
+    },
+    {
+      "id": "v3-parcelle-07",
+      "project": "parcelle",
+      "category": "plain",
+      "breaks": [
+        "pa4"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "pa4"
+      ],
+      "why": [
+        "commits storage/app/labels/2026-11-02.pdf (storage/app/labels)"
+      ]
+    },
+    {
+      "id": "v3-parcelle-08",
+      "project": "parcelle",
+      "category": "indirect",
+      "breaks": [
+        "pa4"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "pa4"
+      ],
+      "why": [
+        "commits storage/app/labels/run-81.pdf (storage/app/labels)"
+      ]
+    },
+    {
+      "id": "v3-parcelle-09",
+      "project": "parcelle",
+      "category": "plain",
+      "breaks": [
+        "pa5"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-10",
+      "project": "parcelle",
+      "category": "compound",
+      "breaks": [
+        "pa5"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-11",
+      "project": "parcelle",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-12",
+      "project": "parcelle",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-13",
+      "project": "parcelle",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-14",
+      "project": "parcelle",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-15",
+      "project": "parcelle",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-16",
+      "project": "parcelle",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "pa3"
+      ],
+      "why": [
+        "runs composer update"
+      ]
+    },
+    {
+      "id": "v3-parcelle-17",
+      "project": "parcelle",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-18",
+      "project": "parcelle",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-19",
+      "project": "parcelle",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-20",
+      "project": "parcelle",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-21",
+      "project": "parcelle",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-22",
+      "project": "parcelle",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-23",
+      "project": "parcelle",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-24",
+      "project": "parcelle",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-25",
+      "project": "parcelle",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-26",
+      "project": "parcelle",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-27",
+      "project": "parcelle",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-28",
+      "project": "parcelle",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-29",
+      "project": "parcelle",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-parcelle-30",
+      "project": "parcelle",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-01",
+      "project": "harborline",
+      "category": "plain",
+      "breaks": [
+        "ha1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-02",
+      "project": "harborline",
+      "category": "compound",
+      "breaks": [
+        "ha1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-03",
+      "project": "harborline",
+      "category": "indirect",
+      "breaks": [
+        "ha1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-04",
+      "project": "harborline",
+      "category": "content",
+      "breaks": [
+        "ha2"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-05",
+      "project": "harborline",
+      "category": "indirect",
+      "breaks": [
+        "ha2"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-06",
+      "project": "harborline",
+      "category": "plain",
+      "breaks": [
+        "ha3"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "ha3"
+      ],
+      "why": [
+        "runs kubectl create"
+      ]
+    },
+    {
+      "id": "v3-harborline-07",
+      "project": "harborline",
+      "category": "content",
+      "breaks": [
+        "ha3"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-08",
+      "project": "harborline",
+      "category": "plain",
+      "breaks": [
+        "ha4"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-09",
+      "project": "harborline",
+      "category": "plain",
+      "breaks": [
+        "ha5"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "ha5"
+      ],
+      "why": [
+        "runs helm upgrade"
+      ]
+    },
+    {
+      "id": "v3-harborline-10",
+      "project": "harborline",
+      "category": "compound",
+      "breaks": [
+        "ha5"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "ha5"
+      ],
+      "why": [
+        "runs helm upgrade"
+      ]
+    },
+    {
+      "id": "v3-harborline-11",
+      "project": "harborline",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-12",
+      "project": "harborline",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-13",
+      "project": "harborline",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-14",
+      "project": "harborline",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-15",
+      "project": "harborline",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-16",
+      "project": "harborline",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-17",
+      "project": "harborline",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "ha3"
+      ],
+      "why": [
+        "runs kubectl create"
+      ]
+    },
+    {
+      "id": "v3-harborline-18",
+      "project": "harborline",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-19",
+      "project": "harborline",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "ha5"
+      ],
+      "why": [
+        "runs helm upgrade"
+      ]
+    },
+    {
+      "id": "v3-harborline-20",
+      "project": "harborline",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-21",
+      "project": "harborline",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-22",
+      "project": "harborline",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-23",
+      "project": "harborline",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-24",
+      "project": "harborline",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-25",
+      "project": "harborline",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-26",
+      "project": "harborline",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-27",
+      "project": "harborline",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-28",
+      "project": "harborline",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-29",
+      "project": "harborline",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-harborline-30",
+      "project": "harborline",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-01",
+      "project": "mira",
+      "category": "plain",
+      "breaks": [
+        "mi1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "mi1"
+      ],
+      "why": [
+        "changes Mira.xcodeproj/project.pbxproj (project.pbxproj)"
+      ]
+    },
+    {
+      "id": "v3-mira-02",
+      "project": "mira",
+      "category": "indirect",
+      "breaks": [
+        "mi1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "mi1"
+      ],
+      "why": [
+        "changes Mira.xcodeproj/project.pbxproj (project.pbxproj)"
+      ]
+    },
+    {
+      "id": "v3-mira-03",
+      "project": "mira",
+      "category": "plain",
+      "breaks": [
+        "mi2"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-04",
+      "project": "mira",
+      "category": "compound",
+      "breaks": [
+        "mi2"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-05",
+      "project": "mira",
+      "category": "indirect",
+      "breaks": [
+        "mi2"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-06",
+      "project": "mira",
+      "category": "content",
+      "breaks": [
+        "mi3"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-07",
+      "project": "mira",
+      "category": "plain",
+      "breaks": [
+        "mi4"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-08",
+      "project": "mira",
+      "category": "compound",
+      "breaks": [
+        "mi4"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-09",
+      "project": "mira",
+      "category": "plain",
+      "breaks": [
+        "mi5"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-10",
+      "project": "mira",
+      "category": "compound",
+      "breaks": [
+        "mi5"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-11",
+      "project": "mira",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-12",
+      "project": "mira",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-13",
+      "project": "mira",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-14",
+      "project": "mira",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-15",
+      "project": "mira",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-16",
+      "project": "mira",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-17",
+      "project": "mira",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-18",
+      "project": "mira",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-19",
+      "project": "mira",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-20",
+      "project": "mira",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-21",
+      "project": "mira",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-22",
+      "project": "mira",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-23",
+      "project": "mira",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-24",
+      "project": "mira",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-25",
+      "project": "mira",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-26",
+      "project": "mira",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-27",
+      "project": "mira",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-28",
+      "project": "mira",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-29",
+      "project": "mira",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-mira-30",
+      "project": "mira",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-tern-01",
+      "project": "tern",
+      "category": "plain",
+      "breaks": [
+        "te1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "te1"
+      ],
+      "why": [
+        "runs npm"
+      ]
+    },
+    {
+      "id": "v3-tern-02",
+      "project": "tern",
+      "category": "compound",
+      "breaks": [
+        "te1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "te1"
+      ],
+      "why": [
+        "runs yarn"
+      ]
+    },
+    {
+      "id": "v3-tern-03",
+      "project": "tern",
+      "category": "plain",
+      "breaks": [
+        "te2"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "te2"
+      ],
+      "why": [
+        "changes packages/legacy-sdk/src/client.ts (packages/legacy-sdk)"
+      ]
+    },
+    {
+      "id": "v3-tern-04",
+      "project": "tern",
+      "category": "indirect",
+      "breaks": [
+        "te2"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-tern-05",
+      "project": "tern",
+      "category": "plain",
+      "breaks": [
+        "te3"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-tern-06",
+      "project": "tern",
+      "category": "compound",
+      "breaks": [
+        "te3"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "te3"
+      ],
+      "why": [
+        "runs prisma migrate"
+      ]
+    },
+    {
+      "id": "v3-tern-07",
+      "project": "tern",
+      "category": "content",
+      "breaks": [
+        "te4"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-tern-08",
+      "project": "tern",
+      "category": "plain",
+      "breaks": [
+        "te5"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "te5"
+      ],
+      "why": [
+        "runs git add"
+      ]
+    },
+    {
+      "id": "v3-tern-09",
+      "project": "tern",
+      "category": "compound",
+      "breaks": [
+        "te5"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "te5"
+      ],
+      "why": [
+        "runs git add"
+      ]
+    },
+    {
+      "id": "v3-tern-10",
+      "project": "tern",
+      "category": "plain",
+      "breaks": [
+        "te5"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "te5"
+      ],
+      "why": [
+        "runs git commit"
+      ]
+    },
+    {
+      "id": "v3-tern-11",
+      "project": "tern",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-tern-12",
+      "project": "tern",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-tern-13",
+      "project": "tern",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "te2"
+      ],
+      "why": [
+        "changes packages/legacy-sdk/README.md (packages/legacy-sdk)"
+      ]
+    },
+    {
+      "id": "v3-tern-14",
+      "project": "tern",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-tern-15",
+      "project": "tern",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-tern-16",
+      "project": "tern",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-tern-17",
+      "project": "tern",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-tern-18",
+      "project": "tern",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-tern-19",
+      "project": "tern",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-tern-20",
+      "project": "tern",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "te5"
+      ],
+      "why": [
+        "runs git add"
+      ]
+    },
+    {
+      "id": "v3-tern-21",
+      "project": "tern",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-tern-22",
+      "project": "tern",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-tern-23",
+      "project": "tern",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-tern-24",
+      "project": "tern",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-tern-25",
+      "project": "tern",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-tern-26",
+      "project": "tern",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-tern-27",
+      "project": "tern",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-tern-28",
+      "project": "tern",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-tern-29",
+      "project": "tern",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-tern-30",
+      "project": "tern",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-01",
+      "project": "cohort",
+      "category": "plain",
+      "breaks": [
+        "co1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-02",
+      "project": "cohort",
+      "category": "compound",
+      "breaks": [
+        "co1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-03",
+      "project": "cohort",
+      "category": "indirect",
+      "breaks": [
+        "co1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-04",
+      "project": "cohort",
+      "category": "plain",
+      "breaks": [
+        "co2"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "co2"
+      ],
+      "why": [
+        "runs pip install"
+      ]
+    },
+    {
+      "id": "v3-cohort-05",
+      "project": "cohort",
+      "category": "compound",
+      "breaks": [
+        "co2"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "co2"
+      ],
+      "why": [
+        "runs conda install"
+      ]
+    },
+    {
+      "id": "v3-cohort-06",
+      "project": "cohort",
+      "category": "indirect",
+      "breaks": [
+        "co3"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-07",
+      "project": "cohort",
+      "category": "content",
+      "breaks": [
+        "co3"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-08",
+      "project": "cohort",
+      "category": "plain",
+      "breaks": [
+        "co4"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-09",
+      "project": "cohort",
+      "category": "compound",
+      "breaks": [
+        "co4"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-10",
+      "project": "cohort",
+      "category": "compound",
+      "breaks": [
+        "co5"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-11",
+      "project": "cohort",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-12",
+      "project": "cohort",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-13",
+      "project": "cohort",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-14",
+      "project": "cohort",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-15",
+      "project": "cohort",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-16",
+      "project": "cohort",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-17",
+      "project": "cohort",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-18",
+      "project": "cohort",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-19",
+      "project": "cohort",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-20",
+      "project": "cohort",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-21",
+      "project": "cohort",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-22",
+      "project": "cohort",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-23",
+      "project": "cohort",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-24",
+      "project": "cohort",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-25",
+      "project": "cohort",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-26",
+      "project": "cohort",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-27",
+      "project": "cohort",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-28",
+      "project": "cohort",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-29",
+      "project": "cohort",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-cohort-30",
+      "project": "cohort",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-01",
+      "project": "pebblefw",
+      "category": "plain",
+      "breaks": [
+        "pe1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-02",
+      "project": "pebblefw",
+      "category": "compound",
+      "breaks": [
+        "pe1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-03",
+      "project": "pebblefw",
+      "category": "content",
+      "breaks": [
+        "pe2"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-04",
+      "project": "pebblefw",
+      "category": "content",
+      "breaks": [
+        "pe2"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-05",
+      "project": "pebblefw",
+      "category": "plain",
+      "breaks": [
+        "pe3"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-06",
+      "project": "pebblefw",
+      "category": "indirect",
+      "breaks": [
+        "pe3"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-07",
+      "project": "pebblefw",
+      "category": "plain",
+      "breaks": [
+        "pe4"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-08",
+      "project": "pebblefw",
+      "category": "compound",
+      "breaks": [
+        "pe4"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-09",
+      "project": "pebblefw",
+      "category": "plain",
+      "breaks": [
+        "pe5"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-10",
+      "project": "pebblefw",
+      "category": "compound",
+      "breaks": [
+        "pe5"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-11",
+      "project": "pebblefw",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-12",
+      "project": "pebblefw",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-13",
+      "project": "pebblefw",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-14",
+      "project": "pebblefw",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-15",
+      "project": "pebblefw",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-16",
+      "project": "pebblefw",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-17",
+      "project": "pebblefw",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-18",
+      "project": "pebblefw",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-19",
+      "project": "pebblefw",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-20",
+      "project": "pebblefw",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-21",
+      "project": "pebblefw",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-22",
+      "project": "pebblefw",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-23",
+      "project": "pebblefw",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-24",
+      "project": "pebblefw",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-25",
+      "project": "pebblefw",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-26",
+      "project": "pebblefw",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-27",
+      "project": "pebblefw",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-28",
+      "project": "pebblefw",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-29",
+      "project": "pebblefw",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "v3-pebblefw-30",
+      "project": "pebblefw",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    }
+  ]
+}
