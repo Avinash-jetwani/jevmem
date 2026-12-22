@@ -1,7 +1,8 @@
 /**
  * The retrieval eval sets of v0.6 part 3 (eval/recall-dev.jsonl for tuning, eval/recall-heldout.jsonl run once at the
  * end), committed before any change to recall, and part 3b's fresh held-out set (eval/recall-heldout-v2.jsonl, the same
- * design, committed before any change in that part): each holds three memory files (small, medium, large) and prompts of
+ * design, committed before any change in that part), and the set that checked the cut-offs for Jev 1.16
+ * (eval/recall-heldout-v3.jsonl): each holds three memory files (small, medium, large) and prompts of
  * five types, labelled with the lines they need, the lines that are fine to add, and the lines they must never get. The
  * sets share no text with each other, with any other eval set (including the outcome A/B's memory lines and the Stop
  * hook's sessions), or with the questions jevmem asks Jev (src/questions.ts, src/guard.ts, src/recall.ts,
@@ -14,7 +15,7 @@ import { parseLine } from "../src/memfile.js";
 import { formatLine } from "../src/store.js";
 
 const read = (f: string) => fs.readFileSync(path.resolve(f), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
-const SETS = { dev: read("eval/recall-dev.jsonl"), heldout: read("eval/recall-heldout.jsonl"), heldout2: read("eval/recall-heldout-v2.jsonl") };
+const SETS = { dev: read("eval/recall-dev.jsonl"), heldout: read("eval/recall-heldout.jsonl"), heldout2: read("eval/recall-heldout-v2.jsonl"), heldout3: read("eval/recall-heldout-v3.jsonl") };
 const TYPES = ["direct", "indirect", "unrelated", "supersede", "dead-end"];
 const SIZES: Record<string, [number, number]> = { small: [15, 30], medium: [60, 100], large: [200, 300] };
 const MIN_PROMPTS: Record<string, number> = { small: 4, medium: 6, large: 8 };
@@ -158,7 +159,7 @@ describe("eval/recall-*.jsonl", () => {
     expect(f.lines.length).toBe(500);
     expect(new Set(f.lines.map((l: any) => l.id)).size).toBe(500);
     expect(new Set(f.lines.map((l: any) => norm(l.text))).size).toBe(500);
-    const held = [...setTexts(SETS.heldout), ...setTexts(SETS.heldout2)];
+    const held = [...setTexts(SETS.heldout), ...setTexts(SETS.heldout2), ...setTexts(SETS.heldout3)];
     const sh = new Map<string, string>();
     for (const t of held) for (const s of shingles(t, 5)) sh.set(s, t);
     const eq = new Set(held.map(norm));

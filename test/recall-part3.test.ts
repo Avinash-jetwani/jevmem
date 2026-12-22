@@ -91,10 +91,10 @@ describe("which lines a prompt gets (selectForPrompt)", () => {
     expect(picked).toEqual(["both"]);
   });
 
-  it("a second line the first crowded out of the choice is kept at 0.01 (0.03 up to Jev 1.13, 0.05 before v0.6 part 3b, which every existing jevmem.config.json still holds as recallMin)", () => {
-    const picked = selectForPrompt([row("first", 0.97, 0.95), row("second", 0.95, 0.01)], opts).map((r) => r.memory.id);
+  it("a second line the first crowded out of the choice is kept at 0.1 (0.03 up to Jev 1.13, 0.05 before v0.6 part 3b, which every existing jevmem.config.json still holds as recallMin)", () => {
+    const picked = selectForPrompt([row("first", 0.97, 0.95), row("second", 0.95, 0.1), row("third", 0.98, 0.09)], opts).map((r) => r.memory.id);
     expect(picked).toEqual(["first", "second"]);
-    expect(DEFAULT_CONFIG.thresholds.recallChoiceMin).toBe(0.01);
+    expect(DEFAULT_CONFIG.thresholds.recallChoiceMin).toBe(0.1);
     expect(DEFAULT_CONFIG.thresholds.recallMin).toBe(0.05);
   });
 

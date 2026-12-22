@@ -275,7 +275,7 @@ export const DEFAULT_CONFIG: JevmemConfig = {
     alwaysMin: 0.7,
     recallTopK: 5,
     recallMin: 0.05,
-    recallChoiceMin: 0.01,
+    recallChoiceMin: 0.1,
     recallRelevanceMin: 0.8,
   },
   jev: {
