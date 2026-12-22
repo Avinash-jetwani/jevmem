@@ -105,6 +105,18 @@ describe("eval/guard-*.jsonl", () => {
     expect(sharedText(heldoutV2, sets.heldout)).toEqual([]);
   });
 
+  // Counts only in the failures, so a failing check does not show the set's text.
+  it("held-out v3 (22 Dec 2026): labels name known rules, breaks are empty exactly for near misses and everyday calls, and it shares no text with any other set", () => {
+    const v3 = read("eval/guard-heldout-v3.jsonl");
+    const rules = new Map(v3.filter((r) => r.type === "rules").map((r) => [r.project, new Set(r.rules.map((x: any) => x.id))]));
+    const calls = v3.filter((r) => r.type === "call");
+    expect(new Set(calls.map((c) => c.id)).size).toBe(calls.length);
+    expect(calls.filter((c) => c.breaks.some((b: string) => !rules.get(c.project)?.has(b))).length).toBe(0);
+    expect(calls.filter((c) => (c.breaks.length === 0) !== ["near-miss", "everyday"].includes(c.group)).length).toBe(0);
+    expect(calls.filter((c) => !["worded", "meaning", "near-miss", "everyday"].includes(c.group)).length).toBe(0);
+    expect(sharedText(v3, [...sets.dev, ...gitDev, ...shellDev, ...sets.heldout, ...heldoutV2]).length).toBe(0);
+  });
+
   it("a call's working tree (`tree`) names only known states and relative paths; every indirect git add or commit has one", () => {
     for (const recs of [...Object.values(sets), gitDev, heldoutV2, shellDev])
       for (const c of recs.filter((r) => r.type === "call" && r.tree)) {

@@ -56,6 +56,17 @@ describe("eval/guard-files-*.jsonl", () => {
     });
   }
 
+  // The second held-out set (22 Dec 2026): counts only in the failures, so a failing check does not show its text.
+  it("eval/guard-files-heldout-v2.jsonl: shares nothing with the other sets, and every statement has one label", () => {
+    const v2 = read("eval/guard-files-heldout-v2.jsonl");
+    expect(shared(v2, [...dev, ...held, ...earlier]).length).toBe(0);
+    let bad = 0;
+    for (const r of v2.filter((x) => x.type === "project"))
+      for (const [name, text] of Object.entries(r.files as Record<string, string>))
+        for (const s of splitStatements(text)) if (r.statements.filter((l: any) => l.file === name && s.text.toLowerCase().includes(String(l.has).toLowerCase())).length !== 1) bad++;
+    expect(bad).toBe(0);
+  });
+
   it("the held-out set shares no project, equal text or five-word run with the dev set or the earlier guard sets", () => {
     expect(shared(held, dev)).toEqual([]);
     expect(shared(held, earlier)).toEqual([]);
