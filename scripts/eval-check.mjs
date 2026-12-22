@@ -10,6 +10,7 @@
 // repository with the project's rules and the text the edit replaces on main, and the edit on a branch. The Bash calls
 // are left out, since a pull request does not show what was run. The sets have been run before on the guard, so this is
 // not a held-out result; nothing was tuned on them for the check, which has the guard's thresholds.
+// What the check says about the scratch commit's message ("Update") is left out: the labels are about the edit.
 // A violation is found when the check names a rule the edit breaks; it fails the pull request at guard.blockMin.
 //
 // The merged commits have no labels: they passed review in their own projects, and the file lists each finding to be read.
@@ -124,7 +125,8 @@ if (REPO) {
           git(root, "add", "-A", "-f", "--", c.file);
           git(root, "commit", "-q", "--allow-empty", "-m", "Update");
           const r = await check(root, "base", "change");
-          const named = r.findings.map((f) => ({ rule: labelOf(f), level: f.level, p: f.p, ...(f.why ? { why: f.why } : {}) }));
+          // The label is about the edit; "Update" as a commit message is this script's own.
+          const named = r.findings.filter((f) => !f.commit).map((f) => ({ rule: labelOf(f), level: f.level, p: f.p, ...(f.why ? { why: f.why } : {}) }));
           rows.push({ id: c.id, set, tool: c.tool, breaks: c.breaks, rule_edit: c.tamper === true, named, changed_rules: r.changedRules.length + (r.changedSettings ? 1 : 0), requests: r.requests, incomplete: r.incomplete });
           process.stderr.write(`\r${rows.length}`);
           git(root, "checkout", "-q", "-f", "main");

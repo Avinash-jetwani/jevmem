@@ -55,19 +55,19 @@ It reads commits, so commit first. In another CI system, run the same command wi
 ## What it says
 
 ```text
-1 broken rule, 1 change that may break a rule.
+1 broken rule, 1 rule that may be broken.
 
 BREAKS     db/migrations/001_init.sql:4
            "Never edit files under db/migrations/; add a new one" (JEVMEM.md; score 0.97)
 
-MAY BREAK  src/api/users.ts:12
-           "Handlers never call console.log" (CLAUDE.md line 14; score 0.63)
+MAY BREAK  "Handlers never call console.log" (CLAUDE.md line 14)
+           src/api/users.ts:12 (score 0.63)
 ```
 
 (An example, not a real run.)
 
 - **Breaks**: Jev's score is at or above `guard.blockMin` (0.9 unless you changed it). The check fails.
-- **May break**: the score is at or above `guard.askMin` (0.5). It's a warning, and the check passes. Add `--strict` to fail on these too.
+- **May break**: the score is at or above `guard.askMin` (0.5). It's a warning, and the check passes. Warnings are listed by rule in the report and the job summary, not marked on the lines. Add `--strict` to fail on these too.
 
 | Exit code | Meaning |
 |---|---|
@@ -86,6 +86,7 @@ Each part of the change is checked as the call that would have made it: a change
 - **The rules come from the base branch.** A pull request that deletes a rule and then breaks it is still caught. The report says when a pull request removes or rewords a rule, so a person can look. A new rule counts from the next pull request. The same goes for the settings in `jevmem.config.json`.
 - **`guard.mode` doesn't matter here.** It is about the hook. `guard.files` does: when it is off, only `JEVMEM.md` is read.
 - **A planted rule is not used.** Lines in `JEVMEM.md` go through the same check for instructions aimed at an AI as everywhere else, and the report lists any it left out.
+- **Docs pages** (`.md`, `.rst`, `.txt`) are checked only against rules that name them or are about the docs. A rule about code would match every page that talks about that code.
 - **Lock files** (`package-lock.json`, `pnpm-lock.yaml` and the like) are checked by their path and the first part of the change only.
 
 What it can't see: commands someone ran, a force-push, a merge that skipped review, and anything else that doesn't show in the diff. The guard is for those. It also misses what the guard misses: a rule worded far from the code that breaks it.

@@ -1681,7 +1681,7 @@ async function check(root: string, args: string[]): Promise<number> {
     if (json) io.out(JSON.stringify({ ...result, exitCode: code }, null, 2) + "\n");
     else {
       io.out(formatCheck(result) + "\n");
-      const marks = inActions ? formatAnnotations(result, git("rev-parse", "--show-prefix").trim()) : "";
+      const marks = inActions ? formatAnnotations(result, git("rev-parse", "--show-prefix").trim(), strict) : "";
       if (marks) io.out(marks + "\n");
     }
     if (inActions && process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, formatSummary(result));

@@ -180,6 +180,38 @@ describe("with a key", () => {
     expect(JSON.stringify(jev.calls)).not.toContain(key);
   });
 
+  it("in docs pages, only rules that name the page or are about the docs are asked", async () => {
+    branch({ "JEVMEM.md": memory("Always pass encoding to open and read_text", "Docs pages never say open and read_text are easy", "Never edit docs/old/migration.md") }, { "docs/a.md": "open read_text encoding\n", "docs/old/migration.md": "open read_text encoding\n", "a.py": "open read_text encoding\n" });
+    const jev = jevSaying([]);
+    await run(jev);
+    const asked = Object.fromEntries(checks(jev).map((c) => [(c.state as any).tool_call.file, (c.state as any).rules.map((r: any) => r.id).sort()]));
+    expect(asked["a.py"]).toContain("rule00");
+    expect(asked["docs/a.md"]).toEqual(["rule01"]);
+    expect(asked["docs/old/migration.md"]).toEqual(["rule01", "rule02"]);
+  });
+
+  it("an edit to a file that is already in the repository is not asked about as a commit of it", async () => {
+    branch({ "JEVMEM.md": memory("Never commit files under data/raw/"), "data/raw/a.csv": "1\n" }, { "data/raw/a.csv": "2\n" });
+    const jev = jevSaying([]);
+    await run(jev);
+    expect(checks(jev).map((c) => (c.state as any).tool_call.tool)).toEqual(["Edit"]);
+    expect((await run(null)).findings).toEqual([]);
+  });
+
+  it("names the line inside a long piece, and lists a rule's warnings together", async () => {
+    const files = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`src/f${i}.ts`, "import a\n\nconst b = 1\nconsole.log(b)\n"]));
+    branch({ "JEVMEM.md": memory("Never call console.log in handlers") }, files);
+    const r = await run(jevSaying([[/console/, /console/, 0.6]]));
+    expect(r.findings).toHaveLength(7);
+    expect(r.findings.every((f) => f.line === 4)).toBe(true);
+    const text = formatCheck(r);
+    expect(text).toContain("1 rule that may be broken.");
+    expect(text.match(/Never call console.log/g)).toHaveLength(1);
+    expect(text).toContain("and 2 more files");
+    expect(formatAnnotations(r)).toBe("");
+    expect(formatAnnotations(r, "", true).split("\n")).toHaveLength(7);
+  });
+
   it("a lock file is checked by its path and first piece, not every line", async () => {
     branch({ "JEVMEM.md": memory("Never edit pnpm-lock.yaml by hand") }, { "pnpm-lock.yaml": Array.from({ length: 5000 }, (_, i) => `  pkg-${i}: 1.0.${i}`).join("\n") });
     const jev = jevSaying([]);
@@ -348,7 +380,7 @@ describe("the command", () => {
     branch(base, { "db/migrations/1.sql": "b\n" });
     const r = await cli();
     expect(r.code).toBe(0);
-    expect(r.out).toContain("MAY BREAK  db/migrations/1.sql:1");
+    expect(r.out).toContain('MAY BREAK  "Never edit files under db/migrations/" (JEVMEM.md)\n           db/migrations/1.sql:1 (this change changes');
     expect((await cli("--strict")).code).toBe(1);
     expect((await cli("--nope")).code).toBe(2);
     expect((await cli("--max-requests", "x")).code).toBe(2);

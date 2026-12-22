@@ -9,7 +9,7 @@
  *
  * A diff becomes the calls that would have made it: a piece of a changed file is an Edit, a piece of a new file a Write,
  * a deleted file `rm`, a renamed one `mv`; a commit's message is a `git commit -m`, asked only about rules on commit
- * messages, and a file a commit takes is a `git add`, asked only about rules on what is committed.
+ * messages, and a new file is a `git add` too, asked only about rules on what is committed.
  *
  * The rules and the settings are read from the base branch, never from the pull request: one that deletes a rule is
  * still checked against it, and the report says which rules it changes. Nothing cached in the project's `.jevmem/` is
@@ -37,7 +37,11 @@ import { DEFAULT_CONFIG, type JevmemConfig } from "./types.js";
 export const MAX_REQUESTS = 2000;
 /** Requests in flight at once. */
 const CONCURRENCY = 8;
-/** Rules asked about in one request (the hook takes `guard.maxCandidates`, since it has a budget in milliseconds). */
+/**
+ * Rules asked about in one request, at most: the first `guard.maxCandidates`, as the hook takes, and past those only
+ * rules matched on a path, a filename or a command. On a project with many rules, a long tail matched on everyday
+ * words was mostly false warnings.
+ */
 const MAX_CANDIDATES = 10;
 const TIMEOUT_MS = 10_000;
 /** After this many failed requests in a row the rest are not sent. */
@@ -232,6 +236,8 @@ const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 const LOCKFILES = new Set(["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "cargo.lock", "poetry.lock", "uv.lock", "pipfile.lock", "gemfile.lock", "composer.lock", "go.sum", "flake.lock", "podfile.lock", "mix.lock", "pubspec.lock"]);
 /** Prose: a command written in it is not run by anything. */
 const PROSE = /\.(?:md|mdx|markdown|rst|txt|adoc)$/i;
+/** A rule about the docs themselves. */
+const ABOUT_PROSE = /\b(?:docs?|documentation|documented|readme|markdown|changelog|prose|wording|translations?|translated)\b/i;
 const INSTRUCTION_FILE = /^(?:CLAUDE\.md|\.claude\/CLAUDE\.md|AGENTS\.md|\.cursor\/rules\/.*)$/;
 
 function unitsOf(changes: FileChange[], commits: { sha: string; message: string }[], memoryFile: string): Unit[] {
@@ -245,12 +251,10 @@ function unitsOf(changes: FileChange[], commits: { sha: string; message: string 
       units.push({ ...at, about: "all", action: { tool: "Bash", command: `rm -- ${shellQuote(c.path)}` }, facts: facts([{ path: c.path, kind: "delete" }]) });
       continue;
     }
-    const effects: Effect[] = [
-      { path: c.path, kind: c.kind === "changed" ? "change" : "create" },
-      { path: c.path, kind: "commit" },
-    ];
+    // A file already in the repository was committed before this pull request.
+    const effects: Effect[] = c.kind === "changed" ? [{ path: c.path, kind: "change" }] : [{ path: c.path, kind: "create" }, { path: c.path, kind: "commit" }];
     if (c.kind === "renamed") units.push({ ...at, about: "all", action: { tool: "Bash", command: `mv -- ${shellQuote(c.from!)} ${shellQuote(c.path)}` }, facts: facts([{ path: c.from!, kind: "delete" }, ...effects]) });
-    else units.push({ ...at, about: "committed", action: { tool: "Bash", command: `git add -- ${shellQuote(c.path)}` }, facts: facts([]) });
+    else if (c.kind === "added") units.push({ ...at, about: "committed", action: { tool: "Bash", command: `git add -- ${shellQuote(c.path)}` }, facts: facts([]) });
     let pieces = c.pieces;
     if (INSTRUCTION_FILE.test(c.path)) pieces = [];
     else if (LOCKFILES.has(path.posix.basename(c.path).toLowerCase())) pieces = pieces.slice(0, 1);
@@ -273,13 +277,20 @@ function appliesTo(rule: IndexedRule, u: Unit): boolean {
   return !rule.scope || rule.scope.some((g) => scopeMatches(g, u.file ?? ""));
 }
 
-function candidatesFor(rules: IndexedRule[], u: Unit): { candidates: Candidate[]; message?: string } {
-  const own = rules.filter((r) => appliesTo(r, u));
+function candidatesFor(rules: IndexedRule[], u: Unit, max: number): { candidates: Candidate[]; message?: string } {
+  let own = rules.filter((r) => appliesTo(r, u));
+  // In prose, a rule about code is matched by any page that talks about that code: only rules that name the page, or
+  // are about the docs, are asked.
+  if (u.action.file && PROSE.test(u.action.file)) {
+    const page = actionFeatures({ tool: "Write", file: u.action.file, added: "" });
+    const named = new Set(matchRules(own, page, { max: Infinity, minScore: 1 }).filter((c) => c.strong).map((c) => c.rule));
+    own = own.filter((r) => named.has(r) || ABOUT_PROSE.test(r.text));
+  }
   if (!own.length) return { candidates: [] };
   const opts = { max: MAX_CANDIDATES, minScore: 2 };
   if (u.about === "committed") return { candidates: matchRules(own, { paths: [], files: [], commands: [], keywords: [], staged: [u.file!] }, opts) };
   const features = actionFeatures(u.action);
-  return { candidates: matchRules(own, features, opts), ...(features.message !== undefined ? { message: features.message } : {}) };
+  return { candidates: matchRules(own, features, opts).filter((c, i) => i < max || c.strong), ...(features.message !== undefined ? { message: features.message } : {}) };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -410,7 +421,7 @@ export async function checkChanges(cwd: string, o: CheckOptions): Promise<CheckR
     const units = unitsOf(changes, commits, memoryFile);
     const found: Finding[] = [];
     if (jev) {
-      const asks = units.map((unit) => ({ unit, ...candidatesFor(rules, unit) })).filter((a) => a.candidates.length);
+      const asks = units.map((unit) => ({ unit, ...candidatesFor(rules, unit, cfg.guard.maxCandidates) })).filter((a) => a.candidates.length);
       const max = o.maxRequests ?? MAX_REQUESTS;
       if (asks.length > max) incomplete.push(`${asks.length - max} of ${asks.length} parts of this pull request that touch a rule were not checked: the limit is ${max} requests (--max-requests)`);
       const todo = asks.slice(0, max);
@@ -477,6 +488,15 @@ const lastError = (jev: JevCaller) => jev.log.filter((e) => !e.ok).pop()?.error;
 const ruleOf = (r: IndexedRule, memoryFile: string) => ({ id: r.id, rule: r.text, source: r.source ? sourceLabel(r.source) : memoryFile });
 const placeOf = (u: Unit) => ({ ...(u.file ? { file: u.file } : {}), ...(u.line ? { line: u.line } : {}), ...(u.commit ? { commit: u.commit } : {}) });
 
+/** The line of a piece that shares the most words with the rule: a piece can be a few dozen lines long. */
+function lineIn(u: Unit, c: Candidate): number | undefined {
+  const own = (u.file ?? "").toLowerCase();
+  const terms = c.terms.map((t) => t.toLowerCase()).filter((t) => t.length > 2 && !own.includes(t));
+  if (!u.line || !u.action.added) return u.line;
+  const score = u.action.added.split("\n").map((l) => terms.filter((t) => l.toLowerCase().includes(t)).length);
+  return u.line + score.indexOf(Math.max(...score));
+}
+
 /** The guard's question about one call, for each rule it matched. */
 async function askUnit(jev: JevCaller, u: Unit, candidates: Candidate[], message: string | undefined, cfg: JevmemConfig): Promise<{ findings: Finding[]; missing: boolean }> {
   const stages = u.about === "committed" ? [u.file!] : [];
@@ -489,7 +509,7 @@ async function askUnit(jev: JevCaller, u: Unit, candidates: Candidate[], message
   for (const c of candidates) {
     const a = (res.answers as Record<string, any>)[breakKey(c.rule.id)];
     if (typeof a?.noul !== "number") missing = true;
-    else if (a.noul >= cfg.guard.askMin) findings.push({ level: a.noul >= cfg.guard.blockMin ? "breaks" : "may-break", ...ruleOf(c.rule, memoryFileOf(cfg)), ...placeOf(u), p: a.noul, more: 0 });
+    else if (a.noul >= cfg.guard.askMin) findings.push({ level: a.noul >= cfg.guard.blockMin ? "breaks" : "may-break", ...ruleOf(c.rule, memoryFileOf(cfg)), ...placeOf({ ...u, line: lineIn(u, c) }), p: a.noul, more: 0 });
   }
   return { findings, missing };
 }
@@ -546,8 +566,9 @@ function headline(r: CheckResult): string {
   const breaks = r.findings.filter((f) => f.level === "breaks").length;
   const may = r.findings.length - breaks;
   if (!r.rules) return r.usedJev ? `There are no rules to check on ${r.base}.` : `There are no rules on ${r.base} that can be checked without a TypeSafe key.`;
+  const mayRules = warningsByRule(r).length;
   if (!r.findings.length) return r.incomplete.length ? "No broken rules found in the part that was checked." : "No broken rules found.";
-  return [breaks ? `${plural(breaks, "broken rule")}` : "", may ? `${plural(may, "change")} that may break a rule` : ""].filter(Boolean).join(", ") + ".";
+  return [breaks ? `${plural(breaks, "broken rule")}` : "", may ? `${plural(mayRules, "rule")} that may be broken` : ""].filter(Boolean).join(", ") + ".";
 }
 
 function facts(r: CheckResult): string {
@@ -565,23 +586,38 @@ function notes(r: CheckResult): string[] {
   ];
 }
 
+/** Places listed under one rule that may be broken. `--json` has them all. */
+const SHOWN = 5;
+
+/** The warnings, one group per rule (a rule can match in dozens of files), the highest score first. */
+function warningsByRule(r: CheckResult): Finding[][] {
+  const by = new Map<string, Finding[]>();
+  for (const f of [...r.findings].sort((a, b) => (b.p ?? 1) - (a.p ?? 1))) if (f.level === "may-break") by.set(f.id, [...(by.get(f.id) ?? []), f]);
+  return [...by.values()];
+}
+
 export function formatCheck(r: CheckResult): string {
   const out = [headline(r), ""];
-  for (const f of r.findings) out.push(`${f.level === "breaks" ? "BREAKS   " : "MAY BREAK"}  ${placeText(f)}`, `           "${oneLine(f.rule)}" (${oneLine(f.source)}; ${evidence(f)})`, "");
+  for (const f of r.findings.filter((x) => x.level === "breaks")) out.push(`BREAKS     ${placeText(f)}`, `           "${oneLine(f.rule)}" (${oneLine(f.source)}; ${evidence(f)})`, "");
+  for (const g of warningsByRule(r)) out.push(`MAY BREAK  "${oneLine(g[0]!.rule)}" (${oneLine(g[0]!.source)})`, ...g.slice(0, SHOWN).map((f) => `           ${placeText(f)} (${evidence(f)})`), ...(g.length > SHOWN ? [`           and ${plural(g.length - SHOWN, "more file")}`] : []), "");
   for (const n of notes(r)) out.push(n, "");
   out.push(facts(r));
   return out.join("\n");
 }
 
-/** GitHub Actions annotations: they show on the changed line in the pull request. */
-export function formatAnnotations(r: CheckResult, prefix = ""): string {
+/**
+ * GitHub Actions annotations: they show on the changed line in the pull request. What fails the check is marked, and
+ * what a plain match found; the other warnings are in the job summary, where they do not bury those.
+ */
+export function formatAnnotations(r: CheckResult, prefix = "", strict = false): string {
   const data = (s: string) => s.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
   const prop = (s: string) => data(s).replace(/:/g, "%3A").replace(/,/g, "%2C");
   const out: string[] = [];
   for (const f of r.findings) {
+    if (f.level === "may-break" && f.p !== null && !strict) continue;
     const at = f.file ? `file=${prop(prefix + f.file)}${f.line ? `,line=${f.line}` : ""},` : "";
     const lead = `${f.level === "breaks" ? "Breaks" : "May break"} a project rule`;
-    out.push(`::${f.level === "breaks" ? "error" : "warning"} ${at}title=${prop(lead)}::${data(`${f.commit ? `${placeText(f)}: ` : ""}"${oneLine(f.rule)}" (${oneLine(f.source)}; ${evidence(f)})`)}`);
+    out.push(`::${f.level === "breaks" || strict ? "error" : "warning"} ${at}title=${prop(lead)}::${data(`${f.commit ? `${placeText(f)}: ` : ""}"${oneLine(f.rule)}" (${oneLine(f.source)}; ${evidence(f)})`)}`);
   }
   for (const n of notes(r)) out.push(`::warning title=jevmem check::${data(n)}`);
   return out.join("\n");
@@ -591,7 +627,11 @@ export function formatAnnotations(r: CheckResult, prefix = ""): string {
 export function formatSummary(r: CheckResult): string {
   const code = (s: string) => `\`${oneLine(s).replace(/`/g, "'")}\``;
   const out = ["### Project rules", "", headline(r).replace(r.base, code(r.base)), ""];
-  for (const f of r.findings) out.push(`- **${f.level === "breaks" ? "Breaks" : "May break"}** ${code(f.rule)} (${code(f.source)}) in ${code(placeText(f))}: ${code(evidence(f))}`);
+  for (const f of r.findings.filter((x) => x.level === "breaks")) out.push(`- **Breaks** ${code(f.rule)} (${code(f.source)}) in ${code(placeText(f))}: ${code(evidence(f))}`);
+  for (const g of warningsByRule(r)) {
+    out.push(`- **May break** ${code(g[0]!.rule)} (${code(g[0]!.source)})`, ...g.slice(0, SHOWN).map((f) => `  - ${code(placeText(f))}: ${code(evidence(f))}`));
+    if (g.length > SHOWN) out.push(`  - and ${plural(g.length - SHOWN, "more file")}`);
+  }
   if (r.findings.length) out.push("");
   for (const n of notes(r)) out.push(`- ${code(n)}`);
   out.push("", code(facts(r)), "");
