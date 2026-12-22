@@ -941,6 +941,13 @@ export function callFacts(action: GuardAction, root: string, features: { staged?
   return facts;
 }
 
+/** `for f in a/*.ts b.ts; do sed -i … "$f"; done`: the loop's words in place of its variable. */
+function unrolled(command: string): string {
+  let out = command;
+  for (const m of command.matchAll(/\bfor\s+([A-Za-z_]\w*)\s+in\s+([^;\n$`(]+?)\s*(?:;|\n)\s*do\b/g)) out = out.replace(new RegExp(`(["']?)\\$(?:\\{${m[1]!}\\}|${m[1]!}\\b)\\1`, "g"), () => m[2]!.trim());
+  return out;
+}
+
 function bashFacts(facts: CallFacts, command: string, cwd: string, root: string, home: string | undefined, depth: number, outer: string, from: string | undefined): void {
   const { effects, runs, git } = facts;
   const rel = (abs: string) => {
@@ -952,7 +959,7 @@ function bashFacts(facts: CallFacts, command: string, cwd: string, root: string,
   // Variables set and contexts chosen earlier on the line count for the commands after them.
   let setting = outer;
   let branch: string | null | undefined;
-  for (const c of withDirs(readCommandLine(command), cwd, home, root, (b, p) => path.resolve(b, p))) {
+  for (const c of withDirs(readCommandLine(unrolled(command)), cwd, home, root, (b, p) => path.resolve(b, p))) {
     const e = effectiveCommand(c);
     if (!e) {
       if (c.words.some((w) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(w))) setting += ` ${c.text}`;
