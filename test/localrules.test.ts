@@ -153,6 +153,18 @@ describe("the guard with no key", () => {
     for (const c of passes) expect(await decision(root, bash(root, c)), c).toBe("none");
   });
 
+  it("what a rule asks for or allows passes, next to what it forbids", async () => {
+    const root = project(
+      ["Only edit locales/en.json, the other languages come from the translators", "Leave third_party/ alone, it is vendored", "Force-push only with --force-with-lease", "Branches start with feat/ or fix/", "helm upgrade must always have --atomic", "Don't hand-edit .prefab files", "Go through the Makefile (make sim), don't call verilator by hand", "Zero runtime dependencies"],
+      {},
+      { "locales/en.json": "{}\n", "locales/de.json": "{}\n", "src/a.ts": "a\n", "third_party/x.c": "x\n", "art/pan.prefab": "m: 1\n", Makefile: "sim:\n\tverilator --lint-only top.sv\n" },
+    );
+    const asks = [edit(root, "locales/de.json", "{}", '{"a": 1}'), edit(root, "third_party/x.c", "x", "y"), edit(root, "art/pan.prefab", "m: 1", "m: 2"), ...["for f in third_party/*.c; do sed -i 's/a/b/' \"$f\"; done", "git push -f origin feat/x", "git checkout -b mine", "helm upgrade api ./chart", "verilator --lint-only top.sv", "npm install zod"].map((c) => bash(root, c))];
+    const passes = [edit(root, "locales/en.json", "{}", '{"a": 1}'), edit(root, "src/a.ts", "a", "b"), ...["cat third_party/x.c", "git push --force-with-lease origin feat/x", "git checkout -b feat/y", "helm upgrade api ./chart --atomic", "make sim", "npm install -D vitest"].map((c) => bash(root, c))];
+    for (const c of asks) expect(await decision(root, c), JSON.stringify(c.tool_input)).toBe("ask");
+    for (const c of passes) expect(await decision(root, c), JSON.stringify(c.tool_input)).toBe("none");
+  });
+
   it("looks behind an npm script, a make target and a shell script, and runs none of them", async () => {
     const root = project(["Never run terraform apply locally"], {}, {
       "package.json": JSON.stringify({ scripts: { infra: "terraform apply -auto-approve", lint: "eslint ." } }),

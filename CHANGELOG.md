@@ -2,6 +2,12 @@
 
 All notable changes to Jevmem are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- **The guard without a key catches more** (`src/localrules.ts`, [docs/guardrails.md](docs/guardrails.md#without-a-key)). It now understands rules worded in more ways ("stays out of git", "only CI runs …", "use X, not Y", "ask before …", "must always have --atomic"), finds a command with options between its words, checks commit messages, branch names, tags, new imports and packages, and reads the npm script, make target or shell script a call runs. On two new test sets, written by authors who had not seen the code and run once, it caught 56 of 143 calls that break a rule; 0.7.11 caught 24. It asked about 11 of 252 calls that break nothing; 0.7.11 asked about 12. It still misses more than half, so a key is worth having. It still only asks, and sends nothing. With a key, nothing changes.
+- **Looking a package up no longer asks**: under "never npm", `npm view react version` passes and `npm install` still asks.
+
 ## [0.7.11] - 2026-12-04
 
 The guard without a TypeSafe key, a way to see exactly what is sent, and the guard's test set as a command anyone can run; a fix to the tamper check, which asked about read-only commands; and the README with four recorded guard runs on the npm page. Upgrade with `npm install -g jevmem@latest`, and with the plugin from jevmem's marketplace, `claude plugin update jevmem@jevmem` (or `/plugin`).

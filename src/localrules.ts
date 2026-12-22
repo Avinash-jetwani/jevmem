@@ -608,8 +608,12 @@ function readRule(ruleText: string): PlainRule | null {
   const importing = /\b(?:import|require|depend(?:s|ency|encies)?|package|librar(?:y|ies)|modules?|dependenc\w+|add|use|using|install|bring|pull)\b/i.test(ban);
   const importBan = /\b(?:import\w*|require[sd]?|depend(?:s|ing)? on|reach(?:es)? into)\b/i.test(ban);
   if (/^\W*only\s+(?:touch|edit|change|modify|work)\b/i.test(ban)) {
-    outside.push(...paths);
+    // "Only edit locales/en.json" is about the files beside it, not the whole project.
+    const alone = paths.filter((p) => /[^/]\.\w+$/.test(p));
+    outside.push(...paths.filter((p) => !alone.includes(p)));
     paths.length = 0;
+    except.push(...alone);
+    paths.push(...uniq(alone.filter((p) => p.includes("/")).map((p) => p.replace(/[^/]+$/, ""))).filter(notBroad));
   }
   const fromPaths = importBan ? [...ban.matchAll(/\b(?:import(?:s|ing|ed)?\s+from|from|import(?:s|ing)?|require|depend(?:s|ing)? on|into)\s+(?:the\s+|anything\s+(?:from|in|under)\s+|code\s+(?:from|in)\s+)*`?([^\s`,;]+)`?/gi)].map((m) => normPath(m[1]!)).filter((p) => p.includes("/")) : [];
   // "env() stays inside config/": everywhere else is out.
