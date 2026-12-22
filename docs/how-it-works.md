@@ -93,7 +93,7 @@ With the assistant reply in the state, a `content_source` choice (`user_message`
 ```text
 content       = max(decision, constraint, preference, bug, architecture, todo)   # tier 1: the broad noul; tier 2: the logistic family score
 reversal      = contradiction >= contradictionMin (0.7) AND touches_memory_id != none
-save          = kind != none AND (content >= contentMin (0.5) OR reversal) AND round(importance) >= useful
+save          = kind != none AND (content >= contentMin (0.5) OR reversal) AND importance >= useful   # from 1.25 of 4 on Jev 1.16, 1.5 before
              AND chit_chat < chitChatMax (0.5) AND injection < injectionMax (0.5)
              AND NOT (source == user_message AND instruction >= instructionMax (0.5) AND NOT reversal)   # 0.7.7: an answer, pick or hand-off for this conversation
              AND NOT (source == assistant_reply AND (meta >= metaMax (0.5) OR kind ∉ {bug, architecture}))

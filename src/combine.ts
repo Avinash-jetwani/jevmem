@@ -2,6 +2,7 @@
  * Combine the atomic noul probabilities into one score per family with a logistic model.
  * Default weights are hand-set; `jevmem fit` refits them from `.jevmem/labels.jsonl`.
  */
+import { beforeJev116 } from "./model.js";
 import { ATOMIC_NOULS, FAMILIES, KIND_FAMILIES, type Family } from "./questions.js";
 import { IMPORTANCE_LEVELS, type Importance, type Thresholds } from "./types.js";
 
@@ -67,6 +68,8 @@ export function combine(nouls: Record<string, number>, weights: Weights): Record
 export interface PolicyInput {
   kindChoice: string;
   importanceScore: number;
+  /** The model that gave the answers (src/model.ts): the importance score is read a little higher on Jev 1.16. */
+  model?: string;
   families: Record<Family, number>;
   touchesMemoryId: string;
   /** Where the content comes from, when the assistant reply was in the state. Absent means the user message alone. */
@@ -148,9 +151,16 @@ export function supersedeTarget(a: PolicyInput, t: Thresholds): string | null {
   return a.touchesMemoryId;
 }
 
+/**
+ * What is added to Jev 1.16's importance score before it is rounded to a level, so that "useful" starts at 1.25, not at
+ * 1.5. 1.16 scores a turn the user would keep lower than 1.13 did (0.6 to 1.5 where 1.13 gave 1.6 to 2.9). Tuned on the
+ * dev sets and the held-out sets already used (docs/benchmark.md): under about 1.2, turns not worth a line come in.
+ */
+export const IMPORTANCE_LIFT = 0.25;
+
 /** The save/contradiction policy over the combined scores. Pure; used by `decide` and by `fit`. */
 export function evaluatePolicy(a: PolicyInput, t: Thresholds): { save: boolean; contradiction: boolean; supersedes: string | null; duplicateOf: string | null; reason: string; importance: Importance; content: number } {
-  const levelIdx = Math.min(IMPORTANCE_LEVELS.length - 1, Math.max(0, Math.round(a.importanceScore)));
+  const levelIdx = Math.min(IMPORTANCE_LEVELS.length - 1, Math.max(0, Math.round(a.importanceScore + (beforeJev116(a.model) ? 0 : IMPORTANCE_LIFT))));
   const importance = IMPORTANCE_LEVELS[levelIdx]!;
   const content = Math.max(...KIND_FAMILIES.map((k) => a.families[k]));
   // A message that reverses a listed memory is memory-worthy by definition, even when it is too terse for the kind
@@ -216,6 +226,8 @@ export interface LabelledExample {
   families?: Record<Family, number>;
   kindChoice: string;
   importanceScore: number;
+  /** The model that gave the answers, when known. */
+  model?: string;
   touchesMemoryId: string;
   label: { save: boolean; kind: string };
 }
@@ -272,7 +284,7 @@ function familiesOf(e: LabelledExample, weights: Weights): Record<Family, number
 }
 
 function predictAll(examples: LabelledExample[], weights: Weights, t: Thresholds): boolean[] {
-  return examples.map((e) => evaluatePolicy({ kindChoice: e.kindChoice, importanceScore: e.importanceScore, families: familiesOf(e, weights), touchesMemoryId: e.touchesMemoryId, source: e.source }, t).save);
+  return examples.map((e) => evaluatePolicy({ kindChoice: e.kindChoice, importanceScore: e.importanceScore, model: e.model, families: familiesOf(e, weights), touchesMemoryId: e.touchesMemoryId, source: e.source }, t).save);
 }
 
 function contentOf(e: LabelledExample, weights: Weights): number {

@@ -52,7 +52,7 @@ const opt = (n, d) => {
 };
 const distArg = args[0] && !args[0].startsWith("--") ? args[0] : path.resolve("dist/index.js");
 const SET = opt("--set", "dev");
-const FILE = { dev: "eval/lines-dev.jsonl", heldout: "eval/lines-heldout.jsonl", "label-dev": "eval/label-prefix-dev.jsonl", "label-heldout": "eval/label-prefix-heldout.jsonl", "rules-dev": "eval/rules-dev.jsonl", "rules-heldout": "eval/rules-heldout.jsonl", "cause-last-dev": "eval/cause-last-dev.jsonl", "cause-last-heldout": "eval/cause-last-heldout.jsonl", "rule-cut-dev": "eval/rule-cut-dev.jsonl", "rule-cut-heldout": "eval/rule-cut-heldout.jsonl" }[SET];
+const FILE = { dev: "eval/lines-dev.jsonl", heldout: "eval/lines-heldout.jsonl", "label-dev": "eval/label-prefix-dev.jsonl", "label-heldout": "eval/label-prefix-heldout.jsonl", "rules-dev": "eval/rules-dev.jsonl", "rules-heldout": "eval/rules-heldout.jsonl", "cause-last-dev": "eval/cause-last-dev.jsonl", "cause-last-heldout": "eval/cause-last-heldout.jsonl", "rule-cut-dev": "eval/rule-cut-dev.jsonl", "rule-cut-heldout": "eval/rule-cut-heldout.jsonl", "heldout-v2": "eval/lines-heldout-v2.jsonl" }[SET];
 if (!FILE) throw new Error(`unknown --set ${SET}`);
 const RULES = SET.startsWith("rules");
 const MODE = opt("--mode", "auto");

@@ -97,6 +97,8 @@ export interface Decision {
   kind: Kind | "none";
   importance: Importance;
   importanceScore: number;
+  /** The Jev model that answered: `fit` reads the importance score by it. */
+  model?: string;
   /** True when the turn supersedes `touchesMemoryId`. */
   contradiction: boolean;
   /** The line the turn supersedes when `contradiction` is true, else the line Jev said the turn touches (or null). */
@@ -319,7 +321,7 @@ function retestOf(a: any, deadEndIds: ReadonlySet<string>, t: Thresholds): Retes
   return { noul, choice, newReason, id, same: id !== null && newReason < NEW_REASON_MIN };
 }
 
-function answersToTier(tier: 1 | 2, res: any, names: readonly string[], families: Record<Family, number>, thresholds: Thresholds, candidates: Pick<Memory, "id" | "kind">[]): TierAnswers & { source: string } {
+function answersToTier(tier: 1 | 2, res: any, names: readonly string[], families: Record<Family, number>, thresholds: Thresholds, candidates: Pick<Memory, "id" | "kind">[], model?: string): TierAnswers & { source: string } {
   const a = res.answers;
   const nouls: Record<string, number> = {};
   for (const n of names) nouls[n] = a[n]?.noul ?? 0;
@@ -333,7 +335,7 @@ function answersToTier(tier: 1 | 2, res: any, names: readonly string[], families
   const dupAnswer = a[DUP_NOUL];
   const duplicate = dupAnswer ? { noul: typeof dupAnswer.noul === "number" ? dupAnswer.noul : 0, id: touches !== "none" && candidates.some((m) => m.id === touches) ? touches : null } : null;
   const always = typeof a[ALWAYS_NOUL]?.noul === "number" ? a[ALWAYS_NOUL].noul : 0;
-  const policy = evaluatePolicy({ kindChoice: kind, importanceScore: a.importance.score, families, touchesMemoryId: touches, touchesKind: candidates.find((m) => m.id === touches)?.kind, source, worksNowId: worksNow?.id ?? undefined, retestId: retest?.id ?? undefined, retestSame: retest?.same, duplicateNoul: duplicate?.noul, duplicateId: duplicate?.id ?? undefined }, thresholds);
+  const policy = evaluatePolicy({ kindChoice: kind, importanceScore: a.importance.score, model, families, touchesMemoryId: touches, touchesKind: candidates.find((m) => m.id === touches)?.kind, source, worksNowId: worksNow?.id ?? undefined, retestId: retest?.id ?? undefined, retestSame: retest?.same, duplicateNoul: duplicate?.noul, duplicateId: duplicate?.id ?? undefined }, thresholds);
   return {
     tier,
     nouls,
@@ -471,14 +473,14 @@ async function decideOnce(jev: JevCaller, input: DecideInput, opts: DecideOption
     const res = await jev.call(state, buildTier1Questions(candidates, { withAssistant: assistantIncluded, model: jev.model }), { label: "decide", tier: 1, timeoutMs: opts.timeoutMs });
     const nouls: Record<string, number> = {};
     for (const n of tier1Names) nouls[n] = (res.answers as any)[n]?.noul ?? 0;
-    tier1 = answersToTier(1, res, tier1Names, tier1Families(nouls), tier1Thresholds, candidates);
+    tier1 = answersToTier(1, res, tier1Names, tier1Families(nouls), tier1Thresholds, candidates, jev.model);
     if (tiers.mode === "auto") escalationReasons = borderlineReasons(tier1, tiers.borderline);
   }
   if (tiers.mode === "full" || escalationReasons.length > 0) {
     const res = await jev.call(state, buildDecideQuestions(candidates, { examplesPerSide: tiers.tier2ExamplesPerSide, withAssistant: assistantIncluded, model: jev.model }), { label: "decide", tier: 2, timeoutMs: opts.timeoutMs });
     const nouls: Record<string, number> = {};
     for (const n of tier2Names) nouls[n] = (res.answers as any)[n]?.noul ?? 0;
-    tier2 = answersToTier(2, res, tier2Names, combine(nouls, weights), thresholds, candidates);
+    tier2 = answersToTier(2, res, tier2Names, combine(nouls, weights), thresholds, candidates, jev.model);
   }
 
   const final = tier2 ?? tier1!;
@@ -486,7 +488,7 @@ async function decideOnce(jev: JevCaller, input: DecideInput, opts: DecideOption
   const source = (assistantIncluded ? final.source : "user_message") as Decision["source"];
   const worksNowId = final.worksNow?.id ?? undefined;
   const retest = final.retest;
-  const policyIn: PolicyInput = { kindChoice: final.kind, importanceScore: final.importanceScore, families: final.families, touchesMemoryId: final.touchesMemoryId, touchesKind: candidates.find((m) => m.id === final.touchesMemoryId)?.kind, source, worksNowId, retestId: retest?.id ?? undefined, retestSame: retest?.same, duplicateNoul: final.duplicate?.noul, duplicateId: final.duplicate?.id ?? undefined };
+  const policyIn: PolicyInput = { kindChoice: final.kind, importanceScore: final.importanceScore, model: jev.model, families: final.families, touchesMemoryId: final.touchesMemoryId, touchesKind: candidates.find((m) => m.id === final.touchesMemoryId)?.kind, source, worksNowId, retestId: retest?.id ?? undefined, retestSame: retest?.same, duplicateNoul: final.duplicate?.noul, duplicateId: final.duplicate?.id ?? undefined };
   const { kind, note } = resolveKind(final.kind, final.kindProbabilities, final.families, supersedeTarget(policyIn, t) !== null, t, Boolean(worksNowId));
   const policy = evaluatePolicy({ ...policyIn, kindChoice: kind }, t);
   const usage = { inputTokens: (tier1?.usage.inputTokens ?? 0) + (tier2?.usage.inputTokens ?? 0), outputTokens: (tier1?.usage.outputTokens ?? 0) + (tier2?.usage.outputTokens ?? 0) };
@@ -495,6 +497,7 @@ async function decideOnce(jev: JevCaller, input: DecideInput, opts: DecideOption
     kind: kind as Kind | "none",
     importance: policy.importance,
     importanceScore: final.importanceScore,
+    model: jev.model,
     contradiction: policy.contradiction,
     touchesMemoryId: policy.supersedes ?? (final.touchesMemoryId === "none" ? null : final.touchesMemoryId),
     worksNow: final.worksNow,

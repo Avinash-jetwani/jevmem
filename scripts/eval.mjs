@@ -27,7 +27,7 @@ const distArg = args[0] && !args[0].startsWith("--") ? args[0] : path.resolve("d
 const asJson = args.includes("--json");
 const OUT = opt("--out", null);
 const SET = opt("--set", "heldout");
-const SET_FILE = { heldout: "eval/heldout.jsonl", regression: "eval/transcript.jsonl", "design-notes-heldout": "eval/design-notes-heldout.jsonl", "todo-instructions-heldout": "eval/todo-instructions-heldout.jsonl", "design-notes-dev": "eval/design-notes-dev.jsonl", "todo-instructions-dev": "eval/todo-instructions-dev.jsonl" }[SET];
+const SET_FILE = { heldout: "eval/heldout.jsonl", regression: "eval/transcript.jsonl", "design-notes-heldout": "eval/design-notes-heldout.jsonl", "todo-instructions-heldout": "eval/todo-instructions-heldout.jsonl", "turns-heldout-v2": "eval/turns-heldout-v2.jsonl", "design-notes-dev": "eval/design-notes-dev.jsonl", "todo-instructions-dev": "eval/todo-instructions-dev.jsonl" }[SET];
 if (!SET_FILE) throw new Error(`unknown --set ${SET}`);
 const lib = await import(pathToFileURL(path.resolve(distArg)).href);
 const modes = opt("--modes", "fast,auto,full").split(",");

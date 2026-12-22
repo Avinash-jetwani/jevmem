@@ -3,11 +3,13 @@
  * later get the new ones (src/model.ts). Jev is mocked here; the evals in scripts/ run the real one.
  */
 import { describe, expect, it } from "vitest";
+import { evaluatePolicy } from "../src/combine.js";
 import { parseConfig } from "../src/config.js";
 import { decide, REPLY_MIN, REPLY_MIN_BEFORE_116 } from "../src/decide.js";
 import { createJev } from "../src/jev.js";
+import { examplesByTier } from "../src/labels.js";
 import { beforeJev116 } from "../src/model.js";
-import { buildDecideQuestions, buildTier1Questions, REPLY_NOUL } from "../src/questions.js";
+import { buildDecideQuestions, buildTier1Questions, FAMILIES, REPLY_NOUL } from "../src/questions.js";
 import { RELEVANCE_SURE, RELEVANCE_SURE_BEFORE_116, selectForPrompt } from "../src/recall.js";
 import { DEFAULT_CONFIG } from "../src/types.js";
 import { mockJev, SAVE_DECISION } from "./helpers.js";
@@ -54,6 +56,22 @@ describe("which Jev a project names", () => {
     expect([RELEVANCE_SURE, RELEVANCE_SURE_BEFORE_116]).toEqual([0.99, 0.97]);
     expect(selectForPrompt([row], { ...opts, model: "jev-1.16.0" })).toEqual([]);
     expect(selectForPrompt([row], { ...opts, model: "jev-1.13.0" })).toEqual([row]);
+  });
+
+  it("counts a turn as useful from importance 1.25 on 1.16, from 1.5 before", () => {
+    const families = Object.fromEntries(FAMILIES.map((f) => [f, f === "decision" ? 0.9 : 0])) as any;
+    const saves = (importanceScore: number, model?: string) => evaluatePolicy({ kindChoice: "decision", importanceScore, model, families, touchesMemoryId: "none" }, DEFAULT_CONFIG.thresholds);
+    expect(saves(1.25, "jev-1.16.0")).toMatchObject({ save: true, importance: "useful" });
+    expect(saves(1.24, "jev-1.16.0")).toMatchObject({ save: false, importance: "minor" });
+    expect(saves(1.5, "jev-1.13.0").save).toBe(true);
+    expect(saves(1.49, "jev-1.13.0").save).toBe(false);
+  });
+
+  it("is recorded with a decision, so fit reads old labels as 1.13's", async () => {
+    const d = await decide(mockJev(() => SAVE_DECISION, "jev-1.16.0"), { userMessage: "We use pnpm here.", existingMemories: [] });
+    expect(d.model).toBe("jev-1.16.0");
+    const label = (model?: string) => ({ ts: "", source: "right", hash: "h", message: "m", label: { save: true, kind: "decision" }, answers: { tier: 1, nouls: {}, kindChoice: "decision", importanceScore: 1.3, touchesMemoryId: "none", families: {}, model } }) as any;
+    expect(examplesByTier([label(), label("jev-1.16.0")]).tier1.map((e) => e.model)).toEqual(["jev-1.13.0", "jev-1.16.0"]);
   });
 
   it("sets the defaults a config file leaves out", () => {

@@ -108,9 +108,9 @@ describe("threshold policy", () => {
     expect(r.save).toBe(false);
     expect(r.reason).toContain("content=");
   });
-  it("skips importance below useful (rounded)", () => {
-    expect(P(strong, "todo", 1.4).save).toBe(false);
-    expect(P(strong, "todo", 1.6).save).toBe(true);
+  it("skips importance below useful (1.25 on Jev 1.16; 1.13 in jev-model.test.ts)", () => {
+    expect(P(strong, "todo", 1.2).save).toBe(false);
+    expect(P(strong, "todo", 1.3).save).toBe(true);
   });
   it("skips chit-chat and injection at or above their thresholds", () => {
     const chat = P({ ...strong, is_greeting_thanks_or_acknowledgement: 0.95, contains_no_project_specific_content: 0.9, has_no_fact_decision_or_request: 0.9 });
