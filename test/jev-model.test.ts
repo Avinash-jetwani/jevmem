@@ -3,6 +3,7 @@
  * later get the new ones (src/model.ts). Jev is mocked here; the evals in scripts/ run the real one.
  */
 import { describe, expect, it } from "vitest";
+import { parseConfig } from "../src/config.js";
 import { decide, REPLY_MIN, REPLY_MIN_BEFORE_116 } from "../src/decide.js";
 import { createJev } from "../src/jev.js";
 import { beforeJev116 } from "../src/model.js";
@@ -53,5 +54,13 @@ describe("which Jev a project names", () => {
     expect([RELEVANCE_SURE, RELEVANCE_SURE_BEFORE_116]).toEqual([0.99, 0.97]);
     expect(selectForPrompt([row], { ...opts, model: "jev-1.16.0" })).toEqual([]);
     expect(selectForPrompt([row], { ...opts, model: "jev-1.13.0" })).toEqual([row]);
+  });
+
+  it("sets the defaults a config file leaves out", () => {
+    const of = (jev: object, thresholds = {}) => parseConfig(JSON.stringify({ jev, thresholds })).thresholds;
+    expect(of({ model: "jev-1.13.0" })).toMatchObject({ alwaysMin: 0.5, recallChoiceMin: 0.03 });
+    expect(of({ model: "jev-1.13.0" }, { alwaysMin: 0.6 }).alwaysMin).toBe(0.6);
+    expect(of({ model: "jev-1.16.0" })).toEqual(DEFAULT_CONFIG.thresholds);
+    expect(of({})).toEqual(DEFAULT_CONFIG.thresholds);
   });
 });
