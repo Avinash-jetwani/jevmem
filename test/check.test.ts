@@ -187,6 +187,18 @@ describe("with a key", () => {
     expect(checks(jev)).toHaveLength(1);
   });
 
+  it("on the merge commit GitHub checks out, only the pull request's own changes and commits are checked", async () => {
+    branch({ "JEVMEM.md": memory("Never edit files under db/migrations/", "Commit messages never carry a Co-Authored-By trailer"), "db/migrations/1.sql": "a\n", "db/migrations/2.sql": "a\n" }, { "db/migrations/1.sql": "b\n" });
+    git("checkout", "-q", "main");
+    commit({ "db/migrations/2.sql": "b\n" }, "On main meanwhile\n\nCo-Authored-By: A <a@example.com>");
+    git("update-ref", "refs/remotes/origin/main", "main");
+    git("checkout", "-q", "--detach");
+    git("merge", "-q", "--no-ff", "-m", "Merge feature into main", "feature");
+    const r = await run(jevSaying([[/migrations/, /migrations/], [/Commit/, /Co-Authored/]]), { env: { GITHUB_BASE_REF: "main" } });
+    expect(r).toMatchObject({ base: "origin/main", files: 1, commits: 1 });
+    expect(r.findings.map((f) => f.file)).toEqual(["db/migrations/1.sql"]);
+  });
+
   it("in a subfolder project, only that folder is checked, with paths from it", async () => {
     branch({ "web/JEVMEM.md": memory("Never edit files under db/migrations/"), "web/db/migrations/1.sql": "a\n", "api/db/migrations/1.sql": "a\n" }, { "web/db/migrations/1.sql": "b\n", "api/db/migrations/1.sql": "b\n" });
     const r = await checkChanges(path.join(root, "web"), { env: {}, retryMs: [], makeJev: () => jevSaying([[/migrations/, /migrations/]]) });
