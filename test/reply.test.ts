@@ -56,7 +56,7 @@ describe("the reply question", () => {
     expect(d.replyNoul).toBe(0.9);
     expect(d.reason).toContain("the reply read");
     expect(d.usage.inputTokens).toBe(1500);
-    expect(REPLY_MIN).toBe(0.5);
+    expect(REPLY_MIN).toBe(0.4); // 0.5 up to Jev 1.13
     const edge = await decide(answers(REPLY_MIN, SAVE_DECISION, DEAD_END), { userMessage: REQUEST, assistantReply: FAILED, existingMemories: [] });
     expect(edge.kind).toBe("dead-end");
     const under = await decide(answers(REPLY_MIN - 0.01, SAVE_DECISION, DEAD_END), { userMessage: REQUEST, assistantReply: FAILED, existingMemories: [] });

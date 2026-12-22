@@ -121,9 +121,9 @@ describe("UserPromptSubmit hook", () => {
     const a = store.add({ kind: "decision", text: "Use Postgres for the primary store" });
     const b = store.add({ kind: "preference", text: "Prefer named exports" });
     const c = store.add({ kind: "bug", text: "Flaky test caused by shared temp dir" });
-    // Relevance per line: a sure (0.98); c at recallRelevanceMin with the choice over recallChoiceMin; b relevant enough but
+    // Relevance per line: a by the choice (0.98); c at recallRelevanceMin with the choice over recallChoiceMin; b relevant enough but
     // under the choice's floor, and not sure.
-    const jev = mockJev(() => ({ most_relevant: { choice: a.id, probabilities: { [a.id]: 0.7, [b.id]: 0.02, [c.id]: 0.25, none: 0.03 } }, [`rel_${a.id}`]: 0.98, [`rel_${b.id}`]: 0.9, [`rel_${c.id}`]: 0.85 }));
+    const jev = mockJev(() => ({ most_relevant: { choice: a.id, probabilities: { [a.id]: 0.7, [b.id]: 0.005, [c.id]: 0.25, none: 0.045 } }, [`rel_${a.id}`]: 0.98, [`rel_${b.id}`]: 0.9, [`rel_${c.id}`]: 0.85 }));
     const r = await runHook({ hook_event_name: "UserPromptSubmit", cwd: root, prompt: "How do I add a migration?" }, { jev, env });
     expect(r.action).toBe("injected");
     const out = JSON.parse(r.stdout!);
