@@ -837,6 +837,14 @@ const PRINTS = new Set(["cat", "less", "more", "head", "tail", "bat", "batcat", 
 const FIXERS: Record<string, string[]> = { prettier: ["--write", "-w"], eslint: ["--fix"], biome: ["--write", "--apply"], ruff: ["format", "--fix"], black: [], isort: [], gofmt: ["-w"], goimports: ["-w"], rustfmt: [], rubocop: ["-a", "-A", "--autocorrect"], stylelint: ["--fix"] };
 /** Commands known to write the files `touchesOf` gives for them. */
 const WRITERS = new Set(["tee", "cp", "install", "rsync", "ln", "mv", "rm", "unlink", "rmdir", "shred", "sed", "perl", "awk", "gawk", "sort", "uniq", "truncate", "touch", "dd", "find", "tree", "chmod", "chown", "ed", "patch"]);
+/** Calls in inline Python, Node or Ruby code that name a file, and what they do to it. */
+const CODE_FILES: [Effect["kind"], RegExp][] = [
+  ["change", /\b(?:to_\w+|write\w*|save\w*|dump\w*)\(\s*["']([^"'\n]+)["']/g],
+  ["change", /\bopen\(\s*["']([^"'\n]+)["']\s*,\s*["'][wax]/g],
+  ["delete", /\b(?:remove|unlink\w*|rmtree|rmSync|rm)\(\s*["']([^"'\n]+)["']/g],
+  ["read", /\b(?:read\w*|load\w*)\(\s*["']([^"'\n]+)["']/g],
+  ["read", /\bopen\(\s*["']([^"'\n]+)["']\s*(?:\)|,\s*["']r)/g],
+];
 /** How much of a script, a Makefile or a file about to be overwritten the no-key check reads. */
 const LOCAL_READ_BYTES = 256 * 1024;
 
@@ -954,8 +962,10 @@ function bashFacts(facts: CallFacts, command: string, cwd: string, root: string,
     // Runners that run the command after them: `bundle exec fastlane release`, `uv run alembic upgrade`, `poetry run …`.
     let w = [e.cmd, ...(e.cmd === "git" && e.sub ? [e.sub] : []), ...e.args];
     for (let i = 0; i < 4; i++) {
+      // `pnpm --filter api exec prisma …`
+      if (["npm", "pnpm", "yarn"].includes(w[0] ?? "") && w[1]?.startsWith("-") && w.slice(1, 5).some((x) => x === "exec" || x === "dlx")) w = [w[0]!, "exec", ...w.slice(w.findIndex((x) => x === "exec" || x === "dlx") + 1)];
       const [h, s1] = [w[0], w[1]];
-      if ((h === "bundle" || h === "pnpm" || h === "yarn") && s1 === "exec") w = w.slice(2);
+      if ((h === "bundle" || h === "npm" || h === "pnpm" || h === "yarn") && s1 === "exec") w = w.slice(2);
       else if ((h === "uv" || h === "poetry" || h === "pipenv" || h === "rye" || h === "pdm" || h === "hatch") && s1 === "run") w = w.slice(2);
       else if ((h === "doppler" || h === "dotenv" || h === "dotenvx" || h === "op" || h === "infisical" || h === "direnv") && w.includes("--")) w = w.slice(w.indexOf("--") + 1);
       else if (h === "cross-env") w = w.slice(1);
@@ -969,6 +979,9 @@ function bashFacts(facts: CallFacts, command: string, cwd: string, root: string,
       if (words.length) runs.push({ words: normalRun(words), text, dry, ...(from ? { from } : {}) });
     };
     add(w);
+    // `npx x` runs x, and npx.
+    const first = commandOf(unwrapCommand(c.words).words);
+    if (first.cmd && first.cmd !== e.cmd && /^(?:npx|pnpx|bunx)$/.test(first.cmd)) add([first.cmd, ...first.args]);
     if (c.words.slice(0, 4).includes("sudo") && commandOf(c.words).cmd !== "sudo") add(["sudo"]);
     // `pnpm prisma migrate reset` runs the package's own command.
     if ((w[0] === "pnpm" || w[0] === "yarn" || w[0] === "bun") && w[1] && !w[1].startsWith("-") && w.length > 2) add(w.slice(1));
@@ -981,6 +994,10 @@ function bashFacts(facts: CallFacts, command: string, cwd: string, root: string,
     } else if ((head === "docker" || head === "docker-compose" || head === "podman" || head === "kubectl" || head === "heroku" || head === "fly" || head === "flyctl") && w.some((x) => x === "exec" || x === "run" || x === "ssh")) {
       const at = w.findIndex((x) => x === "exec" || x === "run" || x === "ssh");
       for (let i = at + 1; i < w.length && i < at + 10; i++) if (!w[i]!.startsWith("-")) add(w.slice(i));
+      // `docker compose exec app bash -c "…"`
+      const sh = w.findIndex((x, i) => i > at && SHELLS.has(x));
+      const str = sh > 0 ? w[w.findIndex((x, i) => i > sh && /^-[a-z]*c$/.test(x)) + 1] : undefined;
+      if (str && depth < 2 && /\s/.test(str)) bashFacts({ ...facts, effects: [] }, str, "/", root, home, depth + 1, text, from);
     }
     if (head === "ssh" && depth < 2) {
       const tail = w.slice(1).filter((x) => /\s/.test(x));
@@ -1049,6 +1066,20 @@ function bashFacts(facts: CallFacts, command: string, cwd: string, root: string,
       // A file written that is not there yet is created (`cp a new`, `> new.txt`), not changed.
       const k: Effect["kind"] = e.cmd === "git" && e.sub === "clean" && !out ? "delete" : out || kind === "change" ? (base !== null && !/[*?[]/.test(r) && !fs.existsSync(path.resolve(root, r)) && !(e.cmd === "sed" || e.cmd === "perl") ? "create" : "change") : kind;
       effects.push({ path: r, kind: k, ...((t.tree || (e.cmd === "git" && e.sub === "clean")) && !out ? { tree: true } : {}) });
+    }
+    // `sed -i 's/a/b/' file`: what it puts in, as an edit of the file.
+    if (e.cmd === "sed" && t.words.length) {
+      const swaps = e.args.flatMap((a) => [...a.matchAll(/(?:^|;\s*)s([/|#,@])((?:\\.|(?!\1).)*)\1((?:\\.|(?!\1).)*)\1[a-z0-9]*/g)]);
+      for (const word of swaps.length ? t.words : []) {
+        const r = /^s([/|#,@]).*\1/.test(word) ? null : resolve(word);
+        if (r !== null) facts.writes.push({ path: r, added: swaps.map((m) => m[3]!).join("\n"), removed: swaps.map((m) => m[2]!).join("\n") });
+      }
+    }
+    // `python -c "…"`, `python - <<EOF`: the files its code names as read, written or removed.
+    const inline = /^(?:python[\d.]*|node|ruby)$/.test(head) ? [...unwrapCommand(c.words).strings, ...(c.stdin !== null ? [c.stdin] : [])] : [];
+    for (const src of inline) for (const [kind, re] of CODE_FILES) for (const m of src.matchAll(re)) {
+      const r = resolve(m[1]!);
+      if (r !== null) effects.push({ path: r, kind });
     }
     for (const f of c.writes) {
       const r = resolve(f.file);
