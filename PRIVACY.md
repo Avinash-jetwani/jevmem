@@ -34,6 +34,8 @@ Before anything is sent, secrets are replaced with `[REDACTED]` by pattern match
 
 **See it yourself.** Any jevmem command takes `--show-sent`, which prints each request to TypeSafe as it goes out: the URL, the headers with your key replaced, and the body, byte for byte as handed to the network. With `"jev": { "showSent": true }` in `jevmem.config.json` (or `JEVMEM_SHOW_SENT=1`), jevmem keeps a copy of each request in `.jevmem/sent.jsonl`, local and gitignored, the last 200 to 400 of them, and `jevmem sent` shows them. It is off by default. A cached answer sends nothing, so it has no copy.
 
+**To the git server you name**, only when you run `jevmem pack add` or `jevmem pack update` (after 0.7.11; [docs/packs.md](docs/packs.md)): jevmem runs your own `git` to read the shared rules from that address, with your own git sign-in. Nothing from your project is in the request. The rules it copies are then sent to TypeSafe as your own memory lines are.
+
 These are the only network calls in jevmem's code (a test checks the source for others). The side pane (`jevmem-pane`, 0.7.5; [docs/pane.md](docs/pane.md)) makes none: it reads three local files under `.jevmem/` and runs the jevmem command on your machine, and nothing of its own is written to disk.
 
 ## Third parties

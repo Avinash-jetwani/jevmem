@@ -13,6 +13,7 @@ import { recordDecision } from "./labels.js";
 import { recordProvenance, savedBefore } from "./provenance.js";
 import { noteFirstLine } from "./notice.js";
 import { alwaysOnServed, formatInjection, formatSessionStart, recallGuarded, replacedTexts, type RecallPath } from "./recall.js";
+import { packLines } from "./packs.js";
 import { DEFAULT_CONFIG, type Memory } from "./types.js";
 import { drainQueue, enqueueTurn, readQueue, type QueuedTurn } from "./queue.js";
 import { isLive, MemoryStore } from "./store.js";
@@ -116,6 +117,12 @@ export function wasServed(root: string, sessionId: string | null | undefined): b
   return Boolean(sessionId) && readServed(root).includes(sessionId!);
 }
 
+/** The project's lines and, after them, the ones its shared rule packs add (src/packs.ts). */
+export function withPacks(store: MemoryStore, cfg: ReturnType<typeof loadConfig>): Memory[] {
+  const own = store.list();
+  return cfg.packs ? [...own, ...packLines(store.root, cfg, own.filter(isLive))] : own;
+}
+
 /**
  * The always-on lines a prompt carries (0.7.1): on a session's first prompt when no session-start hook served it
  * (Claude Code cancelled the hook before the first prompt in 3 of 216 sessions in the design runs, or the hook is not
@@ -125,7 +132,7 @@ export function firstPromptLines(store: MemoryStore, cfg: ReturnType<typeof load
   const mode = cfg.alwaysOn?.mode ?? DEFAULT_CONFIG.alwaysOn.mode;
   if (mode === "off" || !sessionId || wasServed(store.root, sessionId)) return [];
   rememberServed(store.root, sessionId);
-  return alwaysOnServed(store.root, store.list(), mode, cfg.alwaysOn?.maxLines ?? DEFAULT_CONFIG.alwaysOn.maxLines, cfg.thresholds?.injectionMax ?? DEFAULT_CONFIG.thresholds.injectionMax).lines;
+  return alwaysOnServed(store.root, withPacks(store, cfg), mode, cfg.alwaysOn?.maxLines ?? DEFAULT_CONFIG.alwaysOn.maxLines, cfg.thresholds?.injectionMax ?? DEFAULT_CONFIG.thresholds.injectionMax).lines;
 }
 
 /**
@@ -139,7 +146,7 @@ export function sessionStartOutcome(store: MemoryStore, cfg: ReturnType<typeof l
   if (mode === "off") return { event, action: "noop", detail: "always-on mode off: nothing at session start" };
   // 0.7.2: through the poisoning gate's plan, from the local files alone: verified lines and lines whose cached verdict
   // passed; a line with no verdict yet or a withheld one is not served.
-  const { lines, more, pending, withheld } = alwaysOnServed(store.root, store.list(), mode, cfg.alwaysOn?.maxLines ?? DEFAULT_CONFIG.alwaysOn.maxLines, cfg.thresholds?.injectionMax ?? DEFAULT_CONFIG.thresholds.injectionMax);
+  const { lines, more, pending, withheld } = alwaysOnServed(store.root, withPacks(store, cfg), mode, cfg.alwaysOn?.maxLines ?? DEFAULT_CONFIG.alwaysOn.maxLines, cfg.thresholds?.injectionMax ?? DEFAULT_CONFIG.thresholds.injectionMax);
   const gate = `${pending.length ? `, ${pending.length} awaiting a gate verdict` : ""}${withheld.length ? `, ${withheld.length} withheld by the gate` : ""}`;
   if (!lines.length) return { event, action: "noop", detail: `no ${mode === "always" ? "always-on" : "constraint"} lines to serve${gate}` };
   const additionalContext = formatSessionStart(lines, more);
@@ -242,7 +249,7 @@ async function runHookInner(event: string, input: HookInput, store: MemoryStore,
   try {
     if (event === "UserPromptSubmit") {
       const prompt = (input.user_prompt ?? input.prompt ?? input.user_prompt_raw ?? input.message ?? "").trim();
-      const all = store.list();
+      const all = withPacks(store, cfg);
       const memories = all.filter(isLive);
       // 0.7.5: the pane reads the file on every prompt, so a project with no memory line gets one too (served nothing,
       // `lines: 0`), and it can say "no memory lines yet" instead of guessing.
@@ -519,7 +526,7 @@ export async function drainTurns(root: string, cfg: ReturnType<typeof loadConfig
   const r = await drainQueue<HookOutcome>(root, (t) => evaluateTurn(store, cfg, jev, t, deps), { now: deps.now, deadlineMs: opts.deadlineMs, ignoreBackoff: opts.ignoreBackoff });
   if (r.ran && cfg.guard?.mode !== "off") {
     try {
-      await gatePendingRules(root, cfg, jev, store.active());
+      await gatePendingRules(root, cfg, jev, withPacks(store, cfg).filter(isLive));
     } catch (err) {
       logHookProblem(root, "Stop", `gate check of new rules for the guard failed: ${err instanceof Error ? err.message : String(err)}`);
     }

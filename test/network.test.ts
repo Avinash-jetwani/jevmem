@@ -55,6 +55,12 @@ describe("network calls in src/", () => {
     expect(llm).toContain('env.ANTHROPIC_BASE_URL ?? "https://api.anthropic.com"');
   });
 
+  it("git contacts another machine only in `jevmem pack add` and `update` (src/packcli.ts), which no hook imports", () => {
+    const remote = sources().filter((f) => /\bgit\(\s*\[\s*"(?:fetch|clone|pull|push|ls-remote)"/.test(read(f)) || /spawnSync\("git",\s*\["(?:fetch|clone|pull|push|ls-remote)"/.test(read(f)));
+    expect(remote).toEqual(["src/packcli.ts"]);
+    expect(sources().filter((f) => imports(read(f)).includes("./packcli.js"))).toEqual(["src/cli-main.ts"]);
+  });
+
   it("the MCP server uses the stdio transport only, and the TypeSafe SDK names one host, api.typesafe.ai", () => {
     const mcp = sources().flatMap((f) => imports(read(f)).filter((m) => m.startsWith("@modelcontextprotocol/sdk")));
     expect([...new Set(mcp)].sort()).toEqual(["@modelcontextprotocol/sdk/server/mcp.js", "@modelcontextprotocol/sdk/server/stdio.js"]);
