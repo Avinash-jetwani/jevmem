@@ -272,16 +272,17 @@ export const DEFAULT_CONFIG: JevmemConfig = {
     contradictionMin: 0.7,
     staleBelow: 0.4,
     duplicateMin: 0.7,
-    alwaysMin: 0.5,
+    alwaysMin: 0.7,
     recallTopK: 5,
     recallMin: 0.05,
-    recallChoiceMin: 0.03,
+    recallChoiceMin: 0.01,
     recallRelevanceMin: 0.8,
   },
   jev: {
     // Pinned since 0.7.2: jev-latest is an alias TypeSafe moves to each new release (jev-1.14.0 from about 2026-10-21).
-    // 1.14.0 was measured worse on the attempts held-out sets and the benchmark's contradictions (results/*-2026-10-15-jev114*).
-    model: "jev-1.13.0",
+    // Moved from 1.13.0 to 1.16.0 with the thresholds retuned for it (alwaysMin, recallChoiceMin, RELEVANCE_SURE, REPLY_MIN,
+    // DEAD_END_SURE; docs/benchmark.md): 1.16 answers closer to 0 and 1, so 1.13's cut-offs let more through.
+    model: "jev-1.16.0",
     timeoutMs: 2000,
     recallTimeoutMs: 1000,
     maxIdsPerCall: 200,

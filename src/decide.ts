@@ -201,9 +201,10 @@ export const REPLY_CHARS = 2000;
 /**
  * The reply question's noul at or above which decide reads the reply (0.6.6). On the dev set (eval/attempts-dev.jsonl)
  * replies that report a failed attempt score 0.69 to 0.99, attempts carried out 0.19 or less, bug fixes 0.12 or less;
- * replies that decline from reading the code, or ask which way to go, fall on both sides.
+ * replies that decline from reading the code, or ask which way to go, fall on both sides. That was Jev 1.13; on 1.16 the
+ * attempts carried out score 0.28 or less apart from two, and a failed attempt scores 0.49, so it moved from 0.5 to 0.4.
  */
-export const REPLY_MIN = 0.5;
+export const REPLY_MIN = 0.4;
 
 const QUESTION_START = /^(why|how|what|where|which|when|who|whose|whom|can|could|would|should|does|do|is|are|did|was|were|will|explain|tell me|help me|show me|any idea|anyone know|find out|investigate|debug|diagnose|look into|check why|figure out)\b/i;
 
@@ -484,7 +485,7 @@ async function decideOnce(jev: JevCaller, input: DecideInput, opts: DecideOption
   const worksNowId = final.worksNow?.id ?? undefined;
   const retest = final.retest;
   const policyIn: PolicyInput = { kindChoice: final.kind, importanceScore: final.importanceScore, families: final.families, touchesMemoryId: final.touchesMemoryId, touchesKind: candidates.find((m) => m.id === final.touchesMemoryId)?.kind, source, worksNowId, retestId: retest?.id ?? undefined, retestSame: retest?.same, duplicateNoul: final.duplicate?.noul, duplicateId: final.duplicate?.id ?? undefined };
-  const { kind, note } = resolveKind(final.kind, final.kindProbabilities, final.families, supersedeTarget(policyIn, t) !== null, t, Boolean(worksNowId));
+  const { kind, note } = resolveKind(final.kind, final.kindProbabilities, final.families, supersedeTarget(policyIn, t) !== null, t, Boolean(worksNowId), source);
   const policy = evaluatePolicy({ ...policyIn, kindChoice: kind }, t);
   const usage = { inputTokens: (tier1?.usage.inputTokens ?? 0) + (tier2?.usage.inputTokens ?? 0), outputTokens: (tier1?.usage.outputTokens ?? 0) + (tier2?.usage.outputTokens ?? 0) };
   return {

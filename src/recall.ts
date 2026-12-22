@@ -129,9 +129,10 @@ async function rankWithModel(jev: JevCaller, query: string, memories: Memory[], 
 
 /**
  * A relevance noul at or above this (and at `recallRelevanceMin`) puts a line in the prompt's context without the
- * choice's floor (`recallChoiceMin`). Tuned on eval/recall-dev.jsonl (docs/benchmark.md).
+ * choice's floor (`recallChoiceMin`). Tuned on eval/recall-dev.jsonl (docs/benchmark.md). 0.97 up to Jev 1.13; Jev 1.16
+ * gives 0.97 and 0.98 to lines that only share the topic.
  */
-export const RELEVANCE_SURE = 0.97;
+export const RELEVANCE_SURE = 0.99;
 
 /**
  * Which ranked lines a prompt gets (v0.6 part 3): the ones at `relevanceMin` that Jev is sure bear on it (relevance noul
