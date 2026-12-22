@@ -381,7 +381,6 @@ const ALWAYS_NO = {
 };
 
 const KIND_QUESTION_TURN = "Which kind of project memory does this turn leave: what the user message states, or what the assistant reply found (a bug and its cause, an architecture fact, or a dead end: when the reply says that what the user asked for was tried and failed or was undone, and why, the turn is a dead end)?";
-const IMPORTANCE_QUESTION_TURN = "How important is it to remember what this turn states or found, in the user message or in the assistant reply, in a future coding session on this project?";
 
 function sharedQuestions(memoryIds: { id: string; kind: string; text: string }[], examplesPerSide: number, compact = false, withAssistant = false): Questions {
   const q: Questions = {};
@@ -401,14 +400,15 @@ function sharedQuestions(memoryIds: { id: string; kind: string; text: string }[]
   touches.none = compact
     ? "The message does not restate, change, or conflict with any memory listed."
     : { what: "The message does not restate, change, or conflict with any memory listed.", examples: ["A new topic.", "No memories are listed."].slice(0, examplesPerSide) };
-  // With Claude's reply in the state, what is worth keeping is often in the reply (a cause, where something lives, how the
-  // request ended), so both questions name the turn. Asked about "the user message", Jev 1.16 answers for the request.
+  // With Claude's reply in the state, the kind is asked about the turn: asked about "the user message", Jev 1.16 names the
+  // request's kind even when the reply says it failed. Importance still asks about the message: asked about the turn, it
+  // saved Claude's answers to plain questions (4 of 12 skip turns on eval/import-dev-sessions.jsonl).
   q.kind = choice(withAssistant ? KIND_QUESTION_TURN : compact ? "Which kind of project memory is the user message?" : "Which kind of project memory best describes the user message (or, for a bug, an architecture fact or a dead end, the assistant reply)?", kindCriteria);
   q.touches_memory_id = choice(compact ? "Which existing memory does the user message change or conflict with?" : "Which existing memory does the user message restate, change, or conflict with?", touches);
   const importance = compact
     ? IMPORTANCE_CRITERIA.map((l) => ({ summary: l.summary, what: l.what, signals: l.signals.slice(0, 2) }))
     : IMPORTANCE_CRITERIA.map((l) => ({ ...l, signals: l.signals.slice(0, examplesPerSide + 1) }));
-  q.importance = score(withAssistant ? IMPORTANCE_QUESTION_TURN : "How important is it to remember the user message in a future coding session on this project?", importance as unknown as [EntryType, EntryType, ...EntryType[]]);
+  q.importance = score("How important is it to remember the user message in a future coding session on this project?", importance as unknown as [EntryType, EntryType, ...EntryType[]]);
   return { ...q, ...worksNowQuestions(memoryIds, compact) };
 }
 
