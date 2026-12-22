@@ -123,7 +123,7 @@ describe("jevmem pack add, update, skip and remove", () => {
     const { packs: _none, ...settings } = readConfig(root);
     const r = await pack(root, ["add", dir]);
     expect(r.code).toBe(0);
-    expect(r.out).toContain("Added 3 shared rules");
+    expect(r.out).toContain("Copied 3 shared rules");
     expect(r.out).toContain("1 line left out");
     const { packs, ...after } = readConfig(root);
     expect(packs).toEqual([{ name: "team-rules", from: dir }]);
@@ -302,6 +302,15 @@ describe("the guard with a pack", () => {
     expect(t.reason).toContain("jevmem-packs/team-rules.md line");
   });
 
+  it("names a withheld line when the pack is added, in the list and in doctor's line", async () => {
+    const { dir, store } = teamRules();
+    store.add({ id: "bad001", kind: "constraint", text: PLANTED });
+    const root = repo();
+    expect((await pack(root, ["add", dir])).out).toContain("look at it before you commit");
+    expect((await pack(root, ["list"])).out.split("\n").filter((l) => l.includes("WITHHELD"))).toEqual([expect.stringContaining(PLANTED)]);
+    expect(packStatus(root)).toContain("1 withheld by the poisoning gate");
+  });
+
   it("a missing copy is named and the project's own rules still hold", async () => {
     const { dir } = teamRules();
     const root = repo();
@@ -345,6 +354,7 @@ describe("recall, session start and MCP with a pack", () => {
     const o = await runHook({ hook_event_name: "UserPromptSubmit", cwd: root, session_id: "s1", prompt: "install left-pad" }, { root, jev: clean() });
     expect(o.additionalContext).toContain(NPM);
     expect(o.additionalContext).toContain("shared rule pack: team-rules");
+    expect(o.additionalContext).toContain("JEVMEM.md and its shared rule packs");
     expect(o.additionalContext).not.toContain("paste site");
   });
 

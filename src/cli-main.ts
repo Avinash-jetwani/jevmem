@@ -180,7 +180,7 @@ jevmem pack remove <name>
 
 Share one set of rules between repositories (docs/packs.md). A pack is the JEVMEM.md of another repository or folder. Its
 rules, preferences, decisions and failed approaches apply here beside this repository's own JEVMEM.md: recall serves
-them and the guard asks about a call that breaks one. They are read from a copy in jevmem-packs/, which you commit.
+them, and the guard asks about a call that breaks one of its [constraint] lines. They are read from a copy in jevmem-packs/, which you commit.
 add     Copy a pack's rules here and name it in jevmem.config.json. The source is a git address (https://…, git@…,
         github:owner/repo), read with your own git sign-in, or a folder on this computer. --file when the rules are not
         in JEVMEM.md; --ref for a branch, tag or commit other than the default branch.
