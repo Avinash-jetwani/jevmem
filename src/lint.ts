@@ -530,7 +530,7 @@ export function removedPackages(repo: Repo, pkgs: any[]): Set<string> {
   const out = new Set<string>();
   if (!repo.git || !pkgs.length) return out;
   const log = git(repo.top, ["log", "-n", "2000", "--format=", "-p", "-U0", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color", "--", ":(top,glob)**/package.json"], 10_000);
-  for (const m of (log ?? "").matchAll(/^-\s+"((?:@[\w.-]+\/)?[\w.-]+)":\s*"(?:[~^<>=v*]|\d|workspace:|npm:|catalog:|latest|next)/gm)) if (!now.has(m[1]!) && !NOT_PACKAGES.has(m[1]!)) out.add(m[1]!);
+  for (const m of (log ?? "").matchAll(/^-\s*"((?:@[\w.-]+\/)?[\w.-]+)":\s*"(?:[~^<>=v*]|\d|workspace:|npm:|catalog:|latest|next)/gm)) if (!now.has(m[1]!) && !NOT_PACKAGES.has(m[1]!)) out.add(m[1]!);
   return out;
 }
 

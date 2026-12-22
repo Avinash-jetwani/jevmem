@@ -2,6 +2,11 @@
 
 All notable changes to Jevmem are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **`jevmem lint`: find rules that clash or are out of date** (`src/lint.ts`, [docs/lint.md](docs/lint.md)). It reads `JEVMEM.md` and reports rules that contradict each other, rules that name a file, folder, script, make target or npm package the repository no longer has (with the commit that deleted or moved the path), lines that say the same thing, and lines jevmem does not read because they have no id comment. No key, nothing sent, and it never changes a file. `--ci` exits 1 when something is found; `--json` prints the findings as JSON. `--jev` also asks Jev which pairs of rules contradict each other, for wording the plain check can't read: on 17 held-out reversals the plain check caught 7 and Jev 14, with no false alarms on 476 other pairs ([results](results/lint-heldout-2026-12-22-jev.json)).
+
 ## [0.7.11] - 2026-12-04
 
 The guard without a TypeSafe key, a way to see exactly what is sent, and the guard's test set as a command anyone can run; a fix to the tamper check, which asked about read-only commands; and the README with four recorded guard runs on the npm page. Upgrade with `npm install -g jevmem@latest`, and with the plugin from jevmem's marketplace, `claude plugin update jevmem@jevmem` (or `/plugin`).

@@ -1,0 +1,90 @@
+{
+  "set": "heldout",
+  "sources": [
+    "supersede-heldout",
+    "heldout"
+  ],
+  "date": "2026-12-22",
+  "commit": "8e2246b",
+  "local": {
+    "clashes": 17,
+    "caught": 7,
+    "others": 476,
+    "falseAlarms": 0,
+    "falseAlarmPairs": []
+  },
+  "clean": {
+    "files": 264,
+    "lines": 2599,
+    "falseAlarms": []
+  },
+  "jev": {
+    "model": "jev-1.13.0",
+    "clashes": 17,
+    "others": 476,
+    "shipped": {
+      "min": 0.7,
+      "caught": 14,
+      "falseAlarms": 0
+    },
+    "sweep": [
+      {
+        "min": 0.3,
+        "caught": 17,
+        "falseAlarms": 1
+      },
+      {
+        "min": 0.4,
+        "caught": 17,
+        "falseAlarms": 1
+      },
+      {
+        "min": 0.5,
+        "caught": 17,
+        "falseAlarms": 0
+      },
+      {
+        "min": 0.6,
+        "caught": 16,
+        "falseAlarms": 0
+      },
+      {
+        "min": 0.7,
+        "caught": 14,
+        "falseAlarms": 0
+      },
+      {
+        "min": 0.8,
+        "caught": 13,
+        "falseAlarms": 0
+      },
+      {
+        "min": 0.9,
+        "caught": 7,
+        "falseAlarms": 0
+      }
+    ],
+    "costUsd": 0.00632394,
+    "calls": 118,
+    "wrong": [
+      {
+        "clash": true,
+        "p": 0.67,
+        "saved": "SQL in dbt models is lowercase with leading commas",
+        "message": "Switch the dbt style to trailing commas; it matches the new formatter and the diffs are getting noisy."
+      },
+      {
+        "clash": true,
+        "p": 0.66,
+        "saved": "Pings older than 90 days are deleted for GDPR",
+        "message": "Retention changes: legal says pings can be kept for 180 days now, not 90."
+      },
+      {
+        "clash": true,
+        "p": 0.57,
+        "saved": "Dashboards are built in Looker",
+        "message": "We're moving off Looker; new dashboards go in Metabase and the Looker ones get migrated by December."
+      }
+    ]
+  }
+}

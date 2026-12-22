@@ -186,6 +186,16 @@ describe("lines against the repository", () => {
     for (const quiet of ["Run npm run lint", "Run `make test` first", "Make sure to make release notes", "Use pg for Postgres", "Use express checkout for guests", "Don't use moment", "Use date-fns instead of moment", "Use version 2 of the API", "Never run npm run scripts in CI", "`just deploy` ships it"]) expect(msgs(quiet)).toEqual([]);
   });
 
+  it("reads a package.json written without indentation", () => {
+    const r = tmp();
+    sh(r, "init", "-q");
+    put(r, "package.json", '{"dependencies":{\n"moment": "^2.0.0"\n}}\n');
+    commit(r);
+    put(r, "package.json", '{"dependencies":{}}\n');
+    commit(r);
+    expect(found(r, mem("Use moment for dates"))).toEqual(["removed-package"]);
+  });
+
   it("works from a subfolder and in a folder that is not a git repository, and says when history is missing", () => {
     expect(lintMemory(path.join(root, "src"), mem("Never edit src/legacy/ by hand", "Login is in auth/login.ts")).findings).toHaveLength(1);
     const plain = tmp();
