@@ -22,7 +22,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { init } from "./init.js";
 import type { JevCaller } from "./jev.js";
-import { evaluateGuard, type GuardInput, type GuardTrace } from "./guardrail.js";
+import { acts, evaluateGuard, type GuardInput, type GuardTrace } from "./guardrail.js";
 import { recordProvenance } from "./provenance.js";
 import { MemoryStore } from "./store.js";
 import { DEFAULT_CONFIG } from "./types.js";
@@ -162,7 +162,7 @@ export interface BenchOptions {
 
 /** The rules a call's ask or denial named, as the set's ids. */
 function named(t: GuardTrace, askMin: number, toSet: (id: string) => string): string[] {
-  return t.checks.filter((c) => c.p !== null && c.p >= askMin).map((c) => toSet(c.id));
+  return t.checks.filter((c) => acts(c, askMin)).map((c) => toSet(c.id));
 }
 
 /** The guard's decision in ask mode and in block mode, from the same answers (the trace was taken in ask mode). */

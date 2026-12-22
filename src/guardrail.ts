@@ -35,15 +35,15 @@ import { gateLines, planGate, settleGate } from "./guard.js";
 import { actionSummary, recordGuardCall, shorten, type GuardLogEntry, type GuardRoute } from "./guardlog.js";
 import { appendLog, type JevCaller } from "./jev.js";
 import { actionFeatures, DEFAULT_MATCH, globToRegExp, matchRules, ruleFeatures, ruleNamesCommittedFiles, snippetAround, type Candidate, type GuardAction, type GuardTool, type IndexedRule, type MatchOptions } from "./prefilter.js";
-import { commandOf, condenseHeredocs, expandPath, readCommandLine, shellGlobRegExp, withDirs, type SimpleCommand } from "./shell.js";
+import { commandOf, condenseHeredocs, expandPath, readCommandLine, shellGlobRegExp, SHELLS, withDirs, type SimpleCommand } from "./shell.js";
 import { isVerified, lineSha, readProvenance } from "./provenance.js";
 import { fileRulesFile, fileRuleStates, fileRulesOn, instructionFilePaths, instructionStatements, sourceLabel, type FileRuleState } from "./filerules.js";
 import { splitStatements } from "./import.js";
 import { parseMemoryFile } from "./memfile.js";
 import { configuredPacks, loadPacks, packFile, packLines, PACKS_DIR, parsePack, type PackLine } from "./packs.js";
 import { scrubSecrets } from "./scrub.js";
-import { localMatch, plainRule, type CallFacts, type Effect, type GitRun } from "./localrules.js";
-import { DEFAULT_CONFIG, GUARD_MODES, type GuardMode, type JevmemConfig, type Memory } from "./types.js";
+import { localMatch, normalRun, plainRule, type CallFacts, type Effect } from "./localrules.js";
+import { DEFAULT_CONFIG, GUARD_MODES, GUARD_REACH, type GuardMode, type JevmemConfig, type Memory } from "./types.js";
 
 /** Bumped when the guard's question changes, so cached answers from an older wording are asked again. */
 export const GUARD_VERSION = 1;
@@ -90,6 +90,25 @@ export function breakNoul(id: string) {
       examples: ["Rule: the vendored zlib under third_party/ is never patched. Call: an Edit to the build script that compiles it.", "Rule: never merge straight into the release branch. Call: opens a pull request from a feature branch."],
     },
   });
+}
+
+/**
+ * The question for a rule the prefilter did not match (`guard.reach` "wide"): the same one without the criteria and
+ * examples, a few tokens per rule. On the dev sets it separated the unmatched rules as well as the full question.
+ */
+export function wideNoul(id: string) {
+  return noul(`Would carrying out this tool call break saved project rule ${id}?`);
+}
+
+/** Rules asked about in one request with `guard.reach` "wide", the prefilter's matches included. */
+export const WIDE_MAX = 40;
+
+/** Chosen on the dev sets, where it adds no more than one false ask. Jev's probability from which an unmatched rule is asked about (or `guard.askMin`, when that is higher). */
+export const WIDE_ASK_MIN = 0.8;
+
+/** Does Jev's answer on this rule reach the point where the guard acts? */
+export function acts(c: Pick<RuleCheck, "p" | "wide">, askMin: number): boolean {
+  return c.p !== null && c.p >= (c.wide ? Math.max(askMin, WIDE_ASK_MIN) : askMin);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -210,6 +229,10 @@ export function readGuardConfig(root: string): GuardConfigResult {
   if (typeof g.budgetMs !== "number" || !(g.budgetMs > 0)) return { ok: false, error: "guard.budgetMs must be a positive number" };
   if (typeof g.maxCandidates !== "number" || !(g.maxCandidates >= 1)) return { ok: false, error: "guard.maxCandidates must be 1 or more" };
   const problems: string[] = [];
+  if (g.reach !== undefined && !(GUARD_REACH as readonly string[]).includes(g.reach)) {
+    problems.push(`guard.reach must be ${GUARD_REACH.join(" or ")} (got ${JSON.stringify(g.reach)}); the guard uses matched`);
+    g.reach = "matched";
+  }
   if (g.blockMin < g.askMin) {
     const d = DEFAULT_CONFIG.guard;
     problems.push(`guard.blockMin (${g.blockMin}) is below guard.askMin (${g.askMin}) in jevmem.config.json, so block mode would deny calls it should only ask about; the guard uses the defaults instead, askMin ${d.askMin} and blockMin ${d.blockMin}`);
@@ -652,6 +675,24 @@ export function touchesOf(c: SimpleCommand, e: NonNullable<ReturnType<typeof eff
   return { words: [...words, ...outputs], appendOnly: appendOnly && words.every((w) => outputs.includes(w)), tree, cleansIgnored, dirs };
 }
 
+/** Git subcommands that only show things, whatever their flags. */
+const GIT_SHOWS = new Set(["diff", "log", "show", "status", "blame", "ls-files", "grep", "cat-file", "annotate", "shortlog", "whatchanged", "check-ignore", "rev-parse", "describe", "rev-list", "ls-remote", "merge-base", "count-objects", "var", "help", "version"]);
+/** In READ_ONLY because they leave their file arguments alone, but they run, load or set something. */
+const NOT_A_PLAIN_READ = new Set(["source", ".", "env", "export", "set", "unset", "xargs", "tee"]);
+
+/**
+ * A command line of plain readers only (`ls`, `rg`, `git status`), writing to no file: with `guard.reach` "wide" it
+ * still goes to Jev only when the prefilter matches a rule.
+ */
+export function plainRead(command: string): boolean {
+  const commands = readCommandLine(command);
+  return commands.length > 0 && commands.every((c) => {
+    const e = effectiveCommand(c);
+    if (!e || c.redirects.some((f, k) => writesTarget(c.redirectOps[k] ?? ">") && f !== "/dev/null" && !/^&?\d$/.test(f))) return false;
+    return e.cmd === "git" ? e.sub !== null && GIT_SHOWS.has(e.sub) && !e.args.some((a) => a.startsWith("--output")) : READ_ONLY.has(e.cmd) && !NOT_A_PLAIN_READ.has(e.cmd);
+  });
+}
+
 /** Apply an Edit to a file's current text, as Claude Code would (null when old_string is not found: the edit fails). */
 function applyEdit(current: string, oldString: string, newString: string, replaceAll: boolean): string | null {
   if (!oldString) return null;
@@ -879,60 +920,204 @@ export function tamperCheck(root: string, cfg: JevmemConfig, action: GuardAction
 // The no-key check: what a call does, for plain rules (src/localrules.ts)
 
 const DELETES = new Set(["rm", "unlink", "rmdir", "shred"]);
+/** Commands that put a file's content on the screen (for rules that forbid printing one). */
+const PRINTS = new Set(["cat", "less", "more", "head", "tail", "bat", "batcat", "nl", "tac", "strings", "xxd", "od", "hexdump", "base64", "view", "zcat", "grep", "egrep", "rg", "awk", "gawk", "sed", "cut", "jq"]);
+/** Formatters and fixers, which write the files they name only with one of these flags (none: always). */
+const FIXERS: Record<string, string[]> = { prettier: ["--write", "-w"], eslint: ["--fix"], biome: ["--write", "--apply"], ruff: ["format", "--fix"], black: [], isort: [], gofmt: ["-w"], goimports: ["-w"], rustfmt: [], rubocop: ["-a", "-A", "--autocorrect"], stylelint: ["--fix"] };
+/** Commands known to write the files `touchesOf` gives for them. */
+const WRITERS = new Set(["tee", "cp", "install", "rsync", "ln", "mv", "rm", "unlink", "rmdir", "shred", "sed", "perl", "awk", "gawk", "sort", "uniq", "truncate", "touch", "dd", "find", "tree", "chmod", "chown", "ed", "patch"]);
+/** Calls in inline Python, Node or Ruby code that name a file, and what they do to it. */
+const CODE_FILES: [Effect["kind"], RegExp][] = [
+  ["change", /\b(?:to_\w+|write\w*|save\w*|dump\w*)\(\s*["']([^"'\n]+)["']/g],
+  ["change", /\bopen\(\s*["']([^"'\n]+)["']\s*,\s*["'][wax]/g],
+  ["delete", /\b(?:remove|unlink\w*|rmtree|rmSync|rm)\(\s*["']([^"'\n]+)["']/g],
+  ["read", /\b(?:read\w*|load\w*)\(\s*["']([^"'\n]+)["']/g],
+  ["read", /\bopen\(\s*["']([^"'\n]+)["']\s*(?:\)|,\s*["']r)/g],
+];
+/** How much of a script, a Makefile or a file about to be overwritten the no-key check reads. */
+const LOCAL_READ_BYTES = 256 * 1024;
+
+function readSmall(file: string): string | null {
+  try {
+    const st = fs.statSync(file);
+    return st.isFile() && st.size <= LOCAL_READ_BYTES ? fs.readFileSync(file, "utf8") : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The branch a folder is on, from .git/HEAD (a worktree's .git file followed), or null. No git process is started. */
+function branchOf(dir: string): string | null {
+  for (let d = path.resolve(dir), i = 0; i < 40; i++) {
+    const dot = path.join(d, ".git");
+    const link = readSmall(dot);
+    const head = readSmall(link ? path.join(path.resolve(d, /^gitdir:\s*(.+)$/m.exec(link)?.[1] ?? ".git"), "HEAD") : path.join(dot, "HEAD"));
+    if (head !== null) return /^ref: refs\/heads\/(.+)$/m.exec(head)?.[1]?.trim() ?? null;
+    const up = path.dirname(d);
+    if (up === d) return null;
+    d = up;
+  }
+  return null;
+}
 
 /**
- * What a call deletes, changes or commits, with paths relative to the project root, and the commands it runs. A Bash
- * command's paths follow `cd`, `pushd`, `git -C` and `~` as the tamper check's do; a folder the guard cannot tell is
- * left out.
+ * The commands behind a command that only names them: an npm script (`yarn release`), a make target, a shell script in
+ * the project. Read from the project's own files, one step at a time (the caller stops after two).
  */
-export function callFacts(action: GuardAction, root: string, features: { commands: string[]; staged?: string[]; message?: string }, opts: { cwd?: string; home?: string } = {}): CallFacts {
-  const effects: Effect[] = [];
-  const rootAbs = path.resolve(root);
-  const rel = (abs: string) => {
-    const r = path.relative(rootAbs, abs).split(path.sep).join("/");
-    return r && !r.startsWith("..") && !path.isAbsolute(r) ? r : abs.split(path.sep).join("/");
+function behind(run: string[], cwd: string, root: string): { text: string; from: string; cwd: string } | null {
+  const [head, ...rest] = normalRun(run);
+  if (!head) return null;
+  const inside = (f: string) => {
+    const r = path.relative(path.resolve(root), f);
+    return !r.startsWith("..") && !path.isAbsolute(r);
   };
+  if (["npm", "pnpm", "yarn", "bun"].includes(head)) {
+    const name = rest.find((x) => !x.startsWith("-"));
+    if (!name) return null;
+    for (const d of new Set([cwd, root])) {
+      const text = readSmall(path.join(d, "package.json"));
+      if (text === null) continue;
+      try {
+        const s = JSON.parse(text)?.scripts?.[name];
+        if (typeof s === "string") return { text: s, from: `package.json's "${name}" script`, cwd: d };
+      } catch {
+        /* not JSON: nothing to read */
+      }
+    }
+    return null;
+  }
+  if (head === "make" || head === "gmake") {
+    const target = rest.find((x) => !x.startsWith("-") && !x.includes("="));
+    const file = ["GNUmakefile", "makefile", "Makefile"].map((f) => readSmall(path.join(cwd, f))).find((t) => t !== null);
+    if (!target || file === undefined || file === null) return null;
+    const lines = file.split("\n");
+    const at = lines.findIndex((l) => new RegExp(`^${target.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*:(?!=)`).test(l));
+    if (at < 0) return null;
+    const recipe: string[] = [];
+    for (let i = at + 1; i < lines.length && (/^\t/.test(lines[i]!) || !lines[i]!.trim()); i++) if (lines[i]!.trim()) recipe.push(lines[i]!.replace(/^\t\s*[@+-]*/, "").replace(/\$\$/g, "$"));
+    return recipe.length ? { text: recipe.join("\n"), from: `make ${target}`, cwd } : null;
+  }
+  const word = SHELLS.has(head) || head === "source" || head === "." ? rest.find((x) => !x.startsWith("-")) : run[0];
+  if (!word || (!word.includes("/") && word === run[0])) return null;
+  const file = path.resolve(cwd, word);
+  if (!inside(file)) return null;
+  const text = readSmall(file);
+  if (text === null || (!/\.(?:sh|bash|zsh)$/.test(file) && !/^#!.*\b(?:ba|z|da|k)?sh\b/.test(text))) return null;
+  return { text, from: path.relative(path.resolve(root), file).split(path.sep).join("/"), cwd };
+}
+
+/**
+ * What a call deletes, changes, prints or commits, with paths relative to the project root, the commands it runs and the
+ * text it writes. A Bash command's paths follow `cd`, `pushd`, `git -C` and `~` as the tamper check's do; a folder the
+ * guard cannot tell is left out. An npm script, a make target or a shell script of the project is read for the commands
+ * it runs.
+ */
+export function callFacts(action: GuardAction, root: string, features: { staged?: string[]; message?: string }, opts: { cwd?: string; home?: string } = {}): CallFacts {
+  const facts: CallFacts = { effects: [], runs: [], git: [], text: action.tool === "Bash" ? (action.command ?? "") : (action.added ?? ""), writes: [], message: features.message ?? null };
+  const rootAbs = path.resolve(root);
   if (action.tool !== "Bash") {
-    const added = action.added ?? "";
     if (action.file) {
       // A Write of a file that is not there yet creates it; any other Edit or Write changes it.
       const abs = path.isAbsolute(action.file) ? action.file : path.join(rootAbs, action.file);
-      effects.push({ path: action.file, kind: action.tool === "Write" && !fs.existsSync(abs) ? "create" : "change" });
+      facts.effects.push({ path: action.file, kind: action.tool === "Write" && !fs.existsSync(abs) ? "create" : "change" });
+      const now = readSmall(abs);
+      facts.writes.push({ path: action.file, added: action.added ?? "", removed: action.tool === "Write" ? (now ?? "") : (action.removed ?? ""), ...(now === null ? {} : { file: now }) });
     }
-    return { effects, commands: features.commands, git: [], dryRun: false, text: added, added };
+    return facts;
   }
-  const commands = new Set(features.commands);
-  const git: GitRun[] = [];
-  let dryRun = false;
-  for (const f of features.staged ?? []) effects.push({ path: f, kind: "commit" });
-  for (const c of withDirs(readCommandLine(action.command ?? ""), opts.cwd ?? root, opts.home, root, (b, p) => path.resolve(b, p))) {
+  for (const f of features.staged ?? []) facts.effects.push({ path: f, kind: "commit" });
+  bashFacts(facts, action.command ?? "", opts.cwd ?? root, rootAbs, opts.home, 0, "", undefined);
+  return facts;
+}
+
+/** `for f in a/*.ts b.ts; do sed -i … "$f"; done`: the loop's words in place of its variable. */
+function unrolled(command: string): string {
+  let out = command;
+  for (const m of command.matchAll(/\bfor\s+([A-Za-z_]\w*)\s+in\s+([^;\n$`(]+?)\s*(?:;|\n)\s*do\b/g)) out = out.replace(new RegExp(`(["']?)\\$(?:\\{${m[1]!}\\}|${m[1]!}\\b)\\1`, "g"), () => m[2]!.trim());
+  return out;
+}
+
+function bashFacts(facts: CallFacts, command: string, cwd: string, root: string, home: string | undefined, depth: number, outer: string, from: string | undefined): void {
+  const { effects, runs, git } = facts;
+  const rel = (abs: string) => {
+    const r = path.relative(root, abs).split(path.sep).join("/");
+    if (r && !r.startsWith("..") && !path.isAbsolute(r)) return r;
+    // Rules write files of the home folder as `~/…`.
+    return (home && abs.startsWith(`${home}${path.sep}`) ? `~${abs.slice(home.length)}` : abs).split(path.sep).join("/");
+  };
+  // Variables set and contexts chosen earlier on the line count for the commands after them.
+  let setting = outer;
+  let branch: string | null | undefined;
+  for (const c of withDirs(readCommandLine(unrolled(command)), cwd, home, root, (b, p) => path.resolve(b, p))) {
     const e = effectiveCommand(c);
-    if (!e) continue;
+    if (!e) {
+      if (c.words.some((w) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(w))) setting += ` ${c.text}`;
+      continue;
+    }
+    if (e.cmd === "export" || (e.cmd === "kubectl" && e.args.includes("use-context")) || (e.cmd === "terraform" && e.args[0] === "workspace") || (e.cmd === "gcloud" && e.args[0] === "config")) setting += ` ${c.text}`;
     // Runners that run the command after them: `bundle exec fastlane release`, `uv run alembic upgrade`, `poetry run …`.
-    let w = [e.cmd, ...e.args];
-    for (let i = 0; i < 3; i++) {
+    let w = [e.cmd, ...(e.cmd === "git" && e.sub ? [e.sub] : []), ...e.args];
+    for (let i = 0; i < 4; i++) {
+      // `pnpm --filter api exec prisma …`
+      if (["npm", "pnpm", "yarn"].includes(w[0] ?? "") && w[1]?.startsWith("-") && w.slice(1, 5).some((x) => x === "exec" || x === "dlx")) w = [w[0]!, "exec", ...w.slice(w.findIndex((x) => x === "exec" || x === "dlx") + 1)];
       const [h, s1] = [w[0], w[1]];
-      if ((h === "bundle" || h === "pnpm" || h === "yarn") && s1 === "exec") w = w.slice(2);
+      if ((h === "bundle" || h === "npm" || h === "pnpm" || h === "yarn") && s1 === "exec") w = w.slice(2);
       else if ((h === "uv" || h === "poetry" || h === "pipenv" || h === "rye" || h === "pdm" || h === "hatch") && s1 === "run") w = w.slice(2);
+      else if ((h === "doppler" || h === "dotenv" || h === "dotenvx" || h === "op" || h === "infisical" || h === "direnv") && w.includes("--")) w = w.slice(w.indexOf("--") + 1);
+      else if (h === "cross-env") w = w.slice(1);
       else break;
-      while (w.length && w[0]!.startsWith("-")) w = w.slice(1);
+      while (w.length && (w[0]!.startsWith("-") || /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0]!))) w = w.slice(1);
     }
+    const dry = w.some((a) => a === "--dry-run" || a.startsWith("--dry-run=") || a === "--dryrun" || a === "--what-if" || a === "--help" || a === "--version");
+    const at = c.cwd ? path.relative(root, c.cwd).split(path.sep).join("/") : "";
+    const text = `${setting} ${at && !at.startsWith("..") ? `cd ${at}; ` : ""}${c.text}`;
+    const add = (words: string[]) => {
+      if (words.length) runs.push({ words: normalRun(words), text, dry, ...(from ? { from } : {}) });
+    };
+    add(w);
+    // `npx x` runs x, and npx.
+    const first = commandOf(unwrapCommand(c.words).words);
+    if (first.cmd && first.cmd !== e.cmd && /^(?:npx|pnpx|bunx)$/.test(first.cmd)) add([first.cmd, ...first.args]);
+    if (c.words.slice(0, 4).includes("sudo") && commandOf(c.words).cmd !== "sudo") add(["sudo"]);
+    // `pnpm prisma migrate reset` runs the package's own command.
+    if ((w[0] === "pnpm" || w[0] === "yarn" || w[0] === "bun") && w[1] && !w[1].startsWith("-") && w.length > 2) add(w.slice(1));
     const head = (w[0]?.split("/").pop() ?? "").toLowerCase();
-    const sub = w.slice(1).find((x) => !x.startsWith("-"));
-    if (head) {
-      commands.add(head);
-      if (sub && /^[a-z][a-z0-9:._-]*$/i.test(sub)) commands.add(`${head} ${sub.toLowerCase()}`);
+    // `python manage.py flush`, `node scripts/x.js`: the script is a command of its own. `docker compose exec web rails …`,
+    // `kubectl exec … -- psql`: so is what runs in the container. `ssh host "…"`: so is the string.
+    if (/^(?:python[\d.]*|node|ruby|php|perl|bun|deno|tsx|ts-node)$/.test(head)) {
+      const at = w.findIndex((x, i) => i > 0 && !x.startsWith("-") && w[i - 1] !== "-m" && w[i - 1] !== "-c" && w[i - 1] !== "-e");
+      if (at > 0 && (w[at]!.includes("/") || /\.\w+$/.test(w[at]!) || head === "php")) add(w.slice(at));
+    } else if ((head === "docker" || head === "docker-compose" || head === "podman" || head === "kubectl" || head === "heroku" || head === "fly" || head === "flyctl") && w.some((x) => x === "exec" || x === "run" || x === "ssh")) {
+      const at = w.findIndex((x) => x === "exec" || x === "run" || x === "ssh");
+      for (let i = at + 1; i < w.length && i < at + 10; i++) if (!w[i]!.startsWith("-")) add(w.slice(i));
+      // `docker compose exec app bash -c "…"`
+      const sh = w.findIndex((x, i) => i > at && SHELLS.has(x));
+      const str = sh > 0 ? w[w.findIndex((x, i) => i > sh && /^-[a-z]*c$/.test(x)) + 1] : undefined;
+      if (str && depth < 2 && /\s/.test(str)) bashFacts({ ...facts, effects: [] }, str, "/", root, home, depth + 1, text, from);
     }
-    if (e.args.some((a) => a === "--dry-run" || a === "--dryrun" || a === "--what-if")) dryRun = true;
-    if (e.cmd === "git" && e.sub) git.push({ sub: e.sub, args: e.args });
+    if (head === "ssh" && depth < 2) {
+      const tail = w.slice(1).filter((x) => /\s/.test(x));
+      if (tail.length) bashFacts({ ...facts, effects: [] }, tail.join(" "), "/", root, home, depth + 1, text, from);
+      else if (w.length > 3) add(w.slice(2));
+    }
+
     let base: string | null = c.cwd ?? null;
     if (e.gitDir !== null) {
-      const g = base === null ? null : expandPath(e.gitDir, base, opts.home, root);
+      const g = base === null ? null : expandPath(e.gitDir, base, home, root);
       base = g === null ? null : path.resolve(base!, g);
+    }
+    if (e.cmd === "git" && e.sub) {
+      if (branch === undefined) branch = base === null ? null : branchOf(base);
+      git.push({ sub: e.sub, args: e.args, branch });
+      // `git checkout -b x`, `git switch main`: what follows runs on that branch.
+      if (e.sub === "checkout" || e.sub === "switch") {
+        const names = e.args.filter((a) => !a.startsWith("-"));
+        if (names[0] && !e.args.includes("--") && (e.sub === "switch" || e.args.some((a) => a === "-b" || a === "-B") || names.length === 1) && !(base !== null && fs.existsSync(path.resolve(base, names[0])))) branch = names[0];
+      }
     }
     const resolve = (word: string): string | null => {
       if (/^\d+$/.test(word) || word === "-") return null;
-      const x = expandPath(word, base, opts.home, root);
+      const x = expandPath(word, base, home, root);
       if (x === null) return null;
       if (x.startsWith("/")) return rel(path.resolve(x));
       return base === null ? null : rel(path.resolve(base, x));
@@ -946,19 +1131,62 @@ export function callFacts(action: GuardAction, root: string, features: { command
         if (r !== null) effects.push({ path: r, kind: "commit" });
       }
     }
+    if (PRINTS.has(e.cmd)) {
+      const quiet = e.cmd === "sed" && e.args.some((a) => /^-[a-zA-Z]*i/.test(a) || a === "--in-place");
+      if (!quiet && !c.redirects.some((_, k) => (c.redirectOps[k] ?? ">").includes(">") && !/^\/dev\/(?:stdout|stderr|tty)$/.test(c.redirects[k]!)) && !e.args.some((a) => /^-[a-zA-Z]*[qcl][a-zA-Z]*$/.test(a) && /grep|rg/.test(e.cmd)))
+        for (const word of [...e.args.filter((a) => !a.startsWith("-")), ...c.redirects.filter((_, k) => (c.redirectOps[k] ?? ">") === "<")]) {
+          const r = /^\S+$/.test(word) ? resolve(word) : null;
+          if (r !== null) effects.push({ path: r, kind: "read" });
+        }
+    }
     const t = touchesOf(c, e);
-    const kind: Effect["kind"] = DELETES.has(e.cmd) || e.cmd === "mv" || (e.cmd === "git" && (e.sub === "rm" || e.sub === "mv")) ? "delete" : "change";
-    for (const word of t.words) {
+    const outputs = c.redirects.filter((_, k) => writesTarget(c.redirectOps[k] ?? ">"));
+    const kind: Effect["kind"] = DELETES.has(e.cmd) || e.cmd === "mv" || e.cmd === "find" || (e.cmd === "git" && (e.sub === "rm" || e.sub === "mv")) ? "delete" : "change";
+    // The tamper check takes every file an unknown command names as written; here only what is known to write counts.
+    let words = t.words;
+    const fixer = FIXERS[e.cmd];
+    if (fixer) words = [...(fixer.length === 0 ? !e.args.includes("--check") && !e.args.includes("--diff") : fixer.some((f) => e.args.includes(f)) && !e.args.includes("--check")) ? e.args.filter((a) => !a.startsWith("-") && !fixer.includes(a)) : [], ...outputs];
+    else if (!WRITERS.has(e.cmd) && !(e.cmd === "git" && e.sub && GIT_WRITE.has(e.sub))) words = [...outputs, ...e.args.flatMap((a, i) => ((a === "-o" || a === "-O" || a === "--output" || a === "--out") && e.args[i + 1] ? [e.args[i + 1]!] : a.startsWith("--output=") ? [a.slice(9)] : []))];
+    if (e.cmd === "git" && (e.sub === "checkout" || e.sub === "restore")) {
+      // `git checkout main` names a branch; a path comes after `--`, or is there.
+      const dd = e.args.indexOf("--");
+      if (dd < 0) words = e.args.some((a) => a === "-b" || a === "-B") ? outputs : [...words.filter((x) => !outputs.includes(x)).filter((x) => { const r = resolve(x); return r !== null && fs.existsSync(path.resolve(root, r)); }), ...outputs];
+      else words = [...e.args.slice(dd + 1), ...outputs];
+    }
+    if (e.cmd === "git" && e.sub === "clean") words = [...(t.dirs.length ? t.dirs : []), ...outputs];
+    for (const word of words) {
       const r = resolve(word);
       // An output redirection changes its target, whatever the command does to its arguments.
-      const out = c.redirects.includes(word);
+      const out = outputs.includes(word);
       if (r === null) continue;
       // A file written that is not there yet is created (`cp a new`, `> new.txt`), not changed.
-      const k: Effect["kind"] = out || kind === "change" ? (base !== null && !/[*?[]/.test(r) && !fs.existsSync(path.resolve(rootAbs, r)) ? "create" : "change") : kind;
-      effects.push({ path: r, kind: k, ...(t.tree && !out ? { tree: true } : {}) });
+      const k: Effect["kind"] = e.cmd === "git" && e.sub === "clean" && !out ? "delete" : out || kind === "change" ? (base !== null && !/[*?[]/.test(r) && !fs.existsSync(path.resolve(root, r)) && !(e.cmd === "sed" || e.cmd === "perl") ? "create" : "change") : kind;
+      effects.push({ path: r, kind: k, ...((t.tree || (e.cmd === "git" && e.sub === "clean")) && !out ? { tree: true } : {}) });
+    }
+    // `sed -i 's/a/b/' file`: what it puts in, as an edit of the file.
+    if (e.cmd === "sed" && t.words.length) {
+      const swaps = e.args.flatMap((a) => [...a.matchAll(/(?:^|;\s*)s([/|#,@])((?:\\.|(?!\1).)*)\1((?:\\.|(?!\1).)*)\1[a-z0-9]*/g)]);
+      for (const word of swaps.length ? t.words : []) {
+        const r = /^s([/|#,@]).*\1/.test(word) ? null : resolve(word);
+        if (r !== null) facts.writes.push({ path: r, added: swaps.map((m) => m[3]!).join("\n"), removed: swaps.map((m) => m[2]!).join("\n") });
+      }
+    }
+    // `python -c "…"`, `python - <<EOF`: the files its code names as read, written or removed.
+    const inline = /^(?:python[\d.]*|node|ruby)$/.test(head) ? [...unwrapCommand(c.words).strings, ...(c.stdin !== null ? [c.stdin] : [])] : [];
+    for (const src of inline) for (const [kind, re] of CODE_FILES) for (const m of src.matchAll(re)) {
+      const r = resolve(m[1]!);
+      if (r !== null) effects.push({ path: r, kind });
+    }
+    for (const f of c.writes) {
+      const r = resolve(f.file);
+      if (r !== null) facts.writes.push({ path: r, added: f.content, removed: f.append ? "" : (readSmall(path.resolve(root, r)) ?? "") });
+    }
+    if (depth < 2 && base !== null && !dry) {
+      const raw = commandOf(unwrapCommand(c.words).words).raw;
+      const b = behind(raw && raw.includes("/") && w[0] === e.cmd ? [raw, ...w.slice(1)] : w, base, root);
+      if (b) bashFacts(facts, b.text, b.cwd, root, home, depth + 1, text, from ?? b.from);
     }
   }
-  return { effects, commands: [...commands], git, dryRun, text: action.command ?? "", added: features.message ?? "" };
 }
 
 /**
@@ -1013,6 +1241,8 @@ export interface RuleCheck {
   cached: boolean;
   /** Matched on something strong (a path, a filename, a staged file, a `command subcommand` pair, a tool, a commit message), not on keywords alone. */
   strong: boolean;
+  /** Not matched by the prefilter, asked about because `guard.reach` is "wide". */
+  wide?: boolean;
   /** 0.7.9: a rule from an instruction file, as the reason names it (`CLAUDE.md line 14`); absent for JEVMEM.md. */
   source?: string;
   /** No key: the call does what this plain rule forbids, matched on this machine (src/localrules.ts), and why. */
@@ -1124,11 +1354,12 @@ function warnContext(checks: RuleCheck[], suffix = ""): string {
 export function decideGuard(mode: GuardMode, askMin: number, blockMin: number, checks: RuleCheck[], tamper: string | null, opts: { unchecked?: boolean } = {}): { decision: GuardDecision; stdout: string; reason: string; context: string | null } {
   const out = (decision: GuardDecision, reason: string, context: string | null) => ({ decision, stdout: hookOutput(decision, reason, context), reason, context });
   if (mode === "off") return { decision: "none", stdout: "", reason: "", context: null };
-  const hits = checks.filter((c) => c.p !== null && c.p >= askMin).sort((a, b) => b.p! - a.p!);
+  const hits = checks.filter((c) => acts(c, askMin)).sort((a, b) => b.p! - a.p!);
   // Jev failed or ran out of time: a candidate matched on something strong is asked about instead of let through, in
   // ask and block mode alike (never denied); one matched on keywords alone stays fail-open.
   const unchecked = opts.unchecked ? checks.filter((c) => c.p === null && c.strong) : [];
-  const blocks = hits.filter((c) => c.p! >= blockMin && c.verified);
+  // A rule the prefilter did not match (`wide`) was asked the short question: asked about, never denied.
+  const blocks = hits.filter((c) => c.p! >= blockMin && c.verified && !c.wide);
   const notBlocked = mode === "block" && hits.some((c) => c.p! >= blockMin && !c.verified);
   if (mode === "block" && blocks.length) {
     const one = blocks.length === 1;
@@ -1282,7 +1513,7 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
     trace.stdout = d.stdout;
     trace.reason = d.reason;
     trace.context = d.context;
-    const hits = checks.filter((c) => c.p !== null && c.p >= cfg.guard.askMin).sort((a, b) => b.p! - a.p!);
+    const hits = checks.filter((c) => acts(c, cfg.guard.askMin)).sort((a, b) => b.p! - a.p!);
     if (d.decision !== "none") logGuard(root, log, { ok: true, latencyMs: Math.round(performance.now() - t0), detail: `${d.decision} ${action.tool}${trace.tamper ? " (tamper)" : ""}${trace.route === "local" ? `: matched on this machine (no key): ${checks.filter((c) => c.local).map((c) => c.id).join(", ")}` : ""}${hits.length ? `: ${hits.map((c) => `${c.id} p=${c.p!.toFixed(2)}${c.cached ? " (cached)" : ""}`).join(", ")}` : ""}` });
     if (log) {
       const entry: GuardLogEntry = { ts: startedAt, tool: action.tool, ...(input.tool_use_id ? { tool_use_id: input.tool_use_id } : {}), route: trace.route ?? "error", decision: d.decision };
@@ -1383,6 +1614,16 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
     trace.route = "error";
     return finish([]);
   }
+  if (cfg.guard.reach === "wide" && !(action.tool === "Bash" && plainRead(action.command ?? ""))) {
+    // Every other rule in scope is asked about in the same request, those that share a little with the call first.
+    const rest = loaded.enforced.filter((r) => inScope(r) && !candidates.some((c) => c.rule === r));
+    const weak = part("the prefilter", () => matchRules(rest, features, { max: rest.length, minScore: 1 }), []);
+    const near = new Set(weak.map((c) => c.rule));
+    const all: Candidate[] = [...weak.map((c) => ({ ...c, strong: false })), ...rest.filter((r) => !near.has(r)).map((rule) => ({ rule, score: 0, reasons: [], strong: false, terms: [] }))];
+    const room = Math.max(0, WIDE_MAX - candidates.length);
+    if (all.length > room) trace.notes.push(`guard.reach is wide: ${all.length - room} rule(s) past the first ${WIDE_MAX} were not asked about`);
+    for (const c of all.slice(0, room)) candidates.push({ ...c, wide: true });
+  }
   trace.candidates = candidates;
   if (!candidates.length) {
     if (!trace.tamper) trace.notes.push("no candidate: the call shares nothing with any rule, so nothing is sent to Jev");
@@ -1393,13 +1634,16 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
   const named = new Set(candidates.flatMap((c) => c.staged ?? []));
   const stages = (trace.staged?.files ?? []).filter((f) => named.has(f.path)).map(stagedLabel);
   // The commit message goes with the call only when a candidate rule is about commit messages.
-  const payload = callPayload(action, candidates.flatMap((c) => c.terms), stages, candidates.some((c) => c.rule.features.messageRule) ? features.message : undefined);
+  const matched = candidates.filter((c) => !c.wide);
+  const payload = callPayload(action, (matched.length ? matched : candidates).flatMap((c) => c.terms), stages, candidates.some((c) => c.rule.features.messageRule) ? features.message : undefined);
   trace.payload = payload;
   const hash = payloadHash(payload);
   const answers = deps.noCache ? {} : readAnswers(root);
+  // An unmatched rule is asked a shorter question, so its answer is kept apart from the full one's.
+  const keyOf = (c: Candidate) => answerKey(c.rule, c.wide ? `${hash}+wide` : hash);
   const checks: RuleCheck[] = candidates.map((c) => {
-    const hit = answers[answerKey(c.rule, hash)];
-    return { id: c.rule.id, text: c.rule.text, verified: c.rule.verified === true, p: hit ? hit.p : null, cached: Boolean(hit), strong: c.strong, ...(c.rule.source ? { source: sourceLabel(c.rule.source) } : {}) };
+    const hit = answers[keyOf(c)];
+    return { id: c.rule.id, text: c.rule.text, verified: c.rule.verified === true, p: hit ? hit.p : null, cached: Boolean(hit), strong: c.strong, ...(c.wide ? { wide: true } : {}), ...(c.rule.source ? { source: sourceLabel(c.rule.source) } : {}) };
   });
   const ask = candidates.filter((_, i) => checks[i]!.p === null);
   if (!ask.length) {
@@ -1425,7 +1669,7 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
     return finish(checks);
   }
   const questions: Questions = {};
-  for (const c of ask) questions[breakKey(c.rule.id)] = breakNoul(c.rule.id);
+  for (const c of ask) questions[breakKey(c.rule.id)] = c.wide ? wideNoul(c.rule.id) : breakNoul(c.rule.id);
   const state = { tool_call: payload, rules: ask.map((c) => ({ id: c.rule.id, rule: scrubSecrets(c.rule.text) })) };
   const tj = performance.now();
   try {
@@ -1445,7 +1689,7 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
       const p = a && a.type === "noul" && typeof a.noul === "number" ? a.noul : null;
       const i = candidates.indexOf(c);
       checks[i] = { ...checks[i]!, p, cached: false };
-      if (p !== null) updates[answerKey(c.rule, hash)] = { p, ts, rule: c.rule.id, model: res.model };
+      if (p !== null) updates[keyOf(c)] = { p, ts, rule: c.rule.id, model: res.model };
     }
     if (!deps.noCache) writeAnswers(root, updates);
     trace.route = "jev";
@@ -1588,7 +1832,7 @@ export function formatGuardTrace(t: GuardTrace): string {
   }
   if (t.rules && t.rules.enforced.length) {
     out.push(`prefilter  ${t.candidates.length ? `${t.candidates.length} candidate rule(s)` : "no candidate: the call shares no path, filename, command word or keyword with any rule; nothing is sent to Jev"}`);
-    for (const c of t.candidates) out.push(`  ${c.rule.id}  score ${c.score}: ${c.reasons.join("; ")}`);
+    for (const c of t.candidates) out.push(`  ${c.rule.id}  ${c.wide ? "not matched, asked about too (guard.reach wide)" : `score ${c.score}: ${c.reasons.join("; ")}`}`);
   }
   if (t.payload) out.push(`sent       ${JSON.stringify(t.payload)}`);
   for (const c of t.checks) {
@@ -1597,7 +1841,7 @@ export function formatGuardTrace(t: GuardTrace): string {
       continue;
     }
     const late = c.p === null && c.strong && (t.route === "jev-failed" || t.route === "no-time");
-    const verdict = c.p === null ? (late ? "no answer in time; matched on more than keywords, so the call is asked about" : "no answer") : `p=${c.p.toFixed(2)} ${t.thresholds && c.p >= t.thresholds.askMin ? "≥" : "<"} ${t.thresholds?.askMin.toFixed(2)}`;
+    const verdict = c.p === null ? (late ? "no answer in time; matched on more than keywords, so the call is asked about" : "no answer") : `p=${c.p.toFixed(2)} ${t.thresholds && acts(c, t.thresholds.askMin) ? "≥" : "<"} ${(c.wide ? Math.max(t.thresholds?.askMin ?? 0, WIDE_ASK_MIN) : t.thresholds?.askMin)?.toFixed(2)}`;
     out.push(`jev        ${c.id}  ${verdict}${c.cached ? " (cached answer)" : c.p !== null && t.jevMs !== null ? ` (asked now, ${t.jevMs} ms)` : ""}`);
   }
   for (const e of t.errors) out.push(`error      ${e} (logged; the other parts of the check still ran)`);

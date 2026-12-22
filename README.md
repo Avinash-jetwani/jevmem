@@ -364,6 +364,7 @@ jevmem guard test "<command>" | --edit <path>  Dry run of the PreToolUse guard o
 jevmem guard log [-n 20]                       The guard's recent asks and denials in this project, with the rule and score
 jevmem guard allow <code>                      Let one call the guard stopped in Cursor or Codex through, once (asks in your terminal)
 jevmem guard files [on|off]                    Check the rules in CLAUDE.md, AGENTS.md and Cursor rules too (off asks in your terminal)
+jevmem check [--base <branch>] [--strict]      Check a pull request's changes against the project's rules, in CI or before you push (from the next release)
 ```
 
 Every command accepts `--help`. Set `JEVMEM_VERBOSE=1` for a one-line latency/cost summary after every hook run.
@@ -372,6 +373,6 @@ Every command accepts `--help`. Set `JEVMEM_VERBOSE=1` for a one-line latency/co
 
 ## Links
 
-- Docs: [how it works](docs/how-it-works.md) · [install](docs/install.md) · [the guard](docs/guardrails.md) · [dead ends](docs/dead-ends.md) · [benchmark](docs/benchmark.md) · [cost](docs/cost.md) · [hooks](docs/hooks.md) · [MCP and client configs](docs/mcp.md) · [configuration](docs/configuration.md) · [limits](docs/limits.md) · [demo](DEMO.md)
+- Docs: [how it works](docs/how-it-works.md) · [install](docs/install.md) · [the guard](docs/guardrails.md) · [a check on pull requests](docs/pr-check.md) · [dead ends](docs/dead-ends.md) · [benchmark](docs/benchmark.md) · [cost](docs/cost.md) · [hooks](docs/hooks.md) · [MCP and client configs](docs/mcp.md) · [configuration](docs/configuration.md) · [limits](docs/limits.md) · [demo](DEMO.md)
 - [CHANGELOG](CHANGELOG.md) · [Releases](https://github.com/Avinash-jetwani/jevmem/releases) · [DECISIONS](DECISIONS.md) · [CONTRIBUTING](CONTRIBUTING.md) · [SECURITY](SECURITY.md) · [PRIVACY](PRIVACY.md)
 - Built on [Jev by TypeSafe AI](https://typesafe.ai). License: [MIT](LICENSE)

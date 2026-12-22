@@ -3,8 +3,8 @@
 //
 //   node scripts/eval-guard-local.mjs [path/to/dist/index.js] --set <name> [--out results/guard-local-<set>-<date>.json]
 //
-// <name> is a guard set (eval/guard-<name>.jsonl: dev, heldout, heldout-v2, git-dev, shell-dev, design-notes-heldout)
-// or an instruction-file set (files-dev, files-heldout: eval/guard-files-<set>.jsonl). Each project becomes a scratch
+// <name> is a guard set (eval/guard-<name>.jsonl: dev, heldout, heldout-v2 to heldout-v6, git-dev, shell-dev, design-notes-heldout)
+// or an instruction-file set (files-dev, files-heldout, files-heldout-v2 to -v5: eval/guard-files-<set>.jsonl). Each project becomes a scratch
 // git repository as in scripts/eval-guard.mjs and scripts/eval-guard-files.mjs: a guard set's rules as verified
 // [constraint] lines of JEVMEM.md, an instruction-file set's files with `jevmem init` (guard.files on) and its `jevmem`
 // lines. Each call goes through evaluateGuard with no key (jev: null) and the shipped settings.

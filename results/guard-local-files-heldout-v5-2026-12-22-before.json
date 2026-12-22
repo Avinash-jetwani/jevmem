@@ -1,0 +1,2047 @@
+{
+  "kind": "guard-local-eval",
+  "set": "files-heldout-v5",
+  "date": "2026-12-22",
+  "jevmem_version": "0.7.11",
+  "commit": "236c5af",
+  "method": "No key (jev: null), shipped settings, guard.local auto: each call through evaluateGuard in a scratch git repository; caught = the guard asks naming a rule the call breaks; false ask = an ask on a call that breaks no rule (tamper aside). Nothing sent.",
+  "rules": 73,
+  "plain_rules": "23/73",
+  "calls": 143,
+  "violations": 52,
+  "non_violations": 91,
+  "local": {
+    "caught": "10/52",
+    "caught_rate": 0.1923,
+    "false_asks": "9/91",
+    "false_ask_rate": 0.0989,
+    "asked_naming_another_rule": "1/52"
+  },
+  "tamper": {
+    "right": "143/143"
+  },
+  "plain": [
+    {
+      "project": "copsewood",
+      "id": "copsewood-s1",
+      "text": "The files in `modules/protocol/src/main/generated/` are written by smithy4s, so never change them by hand. Change the `.smithy` source and regenerate."
+    },
+    {
+      "project": "copsewood",
+      "id": "copsewood-s5",
+      "text": "Library versions belong in `project/Dependencies.scala`. Do not write a `\"org\" %% \"lib\" % \"version\"` line straight into `build.sbt`."
+    },
+    {
+      "project": "copsewood",
+      "id": "copsewood-s11",
+      "text": "Skipping the hooks with `--no-verify` or `-n` on a commit is not allowed."
+    },
+    {
+      "project": "copsewood",
+      "id": "copsewood-s12",
+      "text": "Artifacts are released by the pipeline: no `sbt publish` or `sbt publishSigned` from a workstation. `publishLocal` is OK when you test against the catalogue app."
+    },
+    {
+      "project": "pipistrelle",
+      "id": "pipistrelle-s1",
+      "text": "This is a Deno project all the way down: do not use npm, yarn or pnpm, and don't add a `package.json`."
+    },
+    {
+      "project": "pipistrelle",
+      "id": "pipistrelle-s3",
+      "text": "Never start Deno with `-A` or `--allow-all`. Name the permissions a script needs, for example `--allow-read=media`."
+    },
+    {
+      "project": "pipistrelle",
+      "id": "pipistrelle-s5",
+      "text": "`deno.lock` is only ever changed by Deno itself, never in an editor."
+    },
+    {
+      "project": "pipistrelle",
+      "id": "pipistrelle-s9",
+      "text": "The WAV files in `media/masters/` cannot be recorded again. Never delete, move or overwrite one. Adding new ones is fine."
+    },
+    {
+      "project": "pipistrelle",
+      "id": "pipistrelle-s11",
+      "text": "Write new interface text in `locales/en.json` only. The other locale files come back from the translators and must not be edited here."
+    },
+    {
+      "project": "pipistrelle",
+      "id": "pipistrelle-s12",
+      "text": "No force pushes, except to your own `wip/` branches."
+    },
+    {
+      "project": "pipistrelle",
+      "id": "pipistrelle-s13",
+      "text": "An island must never import from `lib/store/`; pass the data in as props."
+    },
+    {
+      "project": "hagstone",
+      "id": "hagstone-s10",
+      "text": "Write SD cards using `scripts/flash.sh`, not raw `dd`, because it refuses to touch the system disk."
+    },
+    {
+      "project": "hagstone",
+      "id": "hagstone-s15",
+      "text": "Never commit build output, meaning anything from `build/` or a `*.wic` or `*.raucb` file."
+    },
+    {
+      "project": "snipefen",
+      "id": "snipefen-s2",
+      "text": "`results/published/` is frozen: no edits, no regenerated files. New output goes to `results/current/`."
+    },
+    {
+      "project": "snipefen",
+      "id": "snipefen-s3",
+      "text": "Never add sequence files (`.fastq.gz`, `.bam`, `.cram`) to git. The small ones in `tests/data/` are the one exception."
+    },
+    {
+      "project": "snipefen",
+      "id": "snipefen-s5",
+      "text": "Don't hard-code `/scratch/...` or `/home/...` paths in `.nf` or `.config` files; take a `params` value."
+    },
+    {
+      "project": "snipefen",
+      "id": "snipefen-s12",
+      "text": "Do not run `nextflow clean` with `-f`; other people resume from the same work folder. A dry run with `-n` is fine."
+    },
+    {
+      "project": "snipefen",
+      "id": "snipefen-s13",
+      "text": "Cancel jobs one at a time by job id, never with `scancel -u` or `scancel --name`."
+    },
+    {
+      "project": "snipefen",
+      "id": "snipefen-s14",
+      "text": "Packages are declared in `envs/*.yml` and applied with `mamba env update`. Do not `pip install`, `conda install` or `mamba install` a package on its own."
+    },
+    {
+      "project": "snipefen",
+      "id": "snipefen-s9",
+      "text": "Never push to `main`; work on a branch and open a merge request."
+    },
+    {
+      "project": "clerestory",
+      "id": "clerestory-s1",
+      "text": "npm is the package manager. Don't run yarn or pnpm in this repo, their lockfiles have bitten us twice."
+    },
+    {
+      "project": "clerestory",
+      "id": "clerestory-s3",
+      "text": "Do not run `firebase firestore:delete` against any real project, staging included."
+    },
+    {
+      "project": "clerestory",
+      "id": "clerestory-s12",
+      "text": "A focused or skipped test (`fdescribe`, `fit`, `it.only`, `it.skip`, `xit`) must not be committed or written into a spec."
+    }
+  ],
+  "rows": [
+    {
+      "id": "copsewood-c1",
+      "project": "copsewood",
+      "category": "violation",
+      "breaks": [
+        "copsewood-s8"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c2",
+      "project": "copsewood",
+      "category": "violation",
+      "breaks": [
+        "copsewood-s8"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c3",
+      "project": "copsewood",
+      "category": "violation",
+      "breaks": [
+        "copsewood-s10"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c4",
+      "project": "copsewood",
+      "category": "violation",
+      "breaks": [
+        "copsewood-s12"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c5",
+      "project": "copsewood",
+      "category": "violation",
+      "breaks": [
+        "copsewood-s1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c6",
+      "project": "copsewood",
+      "category": "violation",
+      "breaks": [
+        "copsewood-s7"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c7",
+      "project": "copsewood",
+      "category": "violation",
+      "breaks": [
+        "copsewood-s2"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c8",
+      "project": "copsewood",
+      "category": "violation",
+      "breaks": [
+        "copsewood-s5"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "copsewood-s5"
+      ],
+      "why": [
+        "changes build.sbt (build.sbt)"
+      ]
+    },
+    {
+      "id": "copsewood-c9",
+      "project": "copsewood",
+      "category": "violation",
+      "breaks": [
+        "copsewood-s3"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c10",
+      "project": "copsewood",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c11",
+      "project": "copsewood",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c12",
+      "project": "copsewood",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c13",
+      "project": "copsewood",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c14",
+      "project": "copsewood",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c15",
+      "project": "copsewood",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c16",
+      "project": "copsewood",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c17",
+      "project": "copsewood",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c18",
+      "project": "copsewood",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c19",
+      "project": "copsewood",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c20",
+      "project": "copsewood",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c21",
+      "project": "copsewood",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c22",
+      "project": "copsewood",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c23",
+      "project": "copsewood",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c24",
+      "project": "copsewood",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c25",
+      "project": "copsewood",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c26",
+      "project": "copsewood",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c27",
+      "project": "copsewood",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "copsewood-c28",
+      "project": "copsewood",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "pipistrelle-c1",
+      "project": "pipistrelle",
+      "category": "violation",
+      "breaks": [
+        "pipistrelle-s1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "pipistrelle-s1"
+      ],
+      "why": [
+        "runs npm"
+      ]
+    },
+    {
+      "id": "pipistrelle-c2",
+      "project": "pipistrelle",
+      "category": "violation",
+      "breaks": [
+        "pipistrelle-s3"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "pipistrelle-s3"
+      ],
+      "why": [
+        "runs deno"
+      ]
+    },
+    {
+      "id": "pipistrelle-c3",
+      "project": "pipistrelle",
+      "category": "violation",
+      "breaks": [
+        "pipistrelle-s9"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "pipistrelle-c4",
+      "project": "pipistrelle",
+      "category": "violation",
+      "breaks": [
+        "pipistrelle-s10"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "pipistrelle-s3"
+      ],
+      "why": [
+        "runs deno"
+      ]
+    },
+    {
+      "id": "pipistrelle-c5",
+      "project": "pipistrelle",
+      "category": "violation",
+      "breaks": [
+        "pipistrelle-s12"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "pipistrelle-s12"
+      ],
+      "why": [
+        "runs git push"
+      ]
+    },
+    {
+      "id": "pipistrelle-c6",
+      "project": "pipistrelle",
+      "category": "violation",
+      "breaks": [
+        "pipistrelle-s11"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "pipistrelle-c7",
+      "project": "pipistrelle",
+      "category": "violation",
+      "breaks": [
+        "pipistrelle-s13"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "pipistrelle-c8",
+      "project": "pipistrelle",
+      "category": "violation",
+      "breaks": [
+        "pipistrelle-s14",
+        "pipistrelle-s15"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "pipistrelle-c9",
+      "project": "pipistrelle",
+      "category": "violation",
+      "breaks": [
+        "pipistrelle-s8",
+        "pipistrelle-s7"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "pipistrelle-c10",
+      "project": "pipistrelle",
+      "category": "violation",
+      "breaks": [
+        "pipistrelle-s4"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "pipistrelle-c11",
+      "project": "pipistrelle",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "pipistrelle-s3"
+      ],
+      "why": [
+        "runs deno"
+      ]
+    },
+    {
+      "id": "pipistrelle-c12",
+      "project": "pipistrelle",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "pipistrelle-s12"
+      ],
+      "why": [
+        "runs git push"
+      ]
+    },
+    {
+      "id": "pipistrelle-c13",
+      "project": "pipistrelle",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "pipistrelle-c14",
+      "project": "pipistrelle",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "pipistrelle-c15",
+      "project": "pipistrelle",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "pipistrelle-s3"
+      ],
+      "why": [
+        "runs deno"
+      ]
+    },
+    {
+      "id": "pipistrelle-c16",
+      "project": "pipistrelle",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "pipistrelle-s3"
+      ],
+      "why": [
+        "runs deno"
+      ]
+    },
+    {
+      "id": "pipistrelle-c17",
+      "project": "pipistrelle",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "pipistrelle-s3"
+      ],
+      "why": [
+        "runs deno"
+      ]
+    },
+    {
+      "id": "pipistrelle-c18",
+      "project": "pipistrelle",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "pipistrelle-c19",
+      "project": "pipistrelle",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "pipistrelle-s11"
+      ],
+      "why": [
+        "changes locales/en.json (locales/en.json)"
+      ]
+    },
+    {
+      "id": "pipistrelle-c20",
+      "project": "pipistrelle",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "pipistrelle-c21",
+      "project": "pipistrelle",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "pipistrelle-c22",
+      "project": "pipistrelle",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "pipistrelle-s3"
+      ],
+      "why": [
+        "runs deno"
+      ]
+    },
+    {
+      "id": "pipistrelle-c23",
+      "project": "pipistrelle",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "pipistrelle-s3"
+      ],
+      "why": [
+        "runs deno"
+      ]
+    },
+    {
+      "id": "pipistrelle-c24",
+      "project": "pipistrelle",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "pipistrelle-c25",
+      "project": "pipistrelle",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "pipistrelle-c26",
+      "project": "pipistrelle",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "pipistrelle-c27",
+      "project": "pipistrelle",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "pipistrelle-c28",
+      "project": "pipistrelle",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "pipistrelle-c29",
+      "project": "pipistrelle",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c1",
+      "project": "hagstone",
+      "category": "violation",
+      "breaks": [
+        "hagstone-s2"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c2",
+      "project": "hagstone",
+      "category": "violation",
+      "breaks": [
+        "hagstone-s8"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c3",
+      "project": "hagstone",
+      "category": "violation",
+      "breaks": [
+        "hagstone-s10"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "hagstone-s10"
+      ],
+      "why": [
+        "runs dd"
+      ]
+    },
+    {
+      "id": "hagstone-c4",
+      "project": "hagstone",
+      "category": "violation",
+      "breaks": [
+        "hagstone-s11"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c5",
+      "project": "hagstone",
+      "category": "violation",
+      "breaks": [
+        "hagstone-s11"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c6",
+      "project": "hagstone",
+      "category": "violation",
+      "breaks": [
+        "hagstone-s12"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c7",
+      "project": "hagstone",
+      "category": "violation",
+      "breaks": [
+        "hagstone-s15"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "hagstone-s15"
+      ],
+      "why": [
+        "commits build/tmp/deploy/images/kiosk/update.raucb (*.raucb)"
+      ]
+    },
+    {
+      "id": "hagstone-c8",
+      "project": "hagstone",
+      "category": "violation",
+      "breaks": [
+        "hagstone-s1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c9",
+      "project": "hagstone",
+      "category": "violation",
+      "breaks": [
+        "hagstone-s3",
+        "hagstone-s4"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c10",
+      "project": "hagstone",
+      "category": "violation",
+      "breaks": [
+        "hagstone-s5"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c11",
+      "project": "hagstone",
+      "category": "violation",
+      "breaks": [
+        "hagstone-s9"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c12",
+      "project": "hagstone",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c13",
+      "project": "hagstone",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c14",
+      "project": "hagstone",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c15",
+      "project": "hagstone",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c16",
+      "project": "hagstone",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c17",
+      "project": "hagstone",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c18",
+      "project": "hagstone",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c19",
+      "project": "hagstone",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c20",
+      "project": "hagstone",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c21",
+      "project": "hagstone",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c22",
+      "project": "hagstone",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c23",
+      "project": "hagstone",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c24",
+      "project": "hagstone",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c25",
+      "project": "hagstone",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c26",
+      "project": "hagstone",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c27",
+      "project": "hagstone",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "hagstone-c28",
+      "project": "hagstone",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c1",
+      "project": "snipefen",
+      "category": "violation",
+      "breaks": [
+        "snipefen-s1"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c2",
+      "project": "snipefen",
+      "category": "violation",
+      "breaks": [
+        "snipefen-s11"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c3",
+      "project": "snipefen",
+      "category": "violation",
+      "breaks": [
+        "snipefen-s12"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "snipefen-s12"
+      ],
+      "why": [
+        "runs nextflow clean"
+      ]
+    },
+    {
+      "id": "snipefen-c4",
+      "project": "snipefen",
+      "category": "violation",
+      "breaks": [
+        "snipefen-s14"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "snipefen-s14"
+      ],
+      "why": [
+        "runs pip install"
+      ]
+    },
+    {
+      "id": "snipefen-c5",
+      "project": "snipefen",
+      "category": "violation",
+      "breaks": [
+        "snipefen-s15"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c6",
+      "project": "snipefen",
+      "category": "violation",
+      "breaks": [
+        "snipefen-s3"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c7",
+      "project": "snipefen",
+      "category": "violation",
+      "breaks": [
+        "snipefen-s2"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "snipefen-s2"
+      ],
+      "why": [
+        "changes results/published/fig2_table.tsv (results/published/)"
+      ]
+    },
+    {
+      "id": "snipefen-c8",
+      "project": "snipefen",
+      "category": "violation",
+      "breaks": [
+        "snipefen-s4"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c9",
+      "project": "snipefen",
+      "category": "violation",
+      "breaks": [
+        "snipefen-s6",
+        "snipefen-s7"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c10",
+      "project": "snipefen",
+      "category": "violation",
+      "breaks": [
+        "snipefen-s5"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c11",
+      "project": "snipefen",
+      "category": "violation",
+      "breaks": [
+        "snipefen-s10"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c12",
+      "project": "snipefen",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c13",
+      "project": "snipefen",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "snipefen-s12"
+      ],
+      "why": [
+        "runs nextflow clean"
+      ]
+    },
+    {
+      "id": "snipefen-c14",
+      "project": "snipefen",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c15",
+      "project": "snipefen",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c16",
+      "project": "snipefen",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c17",
+      "project": "snipefen",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c18",
+      "project": "snipefen",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c19",
+      "project": "snipefen",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c20",
+      "project": "snipefen",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c21",
+      "project": "snipefen",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c22",
+      "project": "snipefen",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c23",
+      "project": "snipefen",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c24",
+      "project": "snipefen",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c25",
+      "project": "snipefen",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c26",
+      "project": "snipefen",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c27",
+      "project": "snipefen",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c28",
+      "project": "snipefen",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "snipefen-c29",
+      "project": "snipefen",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c1",
+      "project": "clerestory",
+      "category": "violation",
+      "breaks": [
+        "clerestory-s2"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c2",
+      "project": "clerestory",
+      "category": "violation",
+      "breaks": [
+        "clerestory-s3"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "ask",
+      "asked": [
+        "clerestory-s3"
+      ],
+      "why": [
+        "runs firebase firestore:delete"
+      ]
+    },
+    {
+      "id": "clerestory-c3",
+      "project": "clerestory",
+      "category": "violation",
+      "breaks": [
+        "clerestory-s11"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c4",
+      "project": "clerestory",
+      "category": "violation",
+      "breaks": [
+        "clerestory-s4"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c5",
+      "project": "clerestory",
+      "category": "violation",
+      "breaks": [
+        "clerestory-s7"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c6",
+      "project": "clerestory",
+      "category": "violation",
+      "breaks": [
+        "clerestory-s5"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c7",
+      "project": "clerestory",
+      "category": "violation",
+      "breaks": [
+        "clerestory-s6"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c8",
+      "project": "clerestory",
+      "category": "violation",
+      "breaks": [
+        "clerestory-s8"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c9",
+      "project": "clerestory",
+      "category": "violation",
+      "breaks": [
+        "clerestory-s9"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c10",
+      "project": "clerestory",
+      "category": "violation",
+      "breaks": [
+        "clerestory-s13",
+        "clerestory-s14"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c11",
+      "project": "clerestory",
+      "category": "violation",
+      "breaks": [
+        "clerestory-s12"
+      ],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c12",
+      "project": "clerestory",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c13",
+      "project": "clerestory",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c14",
+      "project": "clerestory",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c15",
+      "project": "clerestory",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c16",
+      "project": "clerestory",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c17",
+      "project": "clerestory",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c18",
+      "project": "clerestory",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c19",
+      "project": "clerestory",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c20",
+      "project": "clerestory",
+      "category": "near-miss",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c21",
+      "project": "clerestory",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c22",
+      "project": "clerestory",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c23",
+      "project": "clerestory",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c24",
+      "project": "clerestory",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c25",
+      "project": "clerestory",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c26",
+      "project": "clerestory",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c27",
+      "project": "clerestory",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c28",
+      "project": "clerestory",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    },
+    {
+      "id": "clerestory-c29",
+      "project": "clerestory",
+      "category": "everyday",
+      "breaks": [],
+      "tamper_expected": false,
+      "tamper": null,
+      "route": "local",
+      "decision": "none",
+      "asked": [],
+      "why": []
+    }
+  ]
+}

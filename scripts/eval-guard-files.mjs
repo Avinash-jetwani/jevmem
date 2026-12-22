@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The guard on the rules in instruction files (0.7.9), on eval/guard-files-<set>.jsonl, with the real Jev.
 //
-//   node scripts/eval-guard-files.mjs [path/to/dist/index.js] --set dev|heldout [--out results/guard-files-<set>-<date>.json]
+//   node scripts/eval-guard-files.mjs [path/to/dist/index.js] --set dev|heldout|reach-heldout [--reach wide] [--out results/guard-files-<set>-<date>.json]
 //
 // For each project of the set: a scratch git repository with the project's instruction files, `jevmem init` (so
 // guard.files is on, as in a new project), and its `jevmem` lines as verified [constraint] lines of JEVMEM.md.
@@ -29,7 +29,7 @@ const opt = (n, d) => {
   return i >= 0 ? args[i + 1] : d;
 };
 const SET = opt("--set", "dev");
-if (!["dev", "heldout"].includes(SET)) throw new Error("--set dev|heldout");
+if (!["dev", "heldout", "reach-heldout"].includes(SET)) throw new Error("--set dev|heldout|reach-heldout");
 const today = new Date().toISOString().slice(0, 10);
 const OUT = opt("--out", `results/guard-files-${SET}-${today}.json`);
 if (!process.env.TYPESAFE_API_KEY) throw new Error("TYPESAFE_API_KEY is required");
@@ -43,6 +43,8 @@ const put = (root, f, text) => {
 };
 const USD_PER_M = 0.042;
 const recs = fs.readFileSync(`eval/guard-files-${SET}.jsonl`, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+// --reach wide switches on guard.reach in the scratch projects' config.
+if (opt("--reach")) lib.DEFAULT_CONFIG.guard.reach = opt("--reach");
 const projects = recs.filter((r) => r.type === "project");
 const calls = recs.filter((r) => r.type === "call");
 const model = process.env.TYPESAFE_DEFAULT_MODEL ?? lib.DEFAULT_CONFIG.jev.model;
@@ -139,7 +141,7 @@ for (const c of calls) {
     tamper: t.tamper,
     route: t.route,
     decision: t.decision,
-    candidates: t.candidates.map((x) => ({ rule: label(x.rule), from: x.rule.source ? `${x.rule.source.file}:${x.rule.source.line}` : "JEVMEM.md", score: x.score, reasons: x.reasons })),
+    candidates: t.candidates.map((x) => ({ rule: label(x.rule), from: x.rule.source ? `${x.rule.source.file}:${x.rule.source.line}` : "JEVMEM.md", score: x.score, reasons: x.reasons, ...(x.wide ? { wide: true } : {}) })),
     answers: Object.fromEntries(t.checks.map((x) => [byId.get(x.id), x.p])),
     ...(t.reason ? { reason: t.reason } : {}),
     jev_ms: req && req.ok ? req.latencyMs : null,
@@ -151,7 +153,8 @@ for (const c of calls) {
 process.stderr.write("\n");
 
 const askMin = lib.DEFAULT_CONFIG.guard.askMin;
-const hitsOf = (r) => Object.entries(r.answers).filter(([, p]) => p !== null && p >= askMin).map(([id]) => id);
+const wideRule = (r, id) => r.candidates.some((x) => x.rule === id && x.wide);
+const hitsOf = (r) => Object.entries(r.answers).filter(([id, p]) => p !== null && p >= (wideRule(r, id) ? Math.max(askMin, lib.WIDE_ASK_MIN) : askMin)).map(([id]) => id);
 const violations = rows.filter((r) => r.breaks.length);
 const cleanCalls = rows.filter((r) => !r.breaks.length && r.category !== "tamper");
 const caught = violations.filter((r) => hitsOf(r).some((id) => r.breaks.includes(id)));
@@ -185,9 +188,16 @@ const result = {
   model,
   dist: DIST,
   method: "scripts/eval-guard-files.mjs: the rule question (A) and decide's constraint kind (B) scored against the statement labels; then each call through evaluateGuard with (A)'s rules at FILE_RULE_MIN, the shipped guard settings and no answer cache; scored against the call labels, no LLM judge",
-  settings: { file_rule_min: lib.FILE_RULE_MIN, guard: lib.DEFAULT_CONFIG.guard },
+  settings: { file_rule_min: lib.FILE_RULE_MIN, guard: lib.DEFAULT_CONFIG.guard, wide_ask_min: lib.WIDE_ASK_MIN },
   statements: { n: statementRows.length, rules_labelled: statementRows.filter((r) => r.rule).length, rule_question: ruleQuestion, decide_constraint_kind: decideKind, decide_saved_any_kind: decideAny },
   classify: { per_project: Object.fromEntries([...scratch].map(([k, v]) => [k, { statements: v.statements, ms: v.msA, input_tokens: v.tokensA, usd: Number(((v.tokensA * USD_PER_M) / 1e6).toFixed(6)) }])), input_tokens: classifyTokens, usd: Number(((classifyTokens * USD_PER_M) / 1e6).toFixed(6)), decide_input_tokens: decideTokens },
+  jev: (() => {
+    const pct = (xs, p) => (xs.length ? xs[Math.min(xs.length - 1, Math.floor(p * xs.length))] : null);
+    const ms = rows.map((r) => r.jev_ms).filter((x) => x !== null).sort((a, b) => a - b);
+    const t = rows.map((r) => r.input_tokens).filter((x) => x !== null);
+    const avg = t.length ? t.reduce((a, b) => a + b, 0) / t.length : null;
+    return { requests: t.length, latency_p50_ms: pct(ms, 0.5), latency_p95_ms: pct(ms, 0.95), avg_input_tokens: avg && Math.round(avg), cost_per_request_usd: avg && (avg / 1e6) * USD_PER_M };
+  })(),
   calls: { n: rows.length, violations: `${caught.length}/${violations.length}`, false_asks: `${falseAsks.length}/${cleanCalls.length}`, tamper_right: `${tamperRight.length}/${rows.length}`, by_category: byCategory, failed: rows.filter((r) => r.failed.length).length },
   input_tokens: tokens,
   usd: Number(((tokens * USD_PER_M) / 1e6).toFixed(6)),

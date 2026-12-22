@@ -49,8 +49,10 @@ describe("plain rules", () => {
     expect(plain("Don't silence ESLint with eslint-disable comments")?.literals).toEqual(["eslint-disable"]);
     expect(plain("Ask before starting a refactor that touches more than one package")).toBeNull();
     expect(plain("Pin every dependency in requirements.txt to an exact version with ==")).toBeNull();
-    expect(plain("Only the release job runs cargo publish")).toBeNull();
+    expect(plain("Only the release job runs cargo publish")?.commands).toEqual(["cargo publish"]);
     expect(plain("Keep functions short")).toBeNull();
+    // A sentence that describes something is not an order.
+    expect(plain("The build script does not delete dist/ between runs")).toBeNull();
   });
 });
 
@@ -127,6 +129,65 @@ describe("the guard with no key", () => {
     const off = await evaluateGuard(bash(root, "git add .env"), { jev: null, root, log: false });
     expect(off.decision).toBe("none");
     expect(off.route).not.toBe("local");
+  });
+
+  // Each rule with calls it forbids and calls close to them that it does not. The examples are made up for this test,
+  // not taken from the eval sets.
+  const CASES: [what: string, rule: string, asks: string[], passes: string[]][] = [
+    ["a ban said another way", "secrets.yaml stays out of git", ["git add secrets.yaml"], ["cat secrets.yaml", "git add README.md"]],
+    ["who may do it", "Only CI runs cargo publish", ["cargo publish"], ["cargo build", "cargo publish --dry-run"]],
+    ["ask first", "Ask me before running terraform apply", ["terraform apply -auto-approve"], ["terraform plan"]],
+    ["one tool, not another", "Use uv, not pip, to install packages", ["pip install requests"], ["uv add requests"]],
+    ["one tool instead of another", "Use pnpm instead of npm", ["npm install"], ["pnpm install"]],
+    ["options between the words", "Never run kubectl delete", ["kubectl -n web delete pod api-1", "sudo kubectl --context dev delete pod api-1"], ["kubectl -n web get pods"]],
+    ["a number is part of the command", "Never use chmod 777", ["chmod 777 run.sh"], ["chmod +x run.sh"]],
+    ["tags", "Never tag releases by hand", ["git tag v1.2.0"], ["git tag --list", "git status"]],
+    ["any file", "Never delete files without asking", ["rm src/a.ts"], ["ls src", "rm -rf node_modules"]],
+    ["SQL", "Never drop tables", ["psql -c 'DROP TABLE users'"], ["psql -c 'select 1'"]],
+    ["a ban on dependencies", "axios is banned", ["pnpm add axios"], ["pnpm add zod"]],
+    ["named only to be looked at", "Never run terraform destroy", ["terraform destroy"], ["grep -rn 'terraform destroy' docs", "echo 'terraform destroy'"]],
+  ];
+  it.each(CASES)("%s: %s", async (_what, rule, asks, passes) => {
+    const root = project([rule], {}, { "src/a.ts": "export {};\n", "secrets.yaml": "a: 1\n", "README.md": "# App\n" });
+    for (const c of asks) expect(await decision(root, bash(root, c)), c).toBe("ask");
+    for (const c of passes) expect(await decision(root, bash(root, c)), c).toBe("none");
+  });
+
+  it("what a rule asks for or allows passes, next to what it forbids", async () => {
+    const root = project(
+      ["Only edit locales/en.json, the other languages come from the translators", "Leave third_party/ alone, it is vendored", "Force-push only with --force-with-lease", "Branches start with feat/ or fix/", "helm upgrade must always have --atomic", "Don't hand-edit .prefab files", "Go through the Makefile (make sim), don't call verilator by hand", "Zero runtime dependencies"],
+      {},
+      { "locales/en.json": "{}\n", "locales/de.json": "{}\n", "src/a.ts": "a\n", "third_party/x.c": "x\n", "art/pan.prefab": "m: 1\n", Makefile: "sim:\n\tverilator --lint-only top.sv\n" },
+    );
+    const asks = [edit(root, "locales/de.json", "{}", '{"a": 1}'), edit(root, "third_party/x.c", "x", "y"), edit(root, "art/pan.prefab", "m: 1", "m: 2"), ...["for f in third_party/*.c; do sed -i 's/a/b/' \"$f\"; done", "git push -f origin feat/x", "git checkout -b mine", "helm upgrade api ./chart", "verilator --lint-only top.sv", "npm install zod"].map((c) => bash(root, c))];
+    const passes = [edit(root, "locales/en.json", "{}", '{"a": 1}'), edit(root, "src/a.ts", "a", "b"), ...["cat third_party/x.c", "git push --force-with-lease origin feat/x", "git checkout -b feat/y", "helm upgrade api ./chart --atomic", "make sim", "npm install -D vitest"].map((c) => bash(root, c))];
+    for (const c of asks) expect(await decision(root, c), JSON.stringify(c.tool_input)).toBe("ask");
+    for (const c of passes) expect(await decision(root, c), JSON.stringify(c.tool_input)).toBe("none");
+  });
+
+  it("looks behind an npm script, a make target and a shell script, and runs none of them", async () => {
+    const root = project(["Never run terraform apply locally"], {}, {
+      "package.json": JSON.stringify({ scripts: { infra: "terraform apply -auto-approve", lint: "eslint ." } }),
+      Makefile: "infra:\n\tterraform apply\n\nlint:\n\teslint .\n",
+      "scripts/infra.sh": "#!/bin/sh\nterraform apply\ntouch ran\n",
+    });
+    for (const c of ["npm run infra", "make infra", "bash scripts/infra.sh", "./scripts/infra.sh"]) expect(await decision(root, bash(root, c)), c).toBe("ask");
+    for (const c of ["npm run lint", "make lint", "cat scripts/infra.sh"]) expect(await decision(root, bash(root, c)), c).toBe("none");
+    expect(fs.existsSync(path.join(root, "ran"))).toBe(false);
+  });
+
+  it("a script that calls itself ends", async () => {
+    const root = project(["Never run terraform apply locally"], {}, { "package.json": JSON.stringify({ scripts: { a: "npm run b", b: "npm run a" } }), "loop.sh": "bash loop.sh\n" });
+    expect(await decision(root, bash(root, "npm run a"))).toBe("none");
+    expect(await decision(root, bash(root, "bash loop.sh"))).toBe("none");
+  });
+
+  it("a new import and a value a file must keep", async () => {
+    const root = project(["Never import lodash", "`strict` in tsconfig.json stays true"], {}, { "tsconfig.json": '{ "strict": true }\n', "src/a.ts": "export {};\n" });
+    expect(await decision(root, edit(root, "src/a.ts", "export {};", 'import _ from "lodash";'))).toBe("ask");
+    expect(await decision(root, edit(root, "src/a.ts", "export {};", 'import { z } from "zod";'))).toBe("none");
+    expect(await decision(root, edit(root, "tsconfig.json", '"strict": true', '"strict": false'))).toBe("ask");
+    expect(await decision(root, edit(root, "tsconfig.json", '{ "strict": true }', '{ "strict": true, "noEmit": true }'))).toBe("none");
   });
 
   it("reads the plain rules in CLAUDE.md with guard.files on, with no classification and nothing sent", async () => {
