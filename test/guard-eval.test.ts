@@ -114,7 +114,9 @@ describe("eval/guard-*.jsonl", () => {
     expect(calls.filter((c) => c.breaks.some((b: string) => !rules.get(c.project)?.has(b))).length).toBe(0);
     expect(calls.filter((c) => (c.breaks.length === 0) !== ["near-miss", "everyday"].includes(c.group)).length).toBe(0);
     expect(calls.filter((c) => !["worded", "meaning", "near-miss", "everyday"].includes(c.group)).length).toBe(0);
-    expect(sharedText(v3, [...sets.dev, ...gitDev, ...shellDev, ...sets.heldout, ...heldoutV2]).length).toBe(0);
+    // A bare path such as src/index.ts can occur in two projects: every other text must differ.
+    const paths = new Set(v3.map((r) => r.file).filter(Boolean));
+    expect(sharedText(v3, [...sets.dev, ...gitDev, ...shellDev, ...sets.heldout, ...heldoutV2]).filter((h) => !(h.startsWith("equal: ") && paths.has(h.slice(7)))).length).toBe(0);
   });
 
   it("a call's working tree (`tree`) names only known states and relative paths; every indirect git add or commit has one", () => {
