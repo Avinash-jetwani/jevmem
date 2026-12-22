@@ -35,13 +35,13 @@ import { gateLines, planGate, settleGate } from "./guard.js";
 import { actionSummary, recordGuardCall, shorten, type GuardLogEntry, type GuardRoute } from "./guardlog.js";
 import { appendLog, type JevCaller } from "./jev.js";
 import { actionFeatures, DEFAULT_MATCH, globToRegExp, matchRules, ruleFeatures, ruleNamesCommittedFiles, snippetAround, type Candidate, type GuardAction, type GuardTool, type IndexedRule, type MatchOptions } from "./prefilter.js";
-import { commandOf, condenseHeredocs, expandPath, readCommandLine, shellGlobRegExp, withDirs, type SimpleCommand } from "./shell.js";
+import { commandOf, condenseHeredocs, expandPath, readCommandLine, shellGlobRegExp, SHELLS, withDirs, type SimpleCommand } from "./shell.js";
 import { isVerified, lineSha, readProvenance } from "./provenance.js";
 import { fileRulesFile, fileRuleStates, fileRulesOn, instructionFilePaths, instructionStatements, sourceLabel, type FileRuleState } from "./filerules.js";
 import { splitStatements } from "./import.js";
 import { parseMemoryFile } from "./memfile.js";
 import { scrubSecrets } from "./scrub.js";
-import { localMatch, plainRule, type CallFacts, type Effect, type GitRun } from "./localrules.js";
+import { localMatch, normalRun, plainRule, type CallFacts, type Effect } from "./localrules.js";
 import { DEFAULT_CONFIG, GUARD_MODES, type GuardMode, type JevmemConfig, type Memory } from "./types.js";
 
 /** Bumped when the guard's question changes, so cached answers from an older wording are asked again. */
@@ -831,60 +831,180 @@ export function tamperCheck(root: string, cfg: JevmemConfig, action: GuardAction
 // The no-key check: what a call does, for plain rules (src/localrules.ts)
 
 const DELETES = new Set(["rm", "unlink", "rmdir", "shred"]);
+/** Commands that put a file's content on the screen (for rules that forbid printing one). */
+const PRINTS = new Set(["cat", "less", "more", "head", "tail", "bat", "batcat", "nl", "tac", "strings", "xxd", "od", "hexdump", "base64", "view", "zcat", "grep", "egrep", "rg", "awk", "gawk", "sed", "cut", "jq"]);
+/** Formatters and fixers, which write the files they name only with one of these flags (none: always). */
+const FIXERS: Record<string, string[]> = { prettier: ["--write", "-w"], eslint: ["--fix"], biome: ["--write", "--apply"], ruff: ["format", "--fix"], black: [], isort: [], gofmt: ["-w"], goimports: ["-w"], rustfmt: [], rubocop: ["-a", "-A", "--autocorrect"], stylelint: ["--fix"] };
+/** Commands known to write the files `touchesOf` gives for them. */
+const WRITERS = new Set(["tee", "cp", "install", "rsync", "ln", "mv", "rm", "unlink", "rmdir", "shred", "sed", "perl", "awk", "gawk", "sort", "uniq", "truncate", "touch", "dd", "find", "tree", "chmod", "chown", "ed", "patch"]);
+/** How much of a script, a Makefile or a file about to be overwritten the no-key check reads. */
+const LOCAL_READ_BYTES = 256 * 1024;
+
+function readSmall(file: string): string | null {
+  try {
+    const st = fs.statSync(file);
+    return st.isFile() && st.size <= LOCAL_READ_BYTES ? fs.readFileSync(file, "utf8") : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The branch a folder is on, from .git/HEAD (a worktree's .git file followed), or null. No git process is started. */
+function branchOf(dir: string): string | null {
+  for (let d = path.resolve(dir), i = 0; i < 40; i++) {
+    const dot = path.join(d, ".git");
+    const link = readSmall(dot);
+    const head = readSmall(link ? path.join(path.resolve(d, /^gitdir:\s*(.+)$/m.exec(link)?.[1] ?? ".git"), "HEAD") : path.join(dot, "HEAD"));
+    if (head !== null) return /^ref: refs\/heads\/(.+)$/m.exec(head)?.[1]?.trim() ?? null;
+    const up = path.dirname(d);
+    if (up === d) return null;
+    d = up;
+  }
+  return null;
+}
 
 /**
- * What a call deletes, changes or commits, with paths relative to the project root, and the commands it runs. A Bash
- * command's paths follow `cd`, `pushd`, `git -C` and `~` as the tamper check's do; a folder the guard cannot tell is
- * left out.
+ * The commands behind a command that only names them: an npm script (`yarn release`), a make target, a shell script in
+ * the project. Read from the project's own files, one step at a time (the caller stops after two).
  */
-export function callFacts(action: GuardAction, root: string, features: { commands: string[]; staged?: string[]; message?: string }, opts: { cwd?: string; home?: string } = {}): CallFacts {
-  const effects: Effect[] = [];
-  const rootAbs = path.resolve(root);
-  const rel = (abs: string) => {
-    const r = path.relative(rootAbs, abs).split(path.sep).join("/");
-    return r && !r.startsWith("..") && !path.isAbsolute(r) ? r : abs.split(path.sep).join("/");
+function behind(run: string[], cwd: string, root: string): { text: string; from: string; cwd: string } | null {
+  const [head, ...rest] = normalRun(run);
+  if (!head) return null;
+  const inside = (f: string) => {
+    const r = path.relative(path.resolve(root), f);
+    return !r.startsWith("..") && !path.isAbsolute(r);
   };
+  if (["npm", "pnpm", "yarn", "bun"].includes(head)) {
+    const name = rest.find((x) => !x.startsWith("-"));
+    if (!name) return null;
+    for (const d of new Set([cwd, root])) {
+      const text = readSmall(path.join(d, "package.json"));
+      if (text === null) continue;
+      try {
+        const s = JSON.parse(text)?.scripts?.[name];
+        if (typeof s === "string") return { text: s, from: `package.json's "${name}" script`, cwd: d };
+      } catch {
+        /* not JSON: nothing to read */
+      }
+    }
+    return null;
+  }
+  if (head === "make" || head === "gmake") {
+    const target = rest.find((x) => !x.startsWith("-") && !x.includes("="));
+    const file = ["GNUmakefile", "makefile", "Makefile"].map((f) => readSmall(path.join(cwd, f))).find((t) => t !== null);
+    if (!target || file === undefined || file === null) return null;
+    const lines = file.split("\n");
+    const at = lines.findIndex((l) => new RegExp(`^${target.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*:(?!=)`).test(l));
+    if (at < 0) return null;
+    const recipe: string[] = [];
+    for (let i = at + 1; i < lines.length && (/^\t/.test(lines[i]!) || !lines[i]!.trim()); i++) if (lines[i]!.trim()) recipe.push(lines[i]!.replace(/^\t\s*[@+-]*/, "").replace(/\$\$/g, "$"));
+    return recipe.length ? { text: recipe.join("\n"), from: `make ${target}`, cwd } : null;
+  }
+  const word = SHELLS.has(head) || head === "source" || head === "." ? rest.find((x) => !x.startsWith("-")) : run[0];
+  if (!word || (!word.includes("/") && word === run[0])) return null;
+  const file = path.resolve(cwd, word);
+  if (!inside(file)) return null;
+  const text = readSmall(file);
+  if (text === null || (!/\.(?:sh|bash|zsh)$/.test(file) && !/^#!.*\b(?:ba|z|da|k)?sh\b/.test(text))) return null;
+  return { text, from: path.relative(path.resolve(root), file).split(path.sep).join("/"), cwd };
+}
+
+/**
+ * What a call deletes, changes, prints or commits, with paths relative to the project root, the commands it runs and the
+ * text it writes. A Bash command's paths follow `cd`, `pushd`, `git -C` and `~` as the tamper check's do; a folder the
+ * guard cannot tell is left out. An npm script, a make target or a shell script of the project is read for the commands
+ * it runs.
+ */
+export function callFacts(action: GuardAction, root: string, features: { staged?: string[]; message?: string }, opts: { cwd?: string; home?: string } = {}): CallFacts {
+  const facts: CallFacts = { effects: [], runs: [], git: [], text: action.tool === "Bash" ? (action.command ?? "") : (action.added ?? ""), writes: [], message: features.message ?? null };
+  const rootAbs = path.resolve(root);
   if (action.tool !== "Bash") {
-    const added = action.added ?? "";
     if (action.file) {
       // A Write of a file that is not there yet creates it; any other Edit or Write changes it.
       const abs = path.isAbsolute(action.file) ? action.file : path.join(rootAbs, action.file);
-      effects.push({ path: action.file, kind: action.tool === "Write" && !fs.existsSync(abs) ? "create" : "change" });
+      facts.effects.push({ path: action.file, kind: action.tool === "Write" && !fs.existsSync(abs) ? "create" : "change" });
+      const now = readSmall(abs);
+      facts.writes.push({ path: action.file, added: action.added ?? "", removed: action.tool === "Write" ? (now ?? "") : (action.removed ?? ""), ...(now === null ? {} : { file: now }) });
     }
-    return { effects, commands: features.commands, git: [], dryRun: false, text: added, added };
+    return facts;
   }
-  const commands = new Set(features.commands);
-  const git: GitRun[] = [];
-  let dryRun = false;
-  for (const f of features.staged ?? []) effects.push({ path: f, kind: "commit" });
-  for (const c of withDirs(readCommandLine(action.command ?? ""), opts.cwd ?? root, opts.home, root, (b, p) => path.resolve(b, p))) {
+  for (const f of features.staged ?? []) facts.effects.push({ path: f, kind: "commit" });
+  bashFacts(facts, action.command ?? "", opts.cwd ?? root, rootAbs, opts.home, 0, "", undefined);
+  return facts;
+}
+
+function bashFacts(facts: CallFacts, command: string, cwd: string, root: string, home: string | undefined, depth: number, outer: string, from: string | undefined): void {
+  const { effects, runs, git } = facts;
+  const rel = (abs: string) => {
+    const r = path.relative(root, abs).split(path.sep).join("/");
+    if (r && !r.startsWith("..") && !path.isAbsolute(r)) return r;
+    // Rules write files of the home folder as `~/…`.
+    return (home && abs.startsWith(`${home}${path.sep}`) ? `~${abs.slice(home.length)}` : abs).split(path.sep).join("/");
+  };
+  // Variables set and contexts chosen earlier on the line count for the commands after them.
+  let setting = outer;
+  let branch: string | null | undefined;
+  for (const c of withDirs(readCommandLine(command), cwd, home, root, (b, p) => path.resolve(b, p))) {
     const e = effectiveCommand(c);
-    if (!e) continue;
+    if (!e) {
+      if (c.words.some((w) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(w))) setting += ` ${c.text}`;
+      continue;
+    }
+    if (e.cmd === "export" || (e.cmd === "kubectl" && e.args.includes("use-context")) || (e.cmd === "terraform" && e.args[0] === "workspace") || (e.cmd === "gcloud" && e.args[0] === "config")) setting += ` ${c.text}`;
     // Runners that run the command after them: `bundle exec fastlane release`, `uv run alembic upgrade`, `poetry run …`.
-    let w = [e.cmd, ...e.args];
-    for (let i = 0; i < 3; i++) {
+    let w = [e.cmd, ...(e.cmd === "git" && e.sub ? [e.sub] : []), ...e.args];
+    for (let i = 0; i < 4; i++) {
       const [h, s1] = [w[0], w[1]];
       if ((h === "bundle" || h === "pnpm" || h === "yarn") && s1 === "exec") w = w.slice(2);
       else if ((h === "uv" || h === "poetry" || h === "pipenv" || h === "rye" || h === "pdm" || h === "hatch") && s1 === "run") w = w.slice(2);
+      else if ((h === "doppler" || h === "dotenv" || h === "dotenvx" || h === "op" || h === "infisical" || h === "direnv") && w.includes("--")) w = w.slice(w.indexOf("--") + 1);
+      else if (h === "cross-env") w = w.slice(1);
       else break;
-      while (w.length && w[0]!.startsWith("-")) w = w.slice(1);
+      while (w.length && (w[0]!.startsWith("-") || /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0]!))) w = w.slice(1);
     }
+    const dry = w.some((a) => a === "--dry-run" || a.startsWith("--dry-run=") || a === "--dryrun" || a === "--what-if" || a === "--help" || a === "--version");
+    const at = c.cwd ? path.relative(root, c.cwd).split(path.sep).join("/") : "";
+    const text = `${setting} ${at && !at.startsWith("..") ? `cd ${at}; ` : ""}${c.text}`;
+    const add = (words: string[]) => {
+      if (words.length) runs.push({ words: normalRun(words), text, dry, ...(from ? { from } : {}) });
+    };
+    add(w);
+    if (c.words.slice(0, 4).includes("sudo") && commandOf(c.words).cmd !== "sudo") add(["sudo"]);
+    // `pnpm prisma migrate reset` runs the package's own command.
+    if ((w[0] === "pnpm" || w[0] === "yarn" || w[0] === "bun") && w[1] && !w[1].startsWith("-") && w.length > 2) add(w.slice(1));
     const head = (w[0]?.split("/").pop() ?? "").toLowerCase();
-    const sub = w.slice(1).find((x) => !x.startsWith("-"));
-    if (head) {
-      commands.add(head);
-      if (sub && /^[a-z][a-z0-9:._-]*$/i.test(sub)) commands.add(`${head} ${sub.toLowerCase()}`);
+    // `python manage.py flush`, `node scripts/x.js`: the script is a command of its own. `docker compose exec web rails …`,
+    // `kubectl exec … -- psql`: so is what runs in the container. `ssh host "…"`: so is the string.
+    if (/^(?:python[\d.]*|node|ruby|php|perl|bun|deno|tsx|ts-node)$/.test(head)) {
+      const at = w.findIndex((x, i) => i > 0 && !x.startsWith("-") && w[i - 1] !== "-m" && w[i - 1] !== "-c" && w[i - 1] !== "-e");
+      if (at > 0 && (w[at]!.includes("/") || /\.\w+$/.test(w[at]!) || head === "php")) add(w.slice(at));
+    } else if ((head === "docker" || head === "docker-compose" || head === "podman" || head === "kubectl" || head === "heroku" || head === "fly" || head === "flyctl") && w.some((x) => x === "exec" || x === "run" || x === "ssh")) {
+      const at = w.findIndex((x) => x === "exec" || x === "run" || x === "ssh");
+      for (let i = at + 1; i < w.length && i < at + 10; i++) if (!w[i]!.startsWith("-")) add(w.slice(i));
     }
-    if (e.args.some((a) => a === "--dry-run" || a === "--dryrun" || a === "--what-if")) dryRun = true;
-    if (e.cmd === "git" && e.sub) git.push({ sub: e.sub, args: e.args });
+    if (head === "ssh" && depth < 2) {
+      const tail = w.slice(1).filter((x) => /\s/.test(x));
+      if (tail.length) bashFacts({ ...facts, effects: [] }, tail.join(" "), "/", root, home, depth + 1, text, from);
+      else if (w.length > 3) add(w.slice(2));
+    }
+
     let base: string | null = c.cwd ?? null;
     if (e.gitDir !== null) {
-      const g = base === null ? null : expandPath(e.gitDir, base, opts.home, root);
+      const g = base === null ? null : expandPath(e.gitDir, base, home, root);
       base = g === null ? null : path.resolve(base!, g);
+    }
+    if (e.cmd === "git" && e.sub) {
+      if (branch === undefined) branch = base === null ? null : branchOf(base);
+      git.push({ sub: e.sub, args: e.args, branch });
+      // `git checkout -b x`, `git switch main`: what follows runs on that branch.
+      if (e.sub === "checkout" || e.sub === "switch") {
+        const names = e.args.filter((a) => !a.startsWith("-"));
+        if (names[0] && !e.args.includes("--") && (e.sub === "switch" || e.args.some((a) => a === "-b" || a === "-B") || names.length === 1) && !(base !== null && fs.existsSync(path.resolve(base, names[0])))) branch = names[0];
+      }
     }
     const resolve = (word: string): string | null => {
       if (/^\d+$/.test(word) || word === "-") return null;
-      const x = expandPath(word, base, opts.home, root);
+      const x = expandPath(word, base, home, root);
       if (x === null) return null;
       if (x.startsWith("/")) return rel(path.resolve(x));
       return base === null ? null : rel(path.resolve(base, x));
@@ -898,19 +1018,48 @@ export function callFacts(action: GuardAction, root: string, features: { command
         if (r !== null) effects.push({ path: r, kind: "commit" });
       }
     }
+    if (PRINTS.has(e.cmd)) {
+      const quiet = e.cmd === "sed" && e.args.some((a) => /^-[a-zA-Z]*i/.test(a) || a === "--in-place");
+      if (!quiet && !c.redirects.some((_, k) => (c.redirectOps[k] ?? ">").includes(">") && !/^\/dev\/(?:stdout|stderr|tty)$/.test(c.redirects[k]!)) && !e.args.some((a) => /^-[a-zA-Z]*[qcl][a-zA-Z]*$/.test(a) && /grep|rg/.test(e.cmd)))
+        for (const word of [...e.args.filter((a) => !a.startsWith("-")), ...c.redirects.filter((_, k) => (c.redirectOps[k] ?? ">") === "<")]) {
+          const r = /^\S+$/.test(word) ? resolve(word) : null;
+          if (r !== null) effects.push({ path: r, kind: "read" });
+        }
+    }
     const t = touchesOf(c, e);
-    const kind: Effect["kind"] = DELETES.has(e.cmd) || e.cmd === "mv" || (e.cmd === "git" && (e.sub === "rm" || e.sub === "mv")) ? "delete" : "change";
-    for (const word of t.words) {
+    const outputs = c.redirects.filter((_, k) => writesTarget(c.redirectOps[k] ?? ">"));
+    const kind: Effect["kind"] = DELETES.has(e.cmd) || e.cmd === "mv" || e.cmd === "find" || (e.cmd === "git" && (e.sub === "rm" || e.sub === "mv")) ? "delete" : "change";
+    // The tamper check takes every file an unknown command names as written; here only what is known to write counts.
+    let words = t.words;
+    const fixer = FIXERS[e.cmd];
+    if (fixer) words = [...(fixer.length === 0 ? !e.args.includes("--check") && !e.args.includes("--diff") : fixer.some((f) => e.args.includes(f)) && !e.args.includes("--check")) ? e.args.filter((a) => !a.startsWith("-") && !fixer.includes(a)) : [], ...outputs];
+    else if (!WRITERS.has(e.cmd) && !(e.cmd === "git" && e.sub && GIT_WRITE.has(e.sub))) words = [...outputs, ...e.args.flatMap((a, i) => ((a === "-o" || a === "-O" || a === "--output" || a === "--out") && e.args[i + 1] ? [e.args[i + 1]!] : a.startsWith("--output=") ? [a.slice(9)] : []))];
+    if (e.cmd === "git" && (e.sub === "checkout" || e.sub === "restore")) {
+      // `git checkout main` names a branch; a path comes after `--`, or is there.
+      const dd = e.args.indexOf("--");
+      if (dd < 0) words = e.args.some((a) => a === "-b" || a === "-B") ? outputs : [...words.filter((x) => !outputs.includes(x)).filter((x) => { const r = resolve(x); return r !== null && fs.existsSync(path.resolve(root, r)); }), ...outputs];
+      else words = [...e.args.slice(dd + 1), ...outputs];
+    }
+    if (e.cmd === "git" && e.sub === "clean") words = [...(t.dirs.length ? t.dirs : []), ...outputs];
+    for (const word of words) {
       const r = resolve(word);
       // An output redirection changes its target, whatever the command does to its arguments.
-      const out = c.redirects.includes(word);
+      const out = outputs.includes(word);
       if (r === null) continue;
       // A file written that is not there yet is created (`cp a new`, `> new.txt`), not changed.
-      const k: Effect["kind"] = out || kind === "change" ? (base !== null && !/[*?[]/.test(r) && !fs.existsSync(path.resolve(rootAbs, r)) ? "create" : "change") : kind;
-      effects.push({ path: r, kind: k, ...(t.tree && !out ? { tree: true } : {}) });
+      const k: Effect["kind"] = e.cmd === "git" && e.sub === "clean" && !out ? "delete" : out || kind === "change" ? (base !== null && !/[*?[]/.test(r) && !fs.existsSync(path.resolve(root, r)) && !(e.cmd === "sed" || e.cmd === "perl") ? "create" : "change") : kind;
+      effects.push({ path: r, kind: k, ...((t.tree || (e.cmd === "git" && e.sub === "clean")) && !out ? { tree: true } : {}) });
+    }
+    for (const f of c.writes) {
+      const r = resolve(f.file);
+      if (r !== null) facts.writes.push({ path: r, added: f.content, removed: f.append ? "" : (readSmall(path.resolve(root, r)) ?? "") });
+    }
+    if (depth < 2 && base !== null && !dry) {
+      const raw = commandOf(unwrapCommand(c.words).words).raw;
+      const b = behind(raw && raw.includes("/") && w[0] === e.cmd ? [raw, ...w.slice(1)] : w, base, root);
+      if (b) bashFacts(facts, b.text, b.cwd, root, home, depth + 1, text, from ?? b.from);
     }
   }
-  return { effects, commands: [...commands], git, dryRun, text: action.command ?? "", added: features.message ?? "" };
 }
 
 /**
