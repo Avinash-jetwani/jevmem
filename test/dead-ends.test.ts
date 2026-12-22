@@ -144,9 +144,13 @@ describe("the kind rule: a dead end says why it failed", () => {
     // Both sides: what was tried is often in the request, why it failed in the reply, so the writer gets the whole turn.
     const both = await decide(mockJev(() => ({ ...DEAD_END, content_source: "both" })), { userMessage: user, assistantReply: reply, existingMemories: [] });
     expect(both.sourceText).toBe(`USER: ${user}\n\nASSISTANT: ${reply}`);
-    // Other kinds keep the user message, as before.
-    const bug = await decide(mockJev(() => ({ ...DEAD_END, kind: "bug", contains_bug_finding: 0.9, content_source: "both" })), { userMessage: user, assistantReply: reply, existingMemories: [] });
-    expect(bug.sourceText).toBe(user);
+    // A bug or an architecture fact too on Jev 1.16 (the cause is in the reply); a decision, and any of them on 1.13, keeps
+    // the user message.
+    const from = async (kind: string, model?: string) => (await decide(mockJev(() => ({ ...DEAD_END, kind, contains_bug_finding: 0.9, content_source: "both" }), model), { userMessage: user, assistantReply: reply, existingMemories: [] })).sourceText;
+    expect(await from("bug")).toBe(both.sourceText);
+    expect(await from("architecture")).toBe(both.sourceText);
+    expect(await from("decision")).toBe(user);
+    expect(await from("bug", "jev-1.13.0")).toBe(user);
   });
 });
 

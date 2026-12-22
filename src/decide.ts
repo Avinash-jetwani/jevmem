@@ -515,8 +515,9 @@ async function decideOnce(jev: JevCaller, input: DecideInput, opts: DecideOption
     source,
     assistantIncluded,
     // A dead end or a dead end that now works, from both sides: the whole turn (what was asked is often in the request,
-    // what happened in the reply).
-    sourceText: source === "assistant_reply" ? parts.assistant.trim() : (kind === "dead-end" || worksNowId) && source === "both" ? mergeTurn(parts.user, parts.assistant) : parts.user.trim(),
+    // what happened in the reply). On Jev 1.16 a bug or an architecture fact from both sides too: 1.16 answers "both" when
+    // the user reports what goes wrong and the reply finds the cause, and the message alone kept only the symptom.
+    sourceText: source === "assistant_reply" ? parts.assistant.trim() : (kind === "dead-end" || worksNowId || (!beforeJev116(jev.model) && (kind === "bug" || kind === "architecture"))) && source === "both" ? mergeTurn(parts.user, parts.assistant) : parts.user.trim(),
     tier: final.tier,
     mode: tiers.mode,
     escalated: Boolean(tier1 && tier2),

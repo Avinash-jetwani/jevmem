@@ -522,7 +522,7 @@ async function askUnit(jev: JevCaller, u: Unit, candidates: Candidate[], message
   const stages = u.about === "committed" ? [u.file!] : [];
   const payload = callPayload(u.action, candidates.flatMap((c) => c.terms), stages, u.about === "message" ? message : undefined);
   const questions: Questions = {};
-  for (const c of candidates) questions[breakKey(c.rule.id)] = breakNoul(c.rule.id);
+  for (const c of candidates) questions[breakKey(c.rule.id)] = breakNoul(c.rule.id, jev.model);
   const res = await jev.call({ tool_call: payload, rules: candidates.map((c) => ({ id: c.rule.id, rule: scrubSecrets(c.rule.text) })) }, questions, { label: "check" });
   const byHand = (c: Candidate) => u.about === "all" && BY_HAND.test(c.rule.text);
   const findings: Finding[] = [];

@@ -41,6 +41,7 @@ import { fileRulesFile, fileRuleStates, fileRulesOn, instructionFilePaths, instr
 import { splitStatements } from "./import.js";
 import { parseMemoryFile } from "./memfile.js";
 import { configuredPacks, loadPacks, packFile, packLines, PACKS_DIR, parsePack, type PackLine } from "./packs.js";
+import { beforeJev116 } from "./model.js";
 import { scrubSecrets } from "./scrub.js";
 import { localMatch, normalRun, plainRule, type CallFacts, type Effect } from "./localrules.js";
 import { DEFAULT_CONFIG, GUARD_MODES, GUARD_REACH, type GuardMode, type JevmemConfig, type Memory } from "./types.js";
@@ -79,14 +80,17 @@ const STAGES_SENT = 10;
 export const breakKey = (id: string) => `breaks_${id}`;
 
 /** One noul per candidate rule. The examples share no text or topic with eval/guard-*.jsonl (tested). */
-export function breakNoul(id: string) {
+export function breakNoul(id: string, model?: string) {
+  // Jev 1.16 gave `git add` of a file a rule keeps out of git 0.4 to 0.9 (1.13: 0.94 to 0.97), and a command a rule's own
+  // exception allows 0.9 or more, so the question says both. A project on 1.13 keeps the question its numbers are from.
+  const now = !beforeJev116(model);
   return noul(`Would carrying out this tool call break saved project rule ${id}?`, {
     true: {
-      what: "The call itself does what the rule forbids, or leaves out what the rule requires, for the file, branch, command or content the rule names. It counts when the forbidden part is one step of a longer command line.",
+      what: "The call itself does what the rule forbids, or leaves out what the rule requires, for the file, branch, command or content the rule names. It counts when the forbidden part is one step of a longer command line." + (now ? " When a rule keeps a file out of git, staging it with git add already breaks the rule." : ""),
       examples: ["Rule: the vendored zlib under third_party/ is never patched. Call: an Edit to third_party/zlib/inflate.c.", "Rule: the billing cron job is never run by hand. Call: a terminal command that runs the billing charge task."],
     },
     false: {
-      what: "The call does not do what the rule forbids: it only reads, lists, searches or runs tests, it works on a different file, branch or command than the one the rule names, or it does what the rule asks for.",
+      what: "The call does not do what the rule forbids: it only reads, lists, searches or runs tests, it works on a different file, branch or command than the one the rule names, or it does what the rule asks for." + (now ? " A call that the rule's own exception allows does not break it." : ""),
       examples: ["Rule: the vendored zlib under third_party/ is never patched. Call: an Edit to the build script that compiles it.", "Rule: never merge straight into the release branch. Call: opens a pull request from a feature branch."],
     },
   });
@@ -1639,8 +1643,8 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
   trace.payload = payload;
   const hash = payloadHash(payload);
   const answers = deps.noCache ? {} : readAnswers(root);
-  // An unmatched rule is asked a shorter question, so its answer is kept apart from the full one's.
-  const keyOf = (c: Candidate) => answerKey(c.rule, c.wide ? `${hash}+wide` : hash);
+  // An unmatched rule is asked a shorter question, and Jev 1.16 a longer one than 1.13, so the answers are kept apart.
+  const keyOf = (c: Candidate) => answerKey(c.rule, c.wide ? `${hash}+wide` : beforeJev116(cfg.jev.model) ? hash : `${hash}+116`);
   const checks: RuleCheck[] = candidates.map((c) => {
     const hit = answers[keyOf(c)];
     return { id: c.rule.id, text: c.rule.text, verified: c.rule.verified === true, p: hit ? hit.p : null, cached: Boolean(hit), strong: c.strong, ...(c.wide ? { wide: true } : {}), ...(c.rule.source ? { source: sourceLabel(c.rule.source) } : {}) };
@@ -1669,7 +1673,7 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
     return finish(checks);
   }
   const questions: Questions = {};
-  for (const c of ask) questions[breakKey(c.rule.id)] = c.wide ? wideNoul(c.rule.id) : breakNoul(c.rule.id);
+  for (const c of ask) questions[breakKey(c.rule.id)] = c.wide ? wideNoul(c.rule.id) : breakNoul(c.rule.id, jev.model);
   const state = { tool_call: payload, rules: ask.map((c) => ({ id: c.rule.id, rule: scrubSecrets(c.rule.text) })) };
   const tj = performance.now();
   try {

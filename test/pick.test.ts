@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { main } from "../src/cli-main.js";
 import { runHook } from "../src/hook.js";
 import { composeDeadEnd } from "../src/llm/index.js";
-import { candidateSentences, describePick, MAX_SENTENCES, pickRequest, pickSentences } from "../src/pick.js";
+import { candidateSentences, describePick, MAX_SENTENCES, pickRequest, namedBefore, pickSentences } from "../src/pick.js";
 import { MemoryStore } from "../src/store.js";
 import { composeLine } from "../src/write.js";
 import { CHIT_CHAT, mockJev, SAVE_DECISION, T1_QUIET, type AnswerOverrides } from "./helpers.js";
@@ -107,7 +107,8 @@ describe("the pick's request", () => {
     expect(questions.states_the_memory.instructions).toMatch(/what was tried: the approach itself/);
     expect(questions.gives_the_reason.instructions).toMatch(/why it failed or was dropped/);
     expect(state.sentences[0]).toEqual({ id: "s1", from: "user message", text: "Try the pool." });
-    expect(pickRequest(candidateSentences("It works now. I pinned the driver."), "decision", { worksNow: true }).questions.states_the_memory).toMatchObject({ instructions: expect.stringMatching(/what works now that had failed before/) });
+    expect(pickRequest(candidateSentences("It works now. I pinned the driver."), "decision", { worksNow: true }).questions.states_the_memory).toMatchObject({ instructions: expect.stringMatching(/what was changed to make something work/) });
+    expect(pickRequest(candidateSentences("It works now. I pinned the driver."), "decision", { worksNow: true, model: "jev-1.13.0" }).questions.states_the_memory).toMatchObject({ instructions: expect.stringMatching(/what works now that had failed before/) });
   });
 });
 
@@ -128,6 +129,17 @@ describe("pickSentences", () => {
     expect(await pickSentences(own, s, "constraint")).toMatchObject({ chosen: ["s2"], second: null });
     const next = mockJev(() => ({ states_the_memory: "s2", gives_the_reason: { choice: "s2", probabilities: { s1: 0.25, s2: 0.6, s3: 0.05, none: 0.1 } } }));
     expect(await pickSentences(next, s, "constraint")).toMatchObject({ chosen: ["s1", "s2"], second: "s1" });
+  });
+
+  it("a main sentence that points back at the one before takes it along when Jev names no reason (not on Jev 1.13)", async () => {
+    const s = candidateSentences("Tide heights come from the harbour gauge. They are never averaged. Ship it.");
+    expect(await pickSentences(picker("s2"), s, "constraint")).toMatchObject({ main: "s2", second: "s1", chosen: ["s1", "s2"] });
+    expect(await pickSentences(picker("s1"), s, "constraint")).toMatchObject({ chosen: ["s1"], second: null });
+    expect(await pickSentences(Object.assign(picker("s2"), { model: "jev-1.13.0" }), s, "constraint")).toMatchObject({ chosen: ["s2"], second: null });
+    // Not a question, not the other side of the turn, and not the first sentence.
+    expect(namedBefore(candidateSentences("Where do they go? They go to the archive."), "s2")).toBeNull();
+    expect(namedBefore(candidateSentences("USER: Check the gauge.\n\nASSISTANT: It reads low because of silt."), "s2")).toBeNull();
+    expect(namedBefore(candidateSentences("It reads low. Fix that."), "s1")).toBeNull();
   });
 
   it("is one request, labelled line, within the given budget", async () => {

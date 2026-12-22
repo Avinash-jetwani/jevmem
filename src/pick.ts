@@ -7,6 +7,7 @@
  */
 import { choice, type ChoiceCriteria, type EntryType, type Questions } from "@typesafe-ai/sdk";
 import type { JevCaller } from "./jev.js";
+import { beforeJev116 } from "./model.js";
 import { REPORT_LABEL } from "./llm/index.js";
 import { scrubSecrets } from "./scrub.js";
 
@@ -48,6 +49,8 @@ const SUBJECT: Record<string, { it: string; why: string }> = {
 };
 /** A turn that makes a listed dead end work, and a listed dead end tried again that failed for a new reason. */
 const WORKS_NOW = { it: "what works now that had failed before", why: "what was changed to make it work" };
+// Jev 1.16 takes "It works now." for the first and what stood in the way for the second, and the change itself went.
+const WORKS_NOW_116 = { it: "what was changed to make something work that had failed before (the change itself, not only that it works now)", why: "what stood in the way before, or what works now" };
 // A retest's line is the earlier line, then "retried:" and the new reason (src/llm/index.ts, combineRetest): what matters
 // is the new reason, so that is what is asked first; what was tried again is already in the earlier line.
 const RETEST = { it: "why the approach failed this time: the new reason", why: "what was tried again" };
@@ -120,8 +123,8 @@ export function candidateSentences(text: string, opts: { fromReply?: boolean } =
 }
 
 /** The pick's request: the kind, what it states, and the sentences with bare ids; two choices over those ids. */
-export function pickRequest(sentences: Sentence[], kind: string, mode: { worksNow?: boolean; retest?: boolean } = {}): { state: EntryType; questions: Questions } {
-  const subject = mode.retest ? RETEST : mode.worksNow ? WORKS_NOW : (SUBJECT[kind] ?? SUBJECT.decision!);
+export function pickRequest(sentences: Sentence[], kind: string, mode: { worksNow?: boolean; retest?: boolean; model?: string } = {}): { state: EntryType; questions: Questions } {
+  const subject = mode.retest ? RETEST : mode.worksNow ? (beforeJev116(mode.model) ? WORKS_NOW : WORKS_NOW_116) : (SUBJECT[kind] ?? SUBJECT.decision!);
   const bothSides = sentences.some((s) => s.from === "assistant") && sentences.some((s) => s.from === "user");
   const ids: ChoiceCriteria = {};
   for (const s of sentences) ids[s.id] = null;
@@ -143,7 +146,7 @@ export function pickRequest(sentences: Sentence[], kind: string, mode: { worksNo
  */
 export async function pickSentences(jev: JevCaller, sentences: Sentence[], kind: string, opts: { timeoutMs?: number; worksNow?: boolean; retest?: boolean } = {}): Promise<Pick> {
   if (sentences.length <= 1) return { asked: false, sentences, chosen: sentences.map((s) => s.id), main: sentences[0]?.id ?? null, second: null };
-  const { state, questions } = pickRequest(sentences, kind, opts);
+  const { state, questions } = pickRequest(sentences, kind, { ...opts, model: jev.model });
   const res = await jev.call(state, questions, { label: "line", timeoutMs: opts.timeoutMs });
   const a = res.answers as Record<string, { choice?: string; probabilities?: Record<string, number> }>;
   const known = new Set(sentences.map((s) => s.id));
@@ -156,9 +159,25 @@ export async function pickSentences(jev: JevCaller, sentences: Sentence[], kind:
   const ownReason = (all[0]?.[0] ?? String(a.gives_the_reason?.choice ?? "none")) === main;
   const ranked = all.filter(([id]) => id !== main);
   const top = ranked[0]?.[0] ?? String(a.gives_the_reason?.choice ?? "none");
-  const second = top !== "none" && top !== main && known.has(top) && (!ownReason || (probs[top] ?? 0) >= OTHER_REASON_MIN) ? top : null;
+  const reason = top !== "none" && top !== main && known.has(top) && (!ownReason || (probs[top] ?? 0) >= OTHER_REASON_MIN) ? top : null;
+  const second = reason ?? (beforeJev116(jev.model) ? null : namedBefore(sentences, main));
   const order = (ids: string[]) => sentences.filter((s) => ids.includes(s.id)).map((s) => s.id);
   return { asked: true, sentences, chosen: order(second ? [main, second] : [main]), main, second, ...(ownReason ? { ownReason } : {}) };
+}
+
+/** A sentence whose subject is named in an earlier one ("They are never rounded.", "That address is never used again."). */
+const POINTS_BACK = /^(?:it|they|this|that|these|those)\b(?!['’]s (?:all|it)\b)/i;
+
+/**
+ * The sentence before a main sentence that points back at it, so that the line says what "it" is; null when the main
+ * sentence stands alone, or the one before is a question or from the other side. Used when Jev names no reason: 1.16
+ * does so more often than 1.13, and a line of "They are never rounded." says nothing.
+ */
+export function namedBefore(sentences: Sentence[], main: string): string | null {
+  const i = sentences.findIndex((s) => s.id === main);
+  const before = sentences[i - 1];
+  if (!before || !POINTS_BACK.test(sentences[i]!.text) || before.from !== sentences[i]!.from || /\?$/.test(before.text)) return null;
+  return before.id;
 }
 
 /** The chosen sentences' texts, in text order, each but the last ending in a full stop when it had no end mark. */
