@@ -31,14 +31,14 @@ const FORBID = new RegExp(
   [
     "\\b(?:never|must not|mustn'?t|should not|shouldn'?t|may not|not allowed|forbidden|prohibited|banned|off[- ]limits|hands off|no one|nobody|with no|nothing)\\b",
     "(?:^|[,;:(]\\s*|\\b(?:please|and|or|also|so|but|just|we|you|to|agents?|claude|contributors|developers)\\s+)(?:do not|don'?t)\\b",
-    "\\b(?:do not|don'?t|does not|doesn'?t|cannot|can'?t)\\s+(?:be (?:edited|changed|modified|committed|pushed|deleted|removed|used|imported|touched|run)|imports?|depends?|calls?|gets? (?:committed|checked in|edited|changed|modified|deleted|pushed))\\b",
-    "\\(\\s*avoid\\b|^\\s*(?:and |but |so |please )?(?:avoid\\b|no\\b|not\\b(?! (?:during|for|on|in|when|at|after|until|yet|just|only|the|all|every|here|required|a|an|necessarily)\\b))",
+    "\\b(?:do not|don'?t|does not|doesn'?t|cannot|can'?t)\\s+(?:be (?:edited|changed|modified|committed|pushed|deleted|removed|used|imported|touched|run)|imports?|depends?|calls?|go(?:es)? (?:straight |directly )?(?:on|in|to)(?:to)?\\b(?= )|gets? (?:committed|checked in|edited|changed|modified|deleted|pushed))\\b",
+    "\\(\\s*avoid\\b|^\\s*(?:and |but |so |please )?(?:avoid\\b|no\\b|not an? (?:bare|plain|raw) `|not\\b(?! (?:during|for|on|in|when|at|after|until|yet|just|only|the|all|every|here|required|a|an|necessarily)\\b))",
     ":\\s*no\\b",
   ].join("|"),
   "i",
 );
 /** "keep X out of git", "X stays out of Y", "keep X away from Y", "leave X alone", "treat X as read-only", "X is frozen". */
-const KEEP_AWAY = /\bis (?:only )?for \S+ only\b|\b(?:keep|keeps|kept|stay|stays|leave|goes|belongs?)\b.*\b(?:out of|away from|off)\b|\bkeep\b.*\bfree of\b|\b(?:leave|leaves|left)\b.*\b(?:alone|untouched|as[- ]is|as it is|as they are)\b|\b(?:is|are|as|stays?)\s+(?:strictly\s+)?(?:read[- ]only|append[- ]only|frozen|immutable|untouched)\b|\bvendored\s+as[- ]is\b|\bonly\s+(?:for|on|against|in)\s+(?:the |a |your |my )?(?:local|test|dev)\w*\b|\bis\s+(?:only\s+)?for\s+(?:the\s+)?(?:release|ci|prod\w*)\b|\b(?:stays?|lives?|belongs?)\s+(?:only\s+)?(?:in|inside|within|under)\s+[\w./`\uE000-]*[/`\uE000]|\b(?:edited|changed|modified|updated|written|touched)\s+only\s+(?:by|through|via|with)\b/i;
+const KEEP_AWAY = /\bis (?:mine|for me) to\b|\bis (?:only )?for \S+ only\b|\b(?:keep|keeps|kept|stay|stays|leave|goes|belongs?)\b.*\b(?:out of|away from|off)\b|\bkeep\b.*\bfree of\b|\b(?:leave|leaves|left)\b.*\b(?:alone|untouched|as[- ]is|as it is|as they are)\b|\b(?:is|are|as|stays?)\s+(?:strictly\s+)?(?:read[- ]only|append[- ]only|frozen|immutable|untouched)\b|\bvendored\s+as[- ]is\b|\bonly\s+(?:for|on|against|in)\s+(?:the |a |your |my )?(?:local|test|dev)\w*\b|\bis\s+(?:only\s+)?for\s+(?:the\s+)?(?:release|ci|prod\w*)\b|\b(?:stays?|lives?|belongs?)\s+(?:only\s+)?(?:in|inside|within|under)\s+[\w./`\uE000-]*[/`\uE000]|\b(?:edited|changed|modified|updated|written|touched)\s+only\s+(?:by|through|via|with)\b/i;
 /** "Only the release job runs X", "X happens only from CI", "applies go through CI only". */
 const WHO = "(?:ci|cd|pipelines?|workflows?|jobs?|actions?|bots?|robots?|maintainers?|leads?|owners?|admins?|humans?|releases?|release[- ]manager|cron|schedulers?|ops|devops|platform|team|deploy(?:er)?|argo\\s?cd|flux|github actions|jenkins|buildkite|circleci)";
 const RESTRICT = new RegExp(`^\\W*only\\s+(?:call|use|import)\\s+\\S+\\s+(?:in|inside|from|within)\\b|^\\W*only\\s+(?:touch|edit|change|modify|work)\\b|^\\W*only\\s+(?:the\\s+|a\\s+|an\\s+|our\\s+)?(?:[\\w-]+\\s+){0,3}?${WHO}\\b|\\b(?:only|solely|exclusively)\\s+(?:\\w+\\s+)?(?:from|by|in|through|via|on|inside)\\s+(?:the\\s+|a\\s+|our\\s+)?(?:[\\w-]+\\s+){0,2}?${WHO}\\b|\\b(?:from|by|in|through|via)\\s+(?:the\\s+|a\\s+|our\\s+)?(?:[\\w-]+\\s+){0,2}?${WHO}\\s+(?:only|alone)\\b|^\\W*only\\s+${WHO}\\b|^\\W*only\\s+\\S*[/§.]\\S*\\s+(?:may|can|should|must|reads?|writes?|touches|calls?|runs?)\\b`, "i");
@@ -77,6 +77,16 @@ const NOT_TARGET = /\b(?:from|by|via|using|with|instead of|through)\s+(?:the\s+)
 /** Product and language names that look like identifiers in a rule's plain text. */
 const NAMES = new Set("github gitlab typescript javascript graphql postgresql mysql mongodb nosql openapi openai eslint nextjs nodejs macos ios ipados watchos tvos iphone ipad jetbrains vscode devops argocd circleci youtube linkedin webassembly sqlalchemy fastapi numpy pytorch tensorflow coffeescript restful oauth jevmem typesafe javadoc jsdoc docusaurus testflight cocoapods swiftui uikit rubocop phpunit dynamodb bigquery cloudflare sqlite rabbitmq clickhouse openssl websocket websockets graphiql livekit".split(" "));
 
+/** More command-line tools that rules name, besides the prefilter's: only names that are no everyday word. */
+const MORE_TOOLS = new Set(
+  `nix nix-env nixos-rebuild home-manager darwin-rebuild wp drush quarto butler godot vivado verilator protoc buf sops
+agenix ansible-playbook ansible-vault ansible-galaxy packer cdk eas expo flutter dart xcodebuild ktlint detekt dbt sqlfluff
+sqlx hasura skaffold argocd istioctl velero etcdctl journalctl iptables ufw certbot ffmpeg rclone goreleaser twine maturin
+tox nox sbt lein iex rebar3 cabal dune ninja bazel buck2 scons vcpkg platformio arduino-cli idf.py esptool hadolint tflint
+terragrunt kustomize kubectx eksctl doctl gsutil rustup wasm-pack trunk-rs tauri electron-builder pm2 rscript`.split(/\s+/),
+);
+const isTool = (t: string) => TOOLS.has(t) || MORE_TOOLS.has(t);
+
 const LOCKFILES = /(?:^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|cargo\.lock|poetry\.lock|uv\.lock|pipfile\.lock|gemfile\.lock|composer\.lock|mix\.lock|podfile\.lock|package\.resolved|flake\.lock|go\.sum)$/i;
 /** Things rules name by a common noun, with the paths they usually live at. Used only when the clause names no path. */
 const NOUN_PATHS: [string, RegExp, RegExp][] = [
@@ -90,7 +100,7 @@ const NOUN_PATHS: [string, RegExp, RegExp][] = [
 
 const SECRET_WORDS = /\b(?:secrets?|api[- ]?keys?|tokens?|passwords?|credentials?|private keys?)\b/i;
 /** A secret written out: `api_key: "abc…"`, not one read from the environment. */
-const SECRET_VALUE = /(?:key|token|secret|passw(?:or)?d|credential|dsn)\w*["']?\s*(?:=>|:=|[:=])\s*["']?(?!\$|process\.|os\.|env|ENV|System\.|config|settings|var\.|local\.|data\.|ref\(|None|null|nil|true|false|xxx|<|\{\{)[A-Za-z0-9_\-/+.=]{10,}["']?(?!\()/i;
+const SECRET_VALUE = /(?:key|token|secret|passw(?:or)?d|credential|dsn)\w*["']?[ \t]*(?:=>|:=|[:=])[ \t]*["']?(?!\$|process\.|os\.|env|ENV|System\.|config|settings|var\.|local\.|data\.|ref\(|None|null|nil|true|false|xxx|<|\{\{)[A-Za-z0-9_\-/+.=]{10,}["']?(?!\()/i;
 
 /** Package managers that stand in for each other: "use pnpm, not npm" and "this repo uses pnpm" forbid installs with the rest. */
 const MANAGERS: string[][] = [["npm", "pnpm", "yarn", "bun"], ["pip", "uv", "poetry", "pipenv", "conda", "pdm"]];
@@ -122,6 +132,7 @@ const WRITTEN: [RegExp, string, RegExp][] = [
   [/\bconsole (?:logs?|statements?)\b/i, "console.log", /\bconsole\.\w+\(/g],
   [/\binline styles?\b/i, "an inline style", /\bstyle=(?:\{\{|["'])/g],
   [/\b(?:wildcard|star|glob) imports?\b/i, "a wildcard import", /^\s*from\s+\S+\s+import\s+\*|^\s*import\s+[\w.]+\.\*|^\s*use\s+[\w:]+::\*/gm],
+  [/\babsolute (?:file ?)?paths?\b/i, "an absolute path", /["'`](?:\/(?:home|Users|mnt|var|opt)\/|[A-Z]:[\\/])/g],
   [/\bclass components?\b/i, "a class component", /\bextends\s+(?:React\.)?(?:Pure)?Component\b/g],
   [/\bbare excepts?\b/i, "a bare except", /^\s*except\s*:/gm],
   [/(?::|\b)latest\b(?=\s*(?:$|[;,.)`]|(?:image\s+)?tags?\b))/i, "the latest tag", /(?::|\btag\s*[:=]\s*["']?)latest\b/g],
@@ -244,7 +255,7 @@ const spansOf = (text: string) => [...text.matchAll(/`([^`]+)`/g)].map((m) => m[
  * A piece after a comma that carries on a ban's list, rather than say something of its own: "or …", a code span, a
  * path or a flag, another act ("edit, move or delete …"), or a word or two before an "or".
  */
-const CARRIES_ON = /^(?:(?:or|nor|and|and\/or)\b|[\uE000`"']|--?[a-z]|\S*[/*]\S*(?:\s|$)|\.?[\w-]+\.[a-z]{1,6}(?:\s|$)|(?:hand-?)?(?:edit|move|rename|delete|remove|change|modify|touch|commit|push|add|create|write|run|use|install|update|stage|drop|print|log|amend)\b(?!\s+(?:it|a new|one)\b))/i;
+const CARRIES_ON = /^(?:(?:or|nor|and|and\/or)\b|[\uE000`"']|--?[a-z]|\S*[/*]\S*(?:\s|$)|\.?[\w-]+\.[a-z]{1,6}(?:\s|$)|(?:hand-?)?(?:edit|move|rename|delete|remove|change|modify|touch|commit|push|add|create|write|run|use|install|update|stage|drop|print|log|amend)\b(?!\s+(?:it|a|an|one)\b))/i;
 /** Words that open a clause of its own whatever comes before. */
 const NEW_CLAUSE = /^(?:(?:and|or|so)\s+)?(?:use|uses|using|prefer|always|it|it's|its|they|we|you|i|there|this|that|these|those|because|since|which|who|where|instead|go|goes|copy|see|then|only|even|if|when|never|don'?t|do not|not|no|must|keep|leave|ask|let|make|stop|return|throw|raise|log (?:it|with)|add a new|write a new)\b/i;
 
@@ -271,6 +282,12 @@ function ruleClauses(rule: string): Clause[] {
     let prev: Clause | null = null;
     // "terraform always gets a -lock-timeout": never without it.
     const needs = /^(.*?)\s+(?:always\s+(?:gets?|needs?|takes?|runs?\s+with|goes\s+with|with)|must\s+(?:always\s+)?(?:have|include|carry|get|use))\s+(?:a\s+|an\s+|the\s+)?(--?[a-z][\w-]+)/i.exec(back(sentence).replace(/`/g, ""));
+    const only = /^\W*(?:always|only)\s+(?:run|use|call|invoke)\s+(.+?)\s+with\s+(--?[a-z][\w-]+)/i.exec(back(sentence).replace(/`/g, ""));
+    if (only) {
+      prev = { text: `never run ${only[1]!.trim()} without ${only[2]!}`, forbids: true };
+      out.push(prev);
+      continue;
+    }
     if (needs) {
       prev = { text: `never run ${needs[1]!.trim()} without ${needs[2]!}`, forbids: true };
       out.push(prev);
@@ -373,7 +390,7 @@ function commandsIn(clause: string): string[] {
     const run = (w.length > 1 ? normalRun(w) : w).map(lower);
     const head = run[0];
     if (!head || /[(){}<>*$]/.test(span) || /^[-.@]/.test(head)) continue;
-    const tool = TOOLS.has(head) || TOOLS.has(w[0]!.toLowerCase());
+    const tool = isTool(head) || isTool(w[0]!.toLowerCase());
     if (run.length === 1 && !tool && /^[a-z][\w-]+$/.test(head) && new RegExp(`\\b(?:run|execute|invoke)\\s+(?:\`[^\`]+\`\\s*(?:/|or|and|,)\\s*)*\`${esc(span)}\``, "i").test(clause)) out.push(run);
     else if (run.length > 1 ? tool || (/^[a-z][\w.:-]*$/.test(head) && (ACTS.run.test(clause.replace(/`[^`]*`/g, " ")) || /\bcommands?\b/i.test(clause))) : tool ? !COMMON_TOOLS.has(head) : /^[a-z][\w-]*(?::[\w-]+)+$/.test(head) || (/^[a-z][\w-]*-[\w-]+$/.test(head) && /\b(?:run|execute|invoke|command)\w*\b/i.test(clause)) || (/^(?:\.\/)?[\w./-]+\.(?:sh|bash|py|js|mjs|ts|rb|pl)$/.test(w[0]!) && !fileAct))
       out.push(run);
@@ -386,9 +403,9 @@ function commandsIn(clause: string): string[] {
     const t = bare[i]!;
     const after = /[,;:)]$/.test(toks[i]!) ? [] : toks.slice(i + 1);
     const prev = bare[i - 1] ?? "";
-    if (TOOLS.has(t) && t !== "next" && t !== "service" && t !== "make" && t !== "go" && t !== "kill" && t !== "bundle" && t !== "fly" && t !== "node" && t !== "time" && t !== "tee") {
+    if (isTool(t) && t !== "next" && t !== "service" && t !== "make" && t !== "go" && t !== "kill" && t !== "bundle" && t !== "fly" && t !== "node" && t !== "time" && t !== "tee") {
       if (after[0] === "|") continue; // "curl | bash" is about the pipe
-      if (i > 0 && TOOLS.has(prev) && !/[,;]$/.test(toks[i - 1]!)) continue; // already part of the phrase before it
+      if (i > 0 && isTool(prev) && !/[,;]$/.test(toks[i - 1]!)) continue; // already part of the phrase before it
       const words = [t, ...phraseFrom(after, DEEP.has(t) || after[1]?.includes(":") ? 3 : 1), ...(phraseFrom(after, 1).length ? flagsAfter(after) : [])].filter((x, k, a) => a.indexOf(x) === k);
       const p = words.length > 1 ? normalRun(words) : words;
       if (p[0] === "git" && p[1] === "add" && p.length === 2 && /^(?:\.|\*)[,;:)]?$/.test(after[1] ?? "")) p.push(after[1]![0]!);
@@ -414,7 +431,7 @@ function commandsIn(clause: string): string[] {
   // "`terraform state rm`, `state mv`": the later ones leave the tool out.
   for (const p of out) {
     const full = out.find((q) => q !== p && q.length > 2 && q[1] === p[0]);
-    if (full && !TOOLS.has(p[0]!)) p.unshift(full[0]!);
+    if (full && !isTool(p[0]!)) p.unshift(full[0]!);
   }
   // A longer phrase says more than its first words: `terraform state rm`, not every `terraform`.
   const all = uniq(out.map((p) => p.join(" ")));
@@ -466,7 +483,7 @@ function readRule(ruleText: string): PlainRule | null {
   for (const c of forbidding) {
     // "Do not set a timeout when running X": what follows says when, not what. "Ask before X" is the other way round.
     const at = c.text.search(FORBID);
-    const when = at >= 0 && !ASK_FIRST.test(c.text) ? /\b(?:when|while|if|after|before|until|because|since|so that)\b/i.exec(c.text.slice(at)) : null;
+    const when = at >= 0 && !ASK_FIRST.test(c.text) ? /\b(?:when|while|if|after|before|until|because|since|so that)\b/i.exec(c.text.slice(at).replace(/`[^`]*`/g, (x) => "§".repeat(x.length))) : null;
     if (when && when.index > 0) c.text = c.text.slice(0, at + when.index);
     const m = EXCEPTION.exec(c.text);
     const before = m ? c.text.slice(0, m.index) : c.text;
@@ -480,7 +497,7 @@ function readRule(ruleText: string): PlainRule | null {
     if (/\b(?:local|localhost|dev|development|scratch|throwaway)\b/i.test(tail)) localOnly = true;
     const f = ruleFeatures(tail);
     (/^outside/i.test(m[0]) ? outside : except).push(...f.paths, ...f.files);
-    if (/^without|^unless|^except/i.test(m[0])) {
+    if (/^without|^unless|^except|^other than|^apart from|^anything but/i.test(m[0])) {
       okFlags.push(...[...tail.matchAll(/(?:^|[\s`(])(--?[a-z][a-z0-9-]*)/gi)].map((x) => lower(x[1]!)));
       okWords.push(...spansOf(tail).filter((s) => !s.startsWith("-") && !pathKind(s)));
     }
@@ -504,12 +521,24 @@ function readRule(ruleText: string): PlainRule | null {
   // Longer extensions than the prefilter takes for a filename: `local.properties`.
   const long = spansOf(ban).filter((x) => /^[\w-]+(?:\.[\w-]+)*\.[a-z]{9,}$/i.test(x) && CODE_EXT.test(x)).map(lower);
   const files = uniq([...target.files, ...long]).filter((f) => known(f) && !isExcept(f) && !/^(?:next|node|vue|react|three|express|nuxt|d3|p5|chart|discord|socket|alpine|ember|backbone)\.js$/i.test(f) && !/^\.(?:only|skip|then|catch|forEach|unwrap|expect|clone|innerhtml|tolist)$/i.test(f));
+  // "Don't hand-edit .meta or .prefab files", "never `.mp3`": files by their extension.
+  const kinds = [...ban.matchAll(/(?<![\w/*\\)\]])\.([a-z][a-z0-9]{1,9})\b(?![\w./(-])/g)].map((m) => m[1]!).filter((x) => !/^(?:env|git\w*|npm\w*|docker\w*|local|example|sample|template|only|skip|then|catch|unwrap|expect|clone|vscode|idea|github|cursor|claude|ssh|aws)$/.test(x) && (CODE_EXT.test(`.${x}`) || new RegExp(`\\.${x}\\b[^.;]*?(?:[,\`]|\\s)[^;]*?\\bfiles?\\b|\\b(?:never|no|not)\\s+\`?\\.${x}\\b`, "i").test(ban)));
+  const placed = new Set([...ban.matchAll(/\b(?:in|inside|into|to|from)\s+(?:an?\s+|the\s+|any\s+)?`?(\.[a-z][a-z0-9]{1,9})\b/g)].map((m) => m[1]!));
+  for (const x of kinds) {
+    if (files.includes(`.${x}`)) files.splice(files.indexOf(`.${x}`), 1);
+    if (!placed.has(`.${x}`)) paths.push(`*.${x}`);
+  }
   const nouns: [string, RegExp][] = paths.length || files.length ? [] : NOUN_PATHS.filter(([, word]) => word.test(ban) || (elsewhere && word.test(ruleText) && !/\bnew \w*\s*migrations?\b/i.test(ruleText) && KEEP_AWAY.test(text))).map(([n, , re]) => [n, re]);
 
   // Commands: from the ban, or, when the ban only says who or where ("never locally"), from the whole rule.
   let commands = commandsIn(ban);
   if (!commands.length && !paths.length && !files.length && (forbidding.some((c) => RESTRICT.test(c.text)) || /\b(?:never|not)\s+(?:by hand|by you|manually|locally|from|on|here|yourself|in|outside|directly)\b/i.test(ban)))
     commands = commandsIn(parts.filter((c) => c.forbids || !/^\s*(?:use|prefer|run|instead)\b/i.test(c.text)).map((c) => c.text).join("; "));
+  // "On the VPS (ssh gull)": where, not what.
+  if (/\(\s*`?ssh\s/i.test(ban)) commands = commands.filter((c) => !c.startsWith("ssh "));
+  // "`git clean` with `-x`": the command with that option.
+  const withFlags = /\bwith\s+((?:`?-[a-zA-Z]`?(?:\s*,\s*|\s+or\s+|\s+and\s+)?)+)(?=$|[\s,;.)])/.exec(ban);
+  if (withFlags && !/\bwith\s+`?-[a-zA-Z]`?\s+(?!or\b|and\b|on\b|in\b|to\b)[a-z]/.test(ban)) commands = commands.flatMap((c) => (/ -/.test(c) ? [c] : [...withFlags[1]!.matchAll(/-[a-zA-Z]/g)].map((m) => `${c} ${m[0]}`)));
   // Things rules say in words, with the command that does them.
   const pronoun = /\b(?:creat|mak|cut|do|push|publish)\w*\s+(?:them|it|one|those)\b/i.test(ban);
   const saying = pronoun ||/^\s*(?:never|not)\s+(?:from|on|by|locally|here)\b/i.test(ban) || forbidding.some((c) => RESTRICT.test(c.text)) ? ruleText : ban;
@@ -526,7 +555,7 @@ function readRule(ruleText: string): PlainRule | null {
   for (const c of rest) if (/\b(?:is|it's|it’s|are|be) (?:ok|okay|fine|allowed)\b/i.test(c)) okWords.push(...spansOf(c));
   // "Bump one crate at a time with cargo update -p": the longer command another clause asks for is fine.
   const allowed = commandsIn([...rest, ...parts.filter((c) => c.forbids).flatMap((c) => [...c.text.matchAll(/\b(?:except|unless|other than)\b.*$/gi)].map((m) => m[0]))].map((c) => `run ${c}`).join("; ")).filter((a) => commands.some((c) => a !== c && a.startsWith(`${c} `)));
-  const needsName = /\bunless you name\b|\bbare\b|\bwithout (?:naming|a (?:package|name|target))\b/i.test(ruleText);
+  const needsName = /\bunless you name\b|(?<!\bnot an? )\bbare\b|\bplain\s+`|\bwithout (?:naming|a (?:package|name|target))\b/i.test(ruleText);
   // "bindgen writes it", "run pnpm codegen": the tool that is meant to change the file.
   const makers = uniq([...lower(rest.join(" ")).matchAll(/(?<![\w./-])([a-z][\w-]+)(?![\w/-])/g)].map((m) => m[1]!)).filter((w) => !/^(?:rm|mv|cp|sed|perl|awk|tee|touch|git|find|echo|cat|ln|dd|truncate)$/.test(w));
   const isFile = (c: string) => files.includes(c) || paths.some((p) => lower(p) === c);
@@ -574,7 +603,7 @@ function readRule(ruleText: string): PlainRule | null {
 
   // Where a string is forbidden: "in src/core/", "out of crates/x", "outside src/net/"; the paths another clause names
   // are where it belongs ("networking lives in src/net/").
-  const scoped = [...ban.matchAll(/\b(?:in|inside|under|within|into|from|out of|to)\s+(?:the\s+|any\s+|a\s+|files\s+in\s+|files\s+under\s+)*`?([^\s`,;]+)`?/gi)].map((m) => normPath(m[1]!)).filter((p) => pathKind(p) !== null && known(p));
+  const scoped = [...ban.matchAll(/\b(?:in|inside|under|within|into|from|out of|to)\s+(?:the\s+|any\s+|a\s+|files\s+in\s+|files\s+under\s+)*`?([^\s`,;]+)`?/gi)].map((m) => normPath(m[1]!)).filter((p) => pathKind(p) !== null && known(p)).map((p) => (/^\.[a-z0-9]+$/.test(p) && kinds.includes(p.slice(1)) ? `*${p}` : p));
   const homes = ruleFeatures(rest.filter((c) => /\b(?:go(?:es)? (?:through|in|into)|lives? in|belongs? (?:in|to)|use|from|through|only|via|in)\b/i.test(c)).join("; ").replace(/[Tt]his/g, "")).paths;
   const importing = /\b(?:import|require|depend(?:s|ency|encies)?|package|librar(?:y|ies)|modules?|dependenc\w+|add|use|using|install|bring|pull)\b/i.test(ban);
   const importBan = /\b(?:import\w*|require[sd]?|depend(?:s|ing)? on|reach(?:es)? into)\b/i.test(ban);
@@ -610,7 +639,7 @@ function readRule(ruleText: string): PlainRule | null {
     bans.some((b) => {
       const at = b.search(FORBID);
       const tail = at < 0 ? "" : b.slice(at).replace(/^\W*(?:\w+\s+)?(?:must|should|may|do(?:es)?|can)?\s*(?:never|not|n'?t|cannot)\s+/i, "");
-      return at > 0 && b.indexOf(`\`${s}\``) >= 0 && b.indexOf(`\`${s}\``) < at && /`/.test(tail) && !/^["']/.test(s) && !/^(?:be\b|\w+(?:ed|en|wn)\b)/i.test(tail);
+      return at > 0 && b.indexOf(`\`${s}\``) >= 0 && b.indexOf(`\`${s}\``) < at && (/`/.test(tail) || /^(?:depend|import|know|refer|call|use|contain|include)\b/i.test(tail)) && !/^["']/.test(s) && !/^(?:be\b|\w+(?:ed|en|wn)\b)/i.test(tail);
     });
   for (const s of spansOf(ban)) {
     if (commands.some((c) => c === lower(s) || c === normalRun(shellWords(s).words).join(" ").toLowerCase()) || branches.includes(lower(s)) || s.startsWith("--") || wantedWord.has(s) || names.includes(s) || hosts.includes(lower(s)) || (setTo.has(s) && !s.includes("="))) continue;
@@ -657,8 +686,10 @@ function readRule(ruleText: string): PlainRule | null {
     for (const x of [m[1]!, m[2]!]) if (modules.includes(x)) modules.splice(modules.indexOf(x), 1);
     written.push({ text: `${m[1]} from ${m[2]}`, re: new RegExp(`\\bimport\\b[^;"']*(?<![\\w$])${esc(m[1]!)}(?![\\w$])[^;"']*\\bfrom\\s+["']${esc(m[2]!)}["']|^\\s*from\\s+${esc(m[2]!)}\\s+import\\b[^\\n]*\\b${esc(m[1]!)}\\b`, "gm") });
   }
+  for (const m of plainBan.matchAll(/(?<![\w)\]])(\.[A-Z]\w{2,}(?:\(\))?)(?![\w.])/g)) lits.push(m[1]!);
+  for (const m of plainBan.matchAll(/#pragma(?:\s+[a-z]+){1,2}/g)) lits.push(m[0]);
   // "No malloc/free in src/": calls by their bare names.
-  for (const m of plainBan.matchAll(/^\s*(?:and |never use |never call |don'?t use |don'?t call )?(?:no\s+)?([a-z_]\w+)((?:\/[a-z_]\w+)*)(?=\s+(?:in|inside|under|outside|anywhere|calls?)\b)/gim)) if (/\bno$|\buse$|\bcall$/i.test(m[0].slice(0, m[0].length - m[1]!.length - m[2]!.length).trim())) for (const w of `${m[1]}${m[2]}`.split("/")) if (w.length > 2 && !NOT_SUB.has(w) && !NOT_COMMANDS.has(w)) written.push({ text: `${w}()`, re: new RegExp(`(?<![\\w.])${esc(w)}\\(`, "g") });
+  for (const m of plainBan.matchAll(/^\s*(?:and |never use |never call |don'?t use |don'?t call )?(?:no\s+)?([a-z_]\w+)((?:\/[a-z_]\w+)*)(?=\s+(?:in|inside|under|outside|anywhere|calls?)\b)/gim)) if (/\bno$|\buse$|\bcall$/i.test(m[0].slice(0, m[0].length - m[1]!.length - m[2]!.length).trim())) for (const w of `${m[1]}${m[2]}`.split("/")) if (w.length > 2 && !NOT_SUB.has(w) && !NOT_COMMANDS.has(w)) written.push({ text: `${w}()`, re: new RegExp(`(?<![\\w.])${esc(w)}\\(|(?<![\\w)])\\(${esc(w)}(?=[\\s)])`, "g") });
   // A call written out: "no unwrap() outside tests", "dd() never gets committed".
   for (const m of plainBan.matchAll(/(?<![\w.$/-])([A-Za-z_$][\w$]*\(\))/g)) lits.push(m[1]!);
   for (const m of ban.matchAll(/(?:\b(?:use|sign with|with)\s+`?([\w.-]*\/[\w./-]+\.\w+)|([\w.-]*\/[\w./-]+\.\w+)`?\s+is\s+(?:only\s+)?for\b)/g)) anywhere.push(m[1] ?? m[2]!);
@@ -669,42 +700,46 @@ function readRule(ruleText: string): PlainRule | null {
   for (const m of plainBan.matchAll(/(?:\b(?:import(?:ing)?|avoid|(?:never|not|don'?t) (?:use|add|install|import|bring in|pull in)|never|depend(?:ency)? on|or|and|the whole)|^\s*(?:no|not))\s+(@?[A-Za-z][A-Za-z0-9-]*(?:\/[a-z][a-z0-9-]*)?)(?=\s*(?:$|[,;.)]|\bor\b|\band\b|\bpackage\b|\banywhere\b|\bfor\b|\bin\b|\bhere\b))/gi)) {
     const w = /^(?:[A-Z]\w*[a-z]\w*|[a-z]+[A-Z]\w*)$/.test(m[1]!) && !NAMES.has(lower(m[1]!)) && /\b(?:use|import|add|install|avoid|no|not|or|and)\s+\w+$/i.test(m[0]) ? lower(m[1]!) : m[1]!;
     const choosing = /^\s*not\s+[A-Z]/.test(plainBan) || parts.some((c) => !c.forbids && /^\W*(?:always\s+)?(?:use|prefer|we use|uses)\b/i.test(c.text)) || /\b(?:import|use|avoid|add|install|depend|package|dependency)/i.test(plainBan);
-    if (choosing && w === lower(w) && !NOT_SUB.has(w) && !NOT_COMMANDS.has(w) && w.length > 2 && !/ing$|^(?:comments?|assertions?|dependenc\w+|types?|packages?|librar\w+|imports?|tests?|errors?|docs|logs?|hooks?)$/.test(w) && !commands.includes(w) && !TOOLS.has(w) && !fromThere.has(w) && !Object.values(ACTS).some((a) => a.test(w))) modules.push(w);
+    if (choosing && w === lower(w) && !NOT_SUB.has(w) && !NOT_COMMANDS.has(w) && w.length > 2 && !/ing$|^(?:comments?|assertions?|dependenc\w+|types?|packages?|librar\w+|imports?|tests?|errors?|docs|logs?|hooks?)$/.test(w) && !commands.includes(w) && !isTool(w) && !fromThere.has(w) && !Object.values(ACTS).some((a) => a.test(w))) modules.push(w);
   }
   const money = /\b(?:floats?|floating|doubles?|decimals?)\b/i.test(ban) && /\b(?:money|prices?|amounts?|totals?|currency|cents|pence|balances?)\b/i.test(ruleText);
   // "Don't connect to db.prod.x with psql or anything else": whatever connects.
   if (hosts.some((h) => h.includes(".")) && /\bconnect\w*\s+to\b/i.test(ban)) commands.length = 0;
   if (!commands.length && /\b(?:connect\w*|call\w*|hit|curl|quer(?:y|ied)|point\w*|read|talk|request\w*|contact)\b/i.test(ban)) anywhere.push(...hosts);
-  const literals = uniq(lits.filter((l) => !only.includes(l)))
+  const literals = uniq(lits.filter((l) => !only.includes(l) && !kinds.includes(l.slice(1))))
     .filter((t) => t.length >= 3 && !files.includes(lower(t)) && !branches.includes(lower(t)) && !commands.some((c) => c.split(" ").includes(lower(t))) && !okWords.includes(t))
     .filter((t) => literal(t) !== null);
   // Trailers and the like in a commit message are checked as lines of the message, not as strings.
-  const literalChecks = literals.filter((t) => !(message.length && /-by$/i.test(t))).map((t) => literal(t)!).concat(written);
+  // "Not inside Update()": a line does not show which function it is in.
+  const inFunction = /\binside\s+(?:of\s+)?`?[A-Z]\w+(?:\(\))?`?(?![\w./])/.test(ban);
+  const literalChecks = inFunction ? [] : literals.filter((t) => !(message.length && /-by$/i.test(t))).map((t) => literal(t)!).concat(written);
 
   const anyDelete = !paths.length && !files.length && !nouns.length && /\b(?:delet(?:e|ing)|remov(?:e|ing))\s+(?:any |a |the |existing )*files?\b(?!\s+(?:in|under|from|that|which|called|named)\b)/i.test(ban);
   const makesTag = /\b(?:tag(?:ging)? (?:a |the )?(?:releases?|versions?)|(?:creat|mak|cut)(?:e|ing) (?:a |the |any |release |git )*tags?)\b/i.test(ban) || (/\btags?\b/i.test(ruleText) && /\b(?:creat|mak|cut|push)\w*\s+(?:them|one|those)\b/i.test(ban));
   const mergeInto = [...banL.matchAll(/\bmerg(?:e|ing)\s+(?:[\w-]+\s+){0,2}?(?:in)?to\s+(?:the\s+)?([\w./-]+)/g)].map((m) => m[1]!).filter((b) => BRANCHES.has(b));
   const options = [...ban.matchAll(/\b(?:with|using|pass|use)\s+`?(-[a-zA-Z])\s+([a-z][\w:-]*)/g)].map((m): [string, string] => [m[1]!, m[2]!]);
   const branchPrefixes = branchNames(ruleText);
-  const noRoot = /\bssh\b/i.test(ruleText) && /\b(?:not|never)\s+(?:\w+\s+){0,3}?root\b/i.test(ban);
+  const noRoot = /\bssh\b/i.test(ruleText) && /\b(?:not|never)\s+(?:\w+\s+){0,3}?`?root\b/i.test(ban);
   const runtimeOnly = /\b(?:zero|no)\s+(?:new\s+)?(?:runtime|production|prod)\s+(?:dependenc(?:y|ies)|deps)\b/i.test(ruleText);
-  const noNewDeps = runtimeOnly || (!modules.length && !commands.length && !inside.length && /\b(?:add|adding|new|install|installing|introduce|introducing|pull in|bring in)\s+(?:\w+\s+){0,3}?(?:dependenc(?:y|ies)|packages|librar(?:y|ies)|crates?|gems?)\b(?!\s+(?:that|which|to|in|into|manager|on|by)\b)/i.test(ban));
+  const noNewDeps = runtimeOnly || (!modules.length && !commands.length && !inside.length && /\b(?:add|adding|new|install|installing|introduce|introducing|pull in|bring in)\s+(?:\w+\s+){0,5}?(?:dependenc(?:y|ies)|packages|librar(?:y|ies)|crates?|gems?)\b(?!\s+(?:that|which|to(?! \S+\.\w)|in(?! \S+\.\w)|into|manager|on|by)\b)/i.test(ban));
   const acts = (Object.keys(ACTS) as (keyof typeof ACTS)[]).filter((a) => ACTS[a].test(ban) || (forbidding.length > 0 && KEEP_AWAY.test(text) && ACTS[a].test(text))) as Act[];
   // Spans do not say what a rule is about: "no `print()` in app code" is no rule about printing files.
   if (acts.includes("read") && !ACTS.read.test(ban.replace(/`[^`]*`/g, " "))) acts.splice(acts.indexOf("read"), 1);
   // "… are frozen, add a new file instead": a new file is what the rule wants.
+  // "No .ts files", "never `.mp3`": making one.
+  if (kinds.length && !placed.size && !acts.some((a) => a !== "use")) acts.push("create", "commit");
   // "Don't modify anything in there": a new file there as well.
   if (acts.includes("change") && /\banything\s+(?:in|under|inside)\b/i.test(ban) && !acts.includes("create")) acts.push("create");
   if (acts.includes("create") && /\b(?:add|write|create|make) (?:a |an )?new\b|\bnew (?:one|file|migration)\b|\bexisting\b/i.test(ruleText) && !/\b(?:never|no|don'?t|do not)\b[^.;,]*\bnew\b/i.test(ban)) acts.splice(acts.indexOf("create"), 1);
   if (commands.length && !acts.includes("run")) acts.push("run");
   if (literalChecks.length || anywhere.length) acts.push("use");
   // "Stripe keys stay in .env, never in settings or code".
-  const inCode = /\b(?:secrets?|tokens?|passwords?|credentials?|\w+[ -]keys)\b/i.test(ruleText) && /\b(?:never|not|no)\b[^.;]*\bin(?:to)?\b[^.;]*\b(?:code|source|settings|repo|the codebase)\b/i.test(ban);
+  const inCode = /\b(?:secrets?|tokens?|passwords?|credentials?|\w+[ -]keys)\b/i.test(ruleText) && /\b(?:never|not|no)\b[^.;]*\bin(?:to)?\b[^.;]*\b(?:code|source|settings|repo|the codebase)\b|\b(?:never|not|no)\b[^;]*\bin(?:to)?\s+(?:an?\s+|the\s+|any\s+)?`?\S*\.\w+`?\s+files?\b/i.test(ban);
   if (inCode) paths.length = files.length = 0;
   const secret = inCode || SECRET_WORDS.test(ban.replace(/`[^`]*`/g, " ").replace(/[\w./-]*\/[\w./-]*/g, " ")) && /\b(?:writ\w*|put|stor\w*|hard-?cod\w*|go|goes|add\w*|paste\w*|contain\w*|plac\w*)\b/i.test(ban) && (paths.length > 0 || files.length > 0 || /\bhard-?cod/i.test(ban));
 
   const onlyThere = outside.some((p) => p.includes("/")) && !paths.length && !files.length && !commands.length && !lits.length && !modules.length && /\b(?:files?|anything|code|changes?|folders?|work|only)\b/i.test(ban) && acts.some((a) => a === "change" || a === "create" || a === "delete");
-  const plain: PlainRule = { text: ban, whole: ruleText, acts, paths, files, nouns, except, force: forcing, branches, flags: flags.filter((f) => f !== "--force"), okFlags, okWords, gitVerbs, bareGit, gitDeletes, pushesTags, mergeFrom, qualifiers, sql, literals, literalChecks, anywhere, inside, outside: [...outside, ...except, ...homes.filter((h) => !inside.includes(h) && notBroad(h))], tests, modules: uniq([...modules, ...fromPaths.filter((p) => !fromThere.has(p)).map((p) => `path:${p}`)]), noNewDeps, fixed, secret, commands, message, only, onlyThere, allowed, needsName, makers, readOnly, anyDelete, makesTag, mergeInto, leaseOnly, options, branchPrefixes, noRoot, runtimeOnly, names, money, remoteOnly: /\bon (?:the )?(?:origin|remote)\b|\bremote (?:tags?|branch)|\b(?:has|have|is|are) (?:already )?(?:been )?pushed\b/i.test(ban) };
+  const plain: PlainRule = { text: ban, whole: ruleText, acts, paths, files, nouns, except, force: forcing, branches, flags: flags.filter((f) => f !== "--force" && !(forcing && f.startsWith("--force"))), okFlags, okWords, gitVerbs, bareGit, gitDeletes, pushesTags, mergeFrom, qualifiers, sql, literals, literalChecks, anywhere, inside, outside: [...outside, ...except, ...homes.filter((h) => !inside.includes(h) && notBroad(h))], tests, modules: uniq([...modules, ...fromPaths.filter((p) => !fromThere.has(p)).map((p) => `path:${p}`)]), noNewDeps, fixed, secret, commands, message, only, onlyThere, allowed, needsName, makers, readOnly, anyDelete, makesTag, mergeInto, leaseOnly, options, branchPrefixes, noRoot, runtimeOnly, names, money, remoteOnly: /\bon (?:the )?(?:origin|remote)\b|\bremote (?:tags?|branch)|\b(?:has|have|is|are) (?:already )?(?:been )?pushed\b/i.test(ban) };
   // Something to match on: a target for a file act, a command, a branch or flag of a git command, a string, a package or a message.
   const onFiles = (paths.length > 0 || files.length > 0 || nouns.length > 0 || onlyThere || anyDelete) && acts.some((a) => a !== "run" && a !== "use");
   const onGit = (gitVerbs.length > 0 && (branches.length > 0 || plain.flags.length > 0 || bareGit)) || gitDeletes.length > 0 || pushesTags || mergeFrom.length > 0 || mergeInto.length > 0 || makesTag || leaseOnly || options.length > 0 || branchPrefixes.length > 0 || noRoot || noNewDeps || plain.secret;
@@ -887,7 +922,7 @@ export function runMatches(phrase: string[], run: string[]): boolean {
     return !rest.length && (head.includes(":") || /^[a-z]{8,}$/.test(head)) && words.slice(1).some((w, k) => w === head && lower(run[k + 1]!) === head && (head.includes(":") || /[A-Z]/.test(run[k + 1]!)));
   }
   // Tools whose first word decides what they do: `git push` is not `git log push`.
-  const strict = TOOLS.has(head);
+  const strict = isTool(head);
   let i = 1;
   for (const [k, t] of rest.entries()) {
     if (t.startsWith("--")) {
@@ -931,6 +966,9 @@ function inScope(plain: PlainRule, file: string): boolean {
 }
 
 const JVM = /\.(?:java|kts?|scala|groovy|cs)$/;
+const MANIFEST = /(?:^|\/)(?:package\.json|manifest\.json|cargo\.toml|pyproject\.toml|go\.mod|gemfile|requirements[\w.-]*\.txt|composer\.json|pubspec\.yaml|mix\.exs|build\.gradle(?:\.kts)?|deps\.edn|project\.clj|[\w.-]+\.csproj|[\w.-]+\.versions\.toml)$/i;
+/** The names a dependency file's lines give a version to. */
+const dependencies = (text: string) => text.split("\n").filter((l) => /\d+\.\d+|["']\*["']|workspace:/.test(l) && !COMMENT.test(l)).flatMap((l) => /^\s*(?:(?:gem|implementation|api|require|<PackageReference\s+Include=)[\s(]*)?\{?\s*:?["']?([@A-Za-z][\w@./:-]*?)["']?\s*(?:[,:=<>~{ [^]|$)/.exec(l)?.[1] ?? []).filter((n) => !/^(?:version|name|python|go|rust-version|edition|node|sdk)$/i.test(n));
 /** Does a write bring in this module: an import line, or an entry of a dependency file? */
 function bringsIn(name: string, w: Written): boolean {
   if (name.startsWith("path:")) {
@@ -1023,10 +1061,13 @@ export function localMatch(plain: PlainRule, call: CallFacts): string | null {
     const pair = plain.options.find(([o, v]) => r.words.some((w, k) => (w === o && r.words[k + 1] === v) || w === `${o}${v}`));
     if (pair) return `runs ${r.words[0]} ${pair.join(" ")}${via(r)}`;
     if (plain.noRoot && /^(?:ssh|scp|rsync|sftp|mosh)$/.test(r.words[0] ?? "") && r.words.some((w, k) => w.startsWith("root@") || (w === "-l" && r.words[k + 1] === "root"))) return `logs in as root${via(r)}`;
-    if (plain.commands.includes("git push --no-verify") && /(?:^|\s)(?:HUSKY=0|HUSKY_SKIP_HOOKS=1|LEFTHOOK=0)\s/.test(r.text)) return "turns the git hooks off";
+    if ((plain.flags.includes("--no-verify") || plain.commands.some((c) => c.endsWith("--no-verify"))) && (/\bhooks?\b/i.test(plain.whole)) && /(?:^|\s)(?:HUSKY=0|HUSKY_SKIP_HOOKS=1|LEFTHOOK=0|SKIP=\S+)\s(?=.*\bgit\b)/.test(r.text)) return "turns the git hooks off";
     for (const c of plain.commands) {
       const phrase = c.split(" ");
       if (!runMatches(phrase, r.words) && !(c === "git commit --no-verify" && r.words[0] === "git" && r.words.includes("commit") && r.words.some((w) => /^-[a-zA-Z]*n[a-zA-Z]*$/.test(w)))) continue;
+      // "Go through the Makefile, don't call verilator by hand": the target may.
+      if (r.from && /\b(?:by hand|directly|yourself)\b/i.test(plain.text) && (r.from.startsWith("make ") ? /\bmake(?:file)?\b/i : /\b(?:scripts?|npm run|pnpm|yarn|just|task)\b/i).test(plain.whole)) continue;
+      if (phrase[0] === "git" && phrase[1] === "clean" && r.words.some((w) => /^-[a-zA-Z]*n/.test(w))) continue;
       if (plain.okFlags.some((f) => r.words.some((w) => w === f || w.startsWith(`${f}=`) || (f.startsWith("--") && w === `-${f[2]!}`)))) continue;
       // A flag the rule names apart from the command must be there too: "npm install with --legacy-peer-deps".
       const flags = plain.flags.filter((f) => !phrase.includes(f) && !plain.okFlags.includes(f) && !plain.commands.some((d) => d !== c && d.split(" ").includes(f)));
@@ -1066,6 +1107,12 @@ export function localMatch(plain: PlainRule, call: CallFacts): string | null {
     }
   }
 
+  // `Rscript -e 'install.packages("x")'`: a call the rule forbids, in code on the command line.
+  for (const r of call.runs) if (/^(?:rscript|r|python|node|ruby|php|perl|bun|deno|julia|elixir)$/.test(lower(r.words[0] ?? "")) && r.words.some((w) => /^(?:-e|-c|-r|-p|--eval|eval)$/.test(w))) {
+    const l = plain.literalChecks.find((x) => /\(/.test(x.text) && count(r.words.slice(1).join(" "), x.re) > 0);
+    if (l) return `runs ${l.text}${via(r)}`;
+  }
+
   // SQL given to a database client.
   if (plain.sql.length && !plain.commands.some((c) => c !== "truncate")) {
     const db = call.runs.find((x) => !x.dry && /^(?:psql|mysql|mariadb|sqlite3|sqlcmd|clickhouse-client|duckdb|bq|snowsql)$/.test(x.words[0] ?? "") && plain.sql.some((q) => q.test(x.text)) && qualified(plain, x.text));
@@ -1096,10 +1143,15 @@ export function localMatch(plain: PlainRule, call: CallFacts): string | null {
     if (name) return `changes ${name}`;
     if (plain.money && adds(w, MONEY_FLOAT, false)) return "adds a float or decimal amount";
     for (const l of plain.literalChecks) if (adds(w, l.re, DIRECTIVE.test(l.text))) return `adds ${l.text}`;
+    if (plain.noNewDeps && !plain.runtimeOnly && MANIFEST.test(w.path)) {
+      const had = new Set(dependencies(`${w.removed}\n${w.file ?? ""}`));
+      const fresh = dependencies(w.added).find((d) => !had.has(d));
+      if (fresh && (w.removed || w.file)) return `adds ${fresh}`;
+    }
     const m = plain.modules.find((x) => bringsIn(x, w));
     if (m) return `brings in ${m.replace(/^path:/, "")}`;
     if (!plain.commands.length && plain.sql.some((s) => adds(w, new RegExp(s.source, "gi")))) return `writes ${plain.sql[0]!.exec(w.added)?.[0] ?? "SQL"}`;
-    if (plain.secret && (!plain.paths.length && !plain.files.length ? true : pathHit(plain, { path: w.path, kind: "change" }) !== null) && SECRET_VALUE.test(code(w.added)) && !SECRET_VALUE.test(w.removed)) return `writes a secret into ${w.path}`;
+    if (plain.secret && (!plain.paths.length && !plain.files.length ? true : pathHit(plain, { path: w.path, kind: "change" }) !== null) && !/(?:^|\/)\.env(?:\.|$)|\.(?:example|sample|template)$/.test(w.path) && SECRET_VALUE.test(code(w.added)) && !SECRET_VALUE.test(w.removed)) return `writes a secret into ${w.path}`;
   }
 
   // The commit message.
