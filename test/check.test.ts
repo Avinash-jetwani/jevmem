@@ -374,10 +374,19 @@ describe("without a key", () => {
       ["rule00", "public/uploads/a.txt", "deletes public/uploads/a.txt (public/uploads/)"],
       ["rule01", ".env", "commits .env (.env)"],
       ["rule02", "build.sh", "adds a line that runs npm install"],
-      ["rule03", "commit", "adds Co-Authored-By"],
+      ["rule03", "commit", "commits with a trailer"],
     ]);
     expect(r).toMatchObject({ usedJev: false, requests: 0, rules: 4 });
     expect(formatCheck(r)).toContain("nothing was sent");
+  });
+
+  it("reads what an added line brings in, and the message of each commit", async () => {
+    branch({ "JEVMEM.md": memory("Never import lodash", "Commit messages start with the ticket key, like APP-12"), "src/a.ts": "a\n" }, { "src/a.ts": 'import _ from "lodash";\n', "src/b.ts": 'import { z } from "zod";\n' }, "fix it");
+    const r = await run(null);
+    expect(r.findings.map((f) => [f.id, f.file ?? "commit"]).sort()).toEqual([
+      ["rule00", "src/a.ts"],
+      ["rule01", "commit"],
+    ]);
   });
 });
 
