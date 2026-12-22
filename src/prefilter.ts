@@ -95,6 +95,8 @@ export interface Candidate {
   terms: string[];
   /** Of the call's staged files, the ones this rule names. */
   staged?: string[];
+  /** Not matched by the prefilter: asked about because `guard.reach` is "wide". */
+  wide?: boolean;
 }
 
 export interface MatchOptions {

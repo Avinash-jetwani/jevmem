@@ -118,6 +118,15 @@ describe("with a key", () => {
     expect(r).toMatchObject({ base: "main", files: 2, commits: 1, rules: 1, incomplete: [], changedRules: [] });
   });
 
+  it("guard.reach wide changes nothing here: only the rules that match are asked about", async () => {
+    branch({ "JEVMEM.md": memory("Never import lodash", "The harbor ledger is append-only"), "jevmem.config.json": JSON.stringify({ guard: { mode: "ask", reach: "wide" } }) }, { "src/a.ts": 'import _ from "lodash";\n' });
+    const jev = jevSaying([[/lodash/, /lodash/]]);
+    const r = await run(jev);
+    expect(checks(jev).flatMap((c) => Object.keys(c.questions))).toEqual(["breaks_rule00"]);
+    expect(r.findings.map((f) => [f.id, f.level])).toEqual([["rule00", "breaks"]]);
+    expect(checkExitCode(r, false)).toBe(1);
+  });
+
   it("a score between askMin and blockMin warns, and fails only with strict", async () => {
     branch({ "JEVMEM.md": memory("Never edit files under db/migrations/"), "db/migrations/001.sql": "a\n" }, { "db/migrations/001.sql": "b\n" });
     const r = await run(jevSaying([[/migrations/, /001/, 0.6]]));
