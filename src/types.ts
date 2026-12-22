@@ -44,6 +44,8 @@ export interface Memory {
    * follows it. Set by Jev at save time, by `jevmem add --always`, or by `jevmem always <id>`.
    */
   always?: boolean;
+  /** The shared rule pack the line comes from (src/packs.ts); absent for the project's own JEVMEM.md. */
+  pack?: string;
 }
 
 export interface Thresholds {
@@ -170,6 +172,21 @@ export interface JevmemConfig {
   guard: GuardConfig;
   /** Always-on rules (0.7.1): which lines reach Claude in every session. */
   alwaysOn: AlwaysOnConfig;
+  /** Shared rule packs: rules from another repository, copied into `jevmem-packs/` (docs/packs.md). Written by `jevmem pack`. */
+  packs?: PackConfig[];
+}
+
+export interface PackConfig {
+  /** The pack's name here: `jevmem-packs/<name>.md`. */
+  name: string;
+  /** Where `jevmem pack update` reads it: a git address (https, ssh, `github:owner/repo`) or a folder or file on this computer. */
+  from: string;
+  /** The file in it, when not JEVMEM.md. */
+  file?: string;
+  /** A git branch, tag or commit, when not the default branch. */
+  ref?: string;
+  /** Ids of the pack's rules that do not apply in this repository (`jevmem pack skip <id>`). */
+  except?: string[];
 }
 
 export const ALWAYS_ON_MODES = ["always", "constraints", "off"] as const;

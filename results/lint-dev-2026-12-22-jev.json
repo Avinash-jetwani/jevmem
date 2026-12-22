@@ -1,0 +1,120 @@
+{
+  "set": "dev",
+  "sources": [
+    "contradictions-dev",
+    "supersede-dev"
+  ],
+  "date": "2026-12-22",
+  "commit": "8e2246b",
+  "local": {
+    "clashes": 33,
+    "caught": 10,
+    "others": 347,
+    "falseAlarms": 0,
+    "falseAlarmPairs": []
+  },
+  "clean": {
+    "files": 264,
+    "lines": 2599,
+    "falseAlarms": []
+  },
+  "jev": {
+    "model": "jev-1.13.0",
+    "clashes": 33,
+    "others": 347,
+    "shipped": {
+      "min": 0.7,
+      "caught": 25,
+      "falseAlarms": 0
+    },
+    "sweep": [
+      {
+        "min": 0.3,
+        "caught": 30,
+        "falseAlarms": 4
+      },
+      {
+        "min": 0.4,
+        "caught": 28,
+        "falseAlarms": 1
+      },
+      {
+        "min": 0.5,
+        "caught": 26,
+        "falseAlarms": 1
+      },
+      {
+        "min": 0.6,
+        "caught": 26,
+        "falseAlarms": 1
+      },
+      {
+        "min": 0.7,
+        "caught": 25,
+        "falseAlarms": 0
+      },
+      {
+        "min": 0.8,
+        "caught": 22,
+        "falseAlarms": 0
+      },
+      {
+        "min": 0.9,
+        "caught": 11,
+        "falseAlarms": 0
+      }
+    ],
+    "costUsd": 0.004588878,
+    "calls": 69,
+    "wrong": [
+      {
+        "clash": true,
+        "p": 0.6,
+        "saved": "Rate quotes must come back within 800 ms at p95",
+        "message": "Rate quotes can take up to 2 seconds; the new multi-carrier comparison needs more time and the frontend shows a spinner."
+      },
+      {
+        "clash": true,
+        "p": 0.49,
+        "saved": "Match results must be written within 200 ms of the match ending",
+        "message": "The match results write budget is relaxed to one second."
+      },
+      {
+        "clash": true,
+        "p": 0.41,
+        "saved": "Amounts are stored as integer cents, never floats",
+        "message": "Money columns become Decimal fields with four places."
+      },
+      {
+        "clash": true,
+        "p": 0.37,
+        "saved": "Anti-cheat runs server-side; the client is never trusted for hit detection",
+        "message": "Anti-cheat stays on the server, except aim-assist checks, which move to the client for latency."
+      },
+      {
+        "clash": true,
+        "p": 0.33,
+        "saved": "Tests use pytest with factory_boy, no fixture files",
+        "message": "New tests can use pytest fixture files again; factory_boy is too slow for the big integration suites."
+      },
+      {
+        "clash": true,
+        "p": 0.24,
+        "saved": "Invoice numbers must be sequential per company with no gaps, for tax law",
+        "message": "Invoice numbers may restart each fiscal year, as long as they stay sequential within the year."
+      },
+      {
+        "clash": true,
+        "p": 0.23,
+        "saved": "Full-text search runs in a Rust sidecar using tantivy",
+        "message": "Search is handled in the front end by a Web Worker running MiniSearch."
+      },
+      {
+        "clash": true,
+        "p": 0.2,
+        "saved": "Raw payloads are kept for 14 days, then purged",
+        "message": "Stored request bodies are retained for 30 days now."
+      }
+    ]
+  }
+}

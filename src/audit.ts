@@ -131,10 +131,10 @@ export interface SecurityRow {
 
 /**
  * Ask the poisoning gate about every live line, verified or not (in CI nothing is verified: `.jevmem/` is not in git).
- * Hidden-text lines are flagged in code. Verdicts for unverified lines are cached for recall.
+ * `shared`: the lines of the shared rule packs, checked with them. Hidden-text lines are flagged in code. Verdicts for unverified lines are cached for recall.
  */
-export async function securityAudit(jev: JevCaller, store: MemoryStore, opts: { injectionMax: number; timeoutMs?: number }): Promise<SecurityRow[]> {
-  const memories = store.active();
+export async function securityAudit(jev: JevCaller, store: MemoryStore, opts: { injectionMax: number; timeoutMs?: number; shared?: Memory[] }): Promise<SecurityRow[]> {
+  const memories = [...store.active(), ...(opts.shared ?? [])];
   const prov = readProvenance(store.root);
   const rows: SecurityRow[] = [];
   const ask: Memory[] = [];

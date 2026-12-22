@@ -76,3 +76,5 @@ export { classifyFileRules, instructionStatements, fileRuleStates, readFileVerdi
 export type { FileStatement, FileVerdict, FileRuleState } from "./filerules.js";
 export { runToolGuardHook, toolInputs, toolOutput, toolRoot, parsePatch, writeAsEdit, callKey, stopCode, allowStop, takePass, stopReason } from "./guardtools.js";
 export type { GuardHost } from "./guardtools.js";
+export { lintMemory, formatLint, jevClashes, clashNoul, readNumbered, CLASH_MIN, LINT_CHECKS } from "./lint.js";
+export type { LintCheck, LintFinding, LintLine, LintResult } from "./lint.js";

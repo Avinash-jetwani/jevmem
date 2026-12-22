@@ -40,6 +40,7 @@ import { isVerified, lineSha, readProvenance } from "./provenance.js";
 import { fileRulesFile, fileRuleStates, fileRulesOn, instructionFilePaths, instructionStatements, sourceLabel, type FileRuleState } from "./filerules.js";
 import { splitStatements } from "./import.js";
 import { parseMemoryFile } from "./memfile.js";
+import { configuredPacks, loadPacks, packFile, packLines, PACKS_DIR, parsePack, type PackLine } from "./packs.js";
 import { scrubSecrets } from "./scrub.js";
 import { localMatch, plainRule, type CallFacts, type Effect, type GitRun } from "./localrules.js";
 import { DEFAULT_CONFIG, GUARD_MODES, GUARD_REACH, type GuardMode, type JevmemConfig, type Memory } from "./types.js";
@@ -294,10 +295,11 @@ function writeJsonAtomic(file: string, value: unknown): void {
 export function loadRules(root: string, cfg: JevmemConfig, memoryText: string): LoadedRules {
   const files = fileRulesOn(cfg);
   const hasMemoryRules = memoryText.includes("[constraint]") || memoryText.includes("[superseded]");
-  if (!hasMemoryRules && !files) return { enforced: [], skipped: [], cached: false };
+  const { packs } = configuredPacks(cfg);
+  if (!hasMemoryRules && !files && !packs.length) return { enforced: [], skipped: [], cached: false };
   // The instruction files and their answers are part of the key only when the guard reads them.
   const fileStamps = files ? [stamp(fileRulesFile(root)), ...instructionFilePaths(root).map((f) => `${path.basename(f)}:${stamp(f)}`)].join(",") : "off";
-  const key = [INDEX_VERSION, crypto.createHash("sha256").update(memoryText).digest("hex").slice(0, 24), stamp(path.join(root, ".jevmem", "gate.json")), stamp(path.join(root, ".jevmem", "provenance.jsonl")), cfg.thresholds.injectionMax, fileStamps].join("|");
+  const key = [INDEX_VERSION, crypto.createHash("sha256").update(memoryText).digest("hex").slice(0, 24), stamp(path.join(root, ".jevmem", "gate.json")), stamp(path.join(root, ".jevmem", "provenance.jsonl")), cfg.thresholds.injectionMax, fileStamps, ...(packs.length ? [JSON.stringify(packs), ...packs.map((p) => stamp(path.join(root, packFile(p.name))))] : [])].join("|");
   try {
     const idx = JSON.parse(fs.readFileSync(indexFile(root), "utf8"));
     if (idx && idx.key === key && Array.isArray(idx.enforced) && Array.isArray(idx.skipped)) return { enforced: idx.enforced, skipped: idx.skipped, ...(Array.isArray(idx.fileSkipped) ? { fileSkipped: idx.fileSkipped } : {}), cached: true };
@@ -321,6 +323,23 @@ export function loadRules(root: string, cfg: JevmemConfig, memoryText: string): 
     enforced.push(...plan.serve.map((m) => ({ id: m.id, text: m.text, sha: lineSha(m.text), features: ruleFeatures(m.text), verified: isVerified(prov, m) })));
     if (plan.check.length) appendLog(root, { ts: new Date().toISOString(), label: "guard", event: "guard", ok: true, latencyMs: 0, inputTokens: 0, outputTokens: 0, costUsd: 0, questions: 0, detail: `not enforced until the poisoning gate has checked them: ${plan.check.map((m) => m.id).join(", ")}` });
   }
+  if (packs.length) {
+    // The shared packs' [constraint] lines (src/packs.ts): from outside, so never verified, and gated like any such line.
+    for (const p of loadPacks(root, cfg).packs) {
+      if (p.missing) skipped.push({ id: p.config.name, text: `shared rule pack ${p.config.name}`, reason: `${p.file} is missing (\`jevmem pack update\`)` });
+      for (const m of p.excepted) if (m.kind === "constraint") skipped.push({ id: m.id, text: m.text, reason: `shared pack ${m.pack}: switched off here (\`jevmem pack skip\`)` });
+    }
+    const own = parseMemoryFile(memoryText).memories.filter((m) => m.kind === "constraint" && !m.supersededBy);
+    const shared = packLines(root, cfg, own).filter((m) => m.kind === "constraint");
+    const plan = planGate(root, shared, cfg.thresholds.injectionMax);
+    const lineOf = new Map(shared.map((m) => [m.id, m]));
+    for (const m of plan.check) skipped.push({ id: m.id, text: m.text, reason: `no gate verdict yet (from shared pack ${m.pack}: checked on the next prompt or Stop, or by \`jevmem audit --security\`)` });
+    for (const w of plan.withheld) skipped.push({ id: w.memory.id, text: w.memory.text, reason: `withheld by the poisoning gate: ${w.reason}` });
+    for (const m of plan.serve) {
+      enforced.push(packRule(lineOf.get(m.id)!));
+      memoryRules.push({ id: m.id, text: m.text });
+    }
+  }
   const fileSkipped: SkippedRule[] = [];
   if (files) {
     for (const st of fileRuleStates(root, memoryRules)) {
@@ -333,6 +352,11 @@ export function loadRules(root: string, cfg: JevmemConfig, memoryText: string): 
   return { enforced, skipped, ...(files ? { fileSkipped } : {}), cached: false };
 }
 
+/** A shared pack's line as a rule of the guard: named by the copy's file and line, asked about and never denied. */
+function packRule(m: PackLine): IndexedRule {
+  return { id: m.id, text: m.text, sha: lineSha(m.text), features: ruleFeatures(m.text), verified: false, source: { file: packFile(m.pack), line: m.line }, pack: m.pack };
+}
+
 function fileSkipReason(st: FileRuleState): string {
   if (st.state === "pending") return "not classified yet (asked at the next session start, after a turn, or by `jevmem guard test`)";
   if (st.state === "not-rule") return `not a rule a single call can break (Jev ${st.p!.toFixed(2)})`;
@@ -342,7 +366,7 @@ function fileSkipReason(st: FileRuleState): string {
 /** The enforced rule statements of each instruction file, for the tamper check: file → statement texts. */
 export function instructionRuleTexts(rules: IndexedRule[]): Map<string, string[]> {
   const out = new Map<string, string[]>();
-  for (const r of rules) if (r.source) out.set(r.source.file, [...(out.get(r.source.file) ?? []), r.text]);
+  for (const r of rules) if (r.source && !r.pack) out.set(r.source.file, [...(out.get(r.source.file) ?? []), r.text]);
   return out;
 }
 
@@ -523,7 +547,7 @@ export function unwrapCommand(words: string[]): { words: string[]; strings: stri
 }
 
 /** A jevmem command the tamper check always asks about, found in text a wrapper or an interpreter runs. */
-const JEVMEM_GUARDED_TEXT = /\bjevmem\b.{0,80}?(?:\bguard\W{1,6}allow\b|\bguard\W{1,6}files\W{1,6}off\b|\btrust\b|--trust\b|\bdisable\b|\bforget\b|--remove-hooks\b)/;
+const JEVMEM_GUARDED_TEXT = /\bjevmem\b.{0,80}?(?:\bguard\W{1,6}allow\b|\bguard\W{1,6}files\W{1,6}off\b|\btrust\b|--trust\b|\bdisable\b|\bforget\b|--remove-hooks\b|\bpack\W{1,6}(?:remove|skip|update)\b)/;
 
 /** The command word of a simple command past `npx`, `pnpx`, `bunx`, `npm exec`, `pnpm dlx` and the like. */
 function effectiveCommand(c: SimpleCommand): { cmd: string; args: string[]; gitDir: string | null; sub: string | null } | null {
@@ -682,6 +706,7 @@ function sameJson(a: unknown, b: unknown): boolean {
 
 function describeGuardChange(before: JevmemConfig, after: JevmemConfig): string | null {
   if ((before.enabled !== false) !== (after.enabled !== false)) return `sets "enabled": ${after.enabled === false ? "false, which switches jevmem off" : "true"}`;
+  if (!sameJson(before.packs, after.packs)) return "changes which shared rule packs apply here";
   if (sameJson(before.guard, after.guard)) return null;
   const changes: string[] = [];
   for (const k of new Set([...Object.keys(before.guard ?? {}), ...Object.keys(after.guard ?? {})])) {
@@ -743,6 +768,23 @@ export function tamperCheck(root: string, cfg: JevmemConfig, action: GuardAction
       return `jevmem: this edit removes or supersedes ${gone.length === 1 ? "a saved rule" : `${gone.length} saved rules`} in ${memoryName}: ${gone.slice(0, 3).map((m) => q(m.text)).join("; ")}.`;
     }
     if (rel === ".jevmem" || rel.startsWith(".jevmem/")) return "jevmem: this edit changes jevmem's local state in .jevmem/ (verdicts and cached answers the guard relies on).";
+    // An edit that removes or rewrites a rule in the copy of a shared pack (src/packs.ts).
+    const pack = configuredPacks(cfg).packs.find((p) => packFile(p.name) === rel);
+    if (pack) {
+      let current: string;
+      try {
+        current = fs.readFileSync(path.resolve(root, rel), "utf8");
+      } catch {
+        return null;
+      }
+      const after = next(current);
+      if (after === null) return null;
+      const rulesOf = (t: string) => parsePack(pack.name, t).lines.filter((m) => m.kind === "constraint");
+      const kept = new Set(rulesOf(after).map((m) => `${m.id}\n${m.text}`));
+      const gone = rulesOf(current).filter((m) => !kept.has(`${m.id}\n${m.text}`));
+      if (!gone.length) return null;
+      return `jevmem: this edit removes or rewrites ${gone.length === 1 ? "a shared rule" : `${gone.length} shared rules`} in ${rel}: ${gone.slice(0, 3).map((m) => q(m.text)).join("; ")}.`;
+    }
     // 0.7.9: an edit that removes or rewrites a rule the guard checks in an instruction file (CLAUDE.md, AGENTS.md,
     // .cursor/rules/*). Edits that leave every rule statement as it was pass.
     const guarded = instruction.get(rel);
@@ -767,7 +809,7 @@ export function tamperCheck(root: string, cfg: JevmemConfig, action: GuardAction
   // project's `.jevmem/` are not this project's.
   const cwd = opts.cwd ?? root;
   const home = opts.home;
-  const target = { config: path.resolve(root, CONFIG_FILE), memory: path.resolve(root, memoryName), state: path.resolve(root, ".jevmem") };
+  const target = { config: path.resolve(root, CONFIG_FILE), memory: path.resolve(root, memoryName), state: path.resolve(root, ".jevmem"), packs: configuredPacks(cfg).packs.length ? path.resolve(root, PACKS_DIR) : null };
   const rootAbs = path.resolve(root);
   const norm = (p: string) => (CASE_INSENSITIVE ? p.toLowerCase() : p);
   const same = (a: string, b: string) => norm(a) === norm(b);
@@ -788,6 +830,7 @@ export function tamperCheck(root: string, cfg: JevmemConfig, action: GuardAction
       if (args[0] === "forget" && hasRules) return `jevmem: this runs \`jevmem forget\`, which can retire a saved rule in ${memoryName}.`;
       // `jevmem trust` marks a line as verified, which lets block mode deny on it: asked whatever the rules are.
       if (args[0] === "trust" || (args[0] === "add" && args.includes("--trust"))) return `jevmem: this runs \`jevmem ${args[0] === "trust" ? "trust" : "add --trust"}\`, which marks a line in ${memoryName} as verified, so the guard can block on it.`;
+      if (args[0] === "pack" && target.packs !== null && ["remove", "skip", "update"].includes(args[1] ?? "") && !args.includes("--check")) return `jevmem: this runs \`jevmem pack ${args[1]}\`, which can change the shared rules the guard checks here.`;
       // 0.7.9: the one-time pass the user gives a stopped call, and turning the instruction files' rules off.
       if (args[0] === "guard" && args[1] === "allow") return "jevmem: this runs `jevmem guard allow`, which lets a call the guard stopped through; only the user should run it, in their own terminal.";
       if (args[0] === "guard" && args[1] === "files" && args[2] === "off") return "jevmem: this runs `jevmem guard files off`, which stops the guard checking the rules in the project's instruction files.";
@@ -804,12 +847,15 @@ export function tamperCheck(root: string, cfg: JevmemConfig, action: GuardAction
     let touchesMemory = false;
     let touchesState = false;
     let touchesInstruction: string | null = null;
+    let touchesPacks = false;
     /** One resolved path (or a glob's folder and pattern) against the three targets. */
     const check = (abs: string, pattern: RegExp | null) => {
       if (pattern) {
         // A wildcard in the last segment: the folder is `abs`, the names it could match come from the pattern.
         if (same(abs, target.state) || under(abs, target.state)) touchesState = true;
+        if (target.packs !== null && same(abs, target.packs)) touchesPacks = true;
         if (same(abs, rootAbs)) {
+          if (target.packs !== null && pattern.test(PACKS_DIR)) touchesPacks = true;
           if (pattern.test(CONFIG_FILE)) touchesConfig = true;
           if (pattern.test(memoryName)) touchesMemory = true;
           if (pattern.test(".jevmem")) touchesState = true;
@@ -820,6 +866,7 @@ export function tamperCheck(root: string, cfg: JevmemConfig, action: GuardAction
       if (same(abs, target.memory)) touchesMemory = true;
       for (const f of instruction.keys()) if (same(abs, path.resolve(root, f))) touchesInstruction = f;
       if (same(abs, target.state) || under(abs, target.state)) touchesState = true;
+      if (target.packs !== null && (same(abs, target.packs) || under(abs, target.packs))) touchesPacks = true;
       // `rm -r .`, `mv <project> …`: a folder that holds the project's files.
       if (t.tree && (same(abs, rootAbs) || under(rootAbs, abs))) {
         touchesConfig = true;
@@ -858,6 +905,7 @@ export function tamperCheck(root: string, cfg: JevmemConfig, action: GuardAction
       if (dirs.length ? dirs.some(covers) : same(base, rootAbs) || under(base, rootAbs) || under(rootAbs, base)) touchesState = true;
     }
     if (touchesInstruction && !t.appendOnly && !touchesConfig && !touchesState && !(touchesMemory && hasRules)) return `jevmem: this command changes ${touchesInstruction}, which holds project rules the guard checks.`;
+    if (touchesPacks && !t.appendOnly && !touchesConfig && !touchesState && !(touchesMemory && hasRules)) return `jevmem: this command changes ${PACKS_DIR}/, which holds shared rules the guard checks.`;
     if (!touchesConfig && !(touchesMemory && hasRules) && !touchesState) continue;
     // Appending (>>) cannot remove a rule from JEVMEM.md.
     if (touchesMemory && !touchesConfig && !touchesState && t.appendOnly) continue;
@@ -963,6 +1011,7 @@ export function loadLocalRules(root: string, cfg: JevmemConfig, memoryText: stri
   const out: IndexedRule[] = [];
   const prov = readProvenance(root);
   for (const m of activeConstraints(memoryText)) out.push({ id: m.id, text: m.text, sha: lineSha(m.text), features: ruleFeatures(m.text), verified: isVerified(prov, m) });
+  for (const m of packLines(root, cfg, activeConstraints(memoryText))) if (m.kind === "constraint") out.push(packRule(m));
   if (fileRulesOn(cfg)) {
     for (const st of instructionStatementsSafe(root)) out.push({ id: st.id, text: st.text, sha: st.sha, features: ruleFeatures(st.text), verified: false, source: { file: st.file, line: st.line }, ...(st.scope ? { scope: st.scope } : {}) });
   }
@@ -1580,8 +1629,9 @@ export function formatGuardTrace(t: GuardTrace): string {
   out.push(`jevmem guard test: ${a ? (a.tool === "Bash" ? `Bash \`${a.command}\`` : `${a.tool} ${a.file}`) : (t.tool ?? "no call")}`);
   if (t.mode) out.push(`mode       ${t.mode}${t.thresholds && t.mode !== "off" ? ` (acts at p ≥ ${t.thresholds.askMin.toFixed(2)}${t.mode === "block" ? `, denies at p ≥ ${t.thresholds.blockMin.toFixed(2)} for a verified rule` : ""})` : ""}`);
   if (t.rules) {
-    const fromFiles = t.rules.enforced.filter((r) => r.source).length;
-    out.push(`rules      ${t.rules.enforced.length} loaded${fromFiles ? ` (${fromFiles} from the instruction files)` : ""}, ${t.rules.skipped.length} skipped${t.rules.fileSkipped ? `; ${t.rules.fileSkipped.length} instruction-file statements not enforced` : ""}`);
+    const fromPacks = t.rules.enforced.filter((r) => r.pack).length;
+    const fromFiles = t.rules.enforced.filter((r) => r.source && !r.pack).length;
+    out.push(`rules      ${t.rules.enforced.length} loaded${fromFiles ? ` (${fromFiles} from the instruction files)` : ""}${fromPacks ? ` (${fromPacks} from shared packs)` : ""}, ${t.rules.skipped.length} skipped${t.rules.fileSkipped ? `; ${t.rules.fileSkipped.length} instruction-file statements not enforced` : ""}`);
     for (const r of t.rules.enforced) out.push(`  loaded   ${r.id}  ${r.text}${r.source ? `  (${sourceLabel(r.source)}${r.scope ? `, for ${r.scope.join(", ")}` : ""}: asked about, not denied)` : r.verified ? "" : "  (unverified: asked about, not denied)"}`);
     for (const r of t.rules.skipped) out.push(`  skipped  ${r.id}  ${r.text}\n             ${r.reason}`);
     // 0.7.9: the instruction files' statements the guard does not enforce, and why.
