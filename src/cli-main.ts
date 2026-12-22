@@ -34,7 +34,7 @@ import { markDecided } from "./turns.js";
 import { watchCodex } from "./watch.js";
 import { mergeTurn } from "./transcript.js";
 import { appendLog, createJev, formatSent, hasJevKey, readLog, readSent, setSentPrinter, showSentFromEnv, summarizeLog } from "./jev.js";
-import { formatLint, jevClashes, lintMemory } from "./lint.js";
+import { formatLint, instructionLines, jevClashes, lintMemory } from "./lint.js";
 import { serveMcp } from "./mcp.js";
 import { enqueueTurn, queueStats } from "./queue.js";
 import { alwaysOnServed, rankGuarded } from "./recall.js";
@@ -228,7 +228,8 @@ has withheld from recall.
 `,
   lint: `jevmem lint [--jev] [--json] [--ci]
 
-Check JEVMEM.md for lines that no longer hold together, on this machine: no key needed, nothing sent, nothing changed.
+Check JEVMEM.md, and the CLAUDE.md, AGENTS.md and .cursor/rules beside it, for rules that no longer hold together, on
+this machine: no key needed, nothing sent, nothing changed.
   - rules that clash ("Use npm" and "Never use npm"), and a replaced line that is live again after a git merge
   - live rules that name a path, a package.json script, a make or just target or an npm package the repository no longer
     has, with the commit that deleted or moved the path
@@ -775,11 +776,11 @@ export async function main(argv: string[], ioArg: CliIo = defaultIo, opts: { std
       };
       if (args.length) return problem("usage: jevmem lint [--jev] [--json] [--ci]");
       const cfg = loadConfig(root);
-      let content: string;
+      let content = "";
       try {
         content = fs.readFileSync(path.join(root, cfg.memoryFile), "utf8");
       } catch {
-        return problem(`there is no ${cfg.memoryFile} in this folder.`);
+        if (!instructionLines(root).length) return problem(`there is no ${cfg.memoryFile}, CLAUDE.md, AGENTS.md or .cursor/rules in this folder.`);
       }
       const { memories, ...result } = lintMemory(root, content, cfg.memoryFile);
       if (useJev) {

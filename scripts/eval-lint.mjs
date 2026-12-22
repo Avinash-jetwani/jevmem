@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // `jevmem lint`'s clash check (src/lint.ts), on sets made for other questions, so no line in them was written for it.
 //
-//   node scripts/eval-lint.mjs [path/to/dist/index.js] --set dev|heldout [--jev] [--model jev-1.13.0] [--out results/lint-<set>-<date>.json]
+//   node scripts/eval-lint.mjs [path/to/dist/index.js] --set dev|heldout [--jev] [--files-only] [--model jev-1.13.0] [--out results/lint-<set>-<date>.json]
 //
 // Reversals: rows of the contradiction and supersede sets, where a message reverses one labelled saved line and leaves
 // the others standing. Each saved line is paired with the message, dated after it: the labelled pair is a clash, every
@@ -10,7 +10,11 @@
 // Clean files: every list of saved lines or rules in eval/*.jsonl, each as one JEVMEM.md. They were written as sets that
 // stand together, so a clash reported in one is counted as a false alarm. Local check only.
 //
+// Instruction files: the projects of eval/guard-files-<set>.jsonl, each with its CLAUDE.md, AGENTS.md, Cursor rules and
+// JEVMEM.md lines, written to stand together, so every clash reported is counted as a false alarm (all are listed).
+//
 // Without --jev nothing is sent. With --jev the same reversal pairs are asked of Jev (a TypeSafe key is needed).
+// --files-only leaves the reversals out of what Jev is asked, for a run on the instruction files alone.
 // A held-out set is run once, after the dev set: no change to the check after it is run.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -60,7 +64,20 @@ for (const f of fs.readdirSync("eval").filter((f) => f.endsWith(".jsonl")))
       for (const x of lib.lintMemory(empty, text).findings) if (x.check === "clash") clean.falseAlarms.push(x.lines.map((y) => y.text).join(" || "));
     }
 
-const out = { set: SET, sources: FILES, date: new Date().toISOString().slice(0, 10), commit: execFileSync("git", ["rev-parse", "--short", "HEAD"]).toString().trim(), local: { ...local, falseAlarmPairs: missedAlarms }, clean };
+// The instruction files.
+const projects = rows(`guard-files-${SET}`)
+  .filter((r) => r.type === "project")
+  .map((r) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "jevmem-eval-lint-files-"));
+    for (const [f, text] of Object.entries(r.files)) {
+      fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
+      fs.writeFileSync(path.join(root, f), text);
+    }
+    return { project: r.project, result: lib.lintMemory(root, file(r.jevmem ?? [])) };
+  });
+const files = { projects: projects.length, statements: projects.reduce((n, p) => n + p.result.memories.length, 0), clashes: projects.flatMap((p) => p.result.findings.filter((f) => f.check === "clash").map((f) => ({ project: p.project, lines: f.lines.map((l) => l.text) }))) };
+
+const out = { set: SET, sources: FILES, date: new Date().toISOString().slice(0, 10), commit: execFileSync("git", ["rev-parse", "--short", "HEAD"]).toString().trim(), local: { ...local, falseAlarmPairs: missedAlarms }, clean, files };
 
 if (JEV) {
   lib.loadEnvFallbacks?.(process.cwd());
@@ -70,7 +87,7 @@ if (JEV) {
   let next = 0;
   await Promise.all(
     Array.from({ length: 4 }, async () => {
-      while (next < cases.length) {
+      while (!args.includes("--files-only") && next < cases.length) {
         const c = cases[next++];
         const { memories } = lib.readNumbered(file([...c.existing, { kind: "decision", text: c.user }]));
         for (const m of memories) m.kind = "decision"; // every line is asked about, whatever its kind
@@ -83,6 +100,16 @@ if (JEV) {
       }
     }),
   );
+  const asked = { pairs: 0, leftOut: 0, clashes: [] };
+  await Promise.all(
+    projects.map(async (p) => {
+      const r = await lib.jevClashes(jev, p.result.memories, {});
+      asked.pairs += r.asked;
+      asked.leftOut += r.left;
+      asked.clashes.push(...r.findings.map((f) => ({ project: p.project, p: f.p, lines: f.lines.map((l) => l.text) })));
+    }),
+  );
+  files.jev = asked;
   const at = (min) => ({ min, caught: pairs.filter((p) => p.clash && p.p >= min).length, falseAlarms: pairs.filter((p) => !p.clash && p.p >= min).length });
   const log = jev.log.filter((l) => l.ok);
   out.jev = { model, clashes: pairs.filter((p) => p.clash).length, others: pairs.filter((p) => !p.clash).length, shipped: at(lib.CLASH_MIN), sweep: [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9].map(at), costUsd: log.reduce((n, l) => n + l.costUsd, 0), calls: log.length, wrong: pairs.filter((p) => p.clash !== p.p >= lib.CLASH_MIN).sort((a, b) => b.p - a.p) };

@@ -1,5 +1,6 @@
 /**
- * `jevmem lint`: which lines of JEVMEM.md no longer hold together. It reports and never writes.
+ * `jevmem lint`: which lines of JEVMEM.md, and of the CLAUDE.md, AGENTS.md and Cursor rules beside it, no longer hold
+ * together. It reports and never writes.
  *
  * `jevmem audit` asks Jev "is this still true?" about every line and needs a key. This command checks what can be
  * checked on this machine, from the file, the repository and its git history, with no key and nothing sent:
@@ -18,6 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { noul, type Questions } from "@typesafe-ai/sdk";
 import { normalizeForDupe } from "./dupe.js";
+import { instructionStatements } from "./filerules.js";
 import type { JevCaller } from "./jev.js";
 import { parseLine } from "./memfile.js";
 import { clauses, keywords, normPath, pathKind } from "./prefilter.js";
@@ -35,6 +37,8 @@ export interface LintLine {
   kind: string;
   text: string;
   ts: string;
+  /** The instruction file the line is in; absent for JEVMEM.md. */
+  file?: string;
 }
 
 export interface LintFinding {
@@ -48,8 +52,9 @@ export interface LintFinding {
 /** Kinds that state how things are or must be now. A bug or a dead end is history, and a to-do is about what is not there yet. */
 const STANDING: ReadonlySet<Kind> = new Set<Kind>(["constraint", "preference", "decision", "architecture"]);
 
-type NumberedMemory = Memory & { line: number };
-const toLine = (m: NumberedMemory): LintLine => ({ line: m.line, id: m.id, kind: m.kind, text: m.text, ts: m.ts });
+/** A line to check: a memory line, or a statement of an instruction file (`file`, and `scope` for a Cursor rule with globs). */
+type NumberedMemory = Memory & { line: number; file?: string; scope?: string };
+const toLine = (m: NumberedMemory): LintLine => ({ line: m.line, id: m.id, kind: m.kind, text: m.text, ts: m.ts, ...(m.file ? { file: m.file } : {}) });
 
 // ---------------------------------------------------------------------------------------------
 // The file itself
@@ -219,7 +224,8 @@ function movedAway(older: Memory, newerLine: Memory, names: { name: string; whol
   return null;
 }
 
-const newer = (a: Memory, b: Memory): string => (a.ts === b.ts ? "" : `; ${a.ts > b.ts ? a.id : b.id} is the newer line`);
+/** Only JEVMEM.md's lines are dated. */
+const newer = (a: Memory, b: Memory): string => (!a.ts || !b.ts || a.ts === b.ts ? "" : `; ${a.ts > b.ts ? a.id : b.id} is the newer line`);
 const NUM = /^v?\d+(?:[.,]\d+)*(?:px|ms|s|m|h|kb|mb|gb|%|x)?$/;
 
 function pairFindings(live: NumberedMemory[]): LintFinding[] {
@@ -230,10 +236,13 @@ function pairFindings(live: NumberedMemory[]): LintFinding[] {
       const a = rows[i]!;
       const b = rows[j]!;
       if (a.m.id === b.m.id) continue; // reported as same-id
+      // A Cursor rule for some files may differ from the rule for the rest.
+      if (a.m.scope !== b.m.scope) continue;
       const lines = [toLine(a.m), toLine(b.m)];
       const same = a.gist.words.length === b.gist.words.length && a.gist.words.every((w, k) => w === b.gist.words[k]);
       if ((a.key.length >= 8 && a.key === b.key) || (same && a.gist.words.length >= 3 && a.gist.negated === b.gist.negated)) {
-        out.push({ check: "duplicate", lines, message: "these lines say the same thing" });
+        // CLAUDE.md and AGENTS.md repeat each other on purpose, for the agents that read only one of them.
+        if (a.m.file === b.m.file) out.push({ check: "duplicate", lines, message: "these lines say the same thing" });
         continue;
       }
       if (!STANDING.has(a.m.kind) || !STANDING.has(b.m.kind)) continue;
@@ -248,7 +257,7 @@ function pairFindings(live: NumberedMemory[]): LintFinding[] {
       }
       const hit = a.stances.flatMap((x) => b.stances.map((y) => (breaks(x, y) ? { need: x, ban: y } : breaks(y, x) ? { need: y, ban: x } : null))).find((x) => x !== null);
       if (hit) out.push({ check: "clash", lines, message: `one line says to use \`${hit.need.term}\` and the other forbids \`${hit.ban.term}\`${newer(a.m, b.m)}` });
-      else if (a.m.ts !== b.m.ts) {
+      else if (a.m.ts && b.m.ts && a.m.ts !== b.m.ts) {
         const [old, late] = a.m.ts < b.m.ts ? [a.m, b.m] : [b.m, a.m];
         const name = movedAway(old, late, (late === a.m ? a : b).drops);
         if (name) out.push({ check: "clash", lines: [toLine(old), toLine(late)], message: `the newer line, ${late.id}, moves away from \`${name}\`, which the older one still builds on` });
@@ -304,7 +313,11 @@ export function readRepo(root: string): Repo {
 }
 
 /** A clause that itself says the thing is gone, or was only ever the past: "we removed src/legacy/", "moved from moment". */
-const SAYS_GONE = /\b(?:remov(?:e|ed|ing)|delet(?:e|ed|ing)|drop(?:ped|ping)?|replac(?:e|ed|es|ing)|renam(?:e|ed|ing)|mov(?:ed|ing)|migrat(?:ed|ing)|switch(?:ed|ing)|(?:move|migrate|switch) [^.;]*\bfrom|retired?|gone|no longer|used to|was|were|former(?:ly)?|old|legacy|previous(?:ly)?|instead of|rather than|deprecated)\b/i;
+const SAYS_GONE = /\b(?:remov(?:e|ed|ing)|delet(?:e|ed|ing)|drop(?:ped|ping)?|replac(?:e|ed|es|ing)|renam(?:e|ed|ing)|mov(?:ed|ing)|migrat(?:ed|ing)|switch(?:ed|ing)|(?:move|migrate|switch) [^.;]*\bfrom|retired?|gone|no longer|used to|was|were|former(?:ly)?|old|legacy|previous(?:ly)?|deprecated)\b/i;
+/** Does the clause turn away from what it names next: "instead of X", "rather than X"? After X the words are about something else. */
+const swappedFor = (clause: string, name: string): boolean => /\b(?:instead of|rather than|replaces)\b/i.test(clause.slice(0, Math.max(0, clause.toLowerCase().indexOf(name.toLowerCase()))));
+const FORBIDS = /\b(?:never|not|no|don['’]?t|mustn['’]?t|shouldn['’]?t|can['’]?t|cannot|avoid|stop using|without|forbidden|banned)\b/i;
+
 /** A clause that forbids a thing being there: its absence is the rule being followed. */
 const FORBIDS_PRESENCE = /\b(?:commit|check(?:ed)? in|creat\w*|add\w*|introduc\w*|recreat\w*|bring|put|stor\w*|us(?:e|ing)|import\w*|writ\w*|push|save\w*|track\w*)\b/i;
 /** A clause that says where to put things: the folder may be on its way. */
@@ -417,8 +430,8 @@ function pathFindings(live: NumberedMemory[], repo: Repo): LintFinding[] {
   for (const m of live) {
     if (!STANDING.has(m.kind)) continue;
     for (const { path: p, clause } of namedPaths(m.text)) {
-      if (there(p) || SAYS_GONE.test(clause.replaceAll(p, " "))) continue;
-      if (NEGATED.test(clause) && FORBIDS_PRESENCE.test(clause.replaceAll(p, " "))) continue;
+      if (there(p) || swappedFor(clause, p) || SAYS_GONE.test(clause.replaceAll(p, " "))) continue;
+      if (FORBIDS.test(clause) && FORBIDS_PRESENCE.test(clause.replaceAll(p, " "))) continue;
       if (HOST_LIKE.test(p) && !p.startsWith(".")) continue;
       if (!history.has(p)) {
         if (deletions === undefined) deletions = readDeletions(repo);
@@ -497,14 +510,31 @@ export function namedScripts(text: string): { tool: "script" | "make" | "just"; 
   return out;
 }
 
-function scriptFindings(live: NumberedMemory[], repo: Repo, pkgs: any[]): LintFinding[] {
+/** What was taken out of the package.json files, Makefiles and justfiles over git's history: lines of the old text. */
+function removedLines(repo: Repo, names: string[]): string {
+  if (!repo.git) return "";
+  const log = git(repo.top, ["log", "-n", "2000", "--format=", "-p", "-U0", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color", "--", ...names.map((n) => `:(top,glob)**/${n}`)], 10_000);
+  return (log ?? "").split("\n").filter((l) => /^-(?!--)/.test(l)).join("\n");
+}
+const VERSION = "(?:[~^<>=v*]|\\d|workspace:|npm:|catalog:|latest|next)";
+
+function scriptFindings(live: NumberedMemory[], repo: Repo, pkgs: any[], oldManifests: string): LintFinding[] {
   const out: LintFinding[] = [];
   const scripts = new Set(pkgs.flatMap((p) => (p.scripts && typeof p.scripts === "object" ? Object.keys(p.scripts) : [])));
+  const oldScripts = new Set([...oldManifests.matchAll(new RegExp(`^-\\s*"([\\w:.-]+)":\\s*"(?!${VERSION})[^"]`, "gm"))].map((x) => x[1]!).filter((n) => !/^(?:name|description|main|module|types|type|license|author|homepage|url|directory|private)$/.test(n)));
+  let targetsOnce: Set<string> | undefined;
+  const oldTargets = () => (targetsOnce ??= new Set([...removedLines(repo, ["Makefile", "makefile", "GNUmakefile", "*.mk", "justfile", ".justfile"]).matchAll(/^-@?([\w-]+)(?:\s[^:=]*)?:(?!=)/gm)].map((x) => x[1]!)));
   let make: Set<string> | null | undefined;
   let just: Set<string> | null | undefined;
   for (const m of live) {
     if (!STANDING.has(m.kind)) continue;
-    for (const s of namedScripts(m.text)) {
+    const named = namedScripts(m.text);
+    // "make seed", "pnpm codegen": without backticks or `run`, a name counts only when git shows it was a target or script.
+    for (const x of m.text.matchAll(/\b(make|just|pnpm|yarn|bun)\s+([a-z][\w-]*)(?![\w:./-])/g)) {
+      const tool = x[1] === "make" || x[1] === "just" ? x[1] : ("script" as const);
+      if (!named.some((n) => n.tool === tool && n.name === x[2]) && (tool === "script" ? oldScripts : oldTargets()).has(x[2]!)) named.push({ tool, name: x[2]!, shown: x[0] });
+    }
+    for (const s of named) {
       const clause = clauses(m.text).find((c) => c.includes(s.name)) ?? m.text;
       if (SAYS_GONE.test(clause.replaceAll(s.shown, " "))) continue;
       if (s.tool === "script") {
@@ -522,29 +552,32 @@ const DEP_FIELDS = ["dependencies", "devDependencies", "peerDependencies", "opti
 /** Keys of a package.json that hold a version but name no package. */
 const NOT_PACKAGES = new Set(["version", "node", "npm", "pnpm", "yarn", "bun", "vscode", "name"]);
 /** Package names that are everyday words: read as a package only inside backticks. */
-const EVERYDAY = new Set("next express config debug open request events process path glob commander forever async buffer through colors chalk progress prompt prompts got ini marked mime ms node once pump queue redis sharp should table test url util uuid which".split(" "));
+const EVERYDAY = new Set("next express config debug open request events process path glob commander forever moment validator router history classnames cookie cors helmet mocha chai joi ws uid co cluster graph image request-promise serve start build test lint format icons theme types core cli async buffer through colors chalk progress prompt prompts got ini marked mime ms node once pump queue redis sharp should table test url util uuid which".split(" "));
+
+/** Of those, the ones "use X for" may say without meaning the package: "Use next for the button label". */
+const COMMON_WORDS = new Set("next config debug open events process path glob forever buffer through colors progress prompt prompts marked once queue sharp should table test url which history cookie router graph image serve start build lint format icons theme types core cli cluster express".split(" "));
 
 /** Packages some package.json once listed and none lists now, from git's history of those files. */
-export function removedPackages(repo: Repo, pkgs: any[]): Set<string> {
+export function removedPackages(repo: Repo, pkgs: any[], oldManifests: string): Set<string> {
   const now = new Set(pkgs.flatMap((p) => [p.name, ...DEP_FIELDS.flatMap((k) => (p[k] && typeof p[k] === "object" ? Object.keys(p[k]) : []))]));
   const out = new Set<string>();
   if (!repo.git || !pkgs.length) return out;
-  const log = git(repo.top, ["log", "-n", "2000", "--format=", "-p", "-U0", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color", "--", ":(top,glob)**/package.json"], 10_000);
-  for (const m of (log ?? "").matchAll(/^-\s*"((?:@[\w.-]+\/)?[\w.-]+)":\s*"(?:[~^<>=v*]|\d|workspace:|npm:|catalog:|latest|next)/gm)) if (!now.has(m[1]!) && !NOT_PACKAGES.has(m[1]!)) out.add(m[1]!);
+  for (const m of oldManifests.matchAll(new RegExp(`^-\\s*"((?:@[\\w.-]+/)?[\\w.-]+)":\\s*"${VERSION}`, "gm"))) if (!now.has(m[1]!) && !NOT_PACKAGES.has(m[1]!)) out.add(m[1]!);
   return out;
 }
 
-function packageFindings(live: NumberedMemory[], repo: Repo, pkgs: any[]): LintFinding[] {
+function packageFindings(live: NumberedMemory[], repo: Repo, pkgs: any[], oldManifests: string): LintFinding[] {
   const standing = live.filter((m) => STANDING.has(m.kind));
   if (!standing.length) return [];
-  const removed = removedPackages(repo, pkgs);
+  const removed = removedPackages(repo, pkgs, oldManifests);
   const out: LintFinding[] = [];
   for (const name of removed) {
     const esc = name.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
     const quoted = new RegExp(`\`${esc}\``, "i");
-    const used = new RegExp(`\\b(?:use|uses|using|via)\\s+(?:the\\s+)?${esc}(?![\\w/-]|\\.\\w)`, "i");
+    // A name that is no everyday word counts wherever it stands ("state is redux"); one that is, after "use" or in backticks.
+    const used = new RegExp(EVERYDAY.has(name) ? `\\b(?:use|uses|using|via)\\s+(?:the\\s+)?${esc}(?:$|\\s+(?:for|to|in|with|on)\\b)` : `(?<![\\w@/.-])${esc}(?![\\w/-]|\\.\\w)`, "i");
     for (const m of standing) {
-      const clause = clauses(m.text).find((c) => (quoted.test(c) || (!EVERYDAY.has(name) && used.test(c))) && !NEGATED.test(c) && !SAYS_GONE.test(c));
+      const clause = clauses(m.text).find((c) => (quoted.test(c) || (used.test(c) && !COMMON_WORDS.has(name))) && !NEGATED.test(c.slice(0, c.toLowerCase().indexOf(name.toLowerCase()))) && !SAYS_GONE.test(c));
       if (clause) out.push({ check: "removed-package", lines: [toLine(m)], message: `\`${name}\` was taken out of package.json and no package.json here lists it now` });
     }
   }
@@ -581,7 +614,7 @@ export async function jevClashes(jev: JevCaller, memories: NumberedMemory[], opt
   for (let i = 0; i < rows.length; i++)
     for (let j = i + 1; j < rows.length; j++) {
       const [a, b] = [rows[i]!, rows[j]!];
-      if (a.m.id === b.m.id || opts.skip?.(a.m.id, b.m.id)) continue;
+      if (a.m.id === b.m.id || opts.skip?.(a.m.id, b.m.id) || a.m.scope !== b.m.scope || normalizeForDupe(a.m.text) === normalizeForDupe(b.m.text)) continue;
       pairs.push({ a: a.m, b: b.m, shared: [...a.words].filter((w) => b.words.has(w)).length });
     }
   pairs.sort((x, y) => y.shared - x.shared);
@@ -607,8 +640,10 @@ export async function jevClashes(jev: JevCaller, memories: NumberedMemory[], opt
 
 export interface LintResult {
   memoryFile: string;
-  /** Live lines checked. */
+  /** Live lines of JEVMEM.md checked. */
   live: number;
+  /** The instruction files read as well, and how many statements they hold. */
+  files: { file: string; statements: number }[];
   findings: LintFinding[];
   /** Whether git's history could be read (without it, a deleted path is not told from one that was never there). */
   history: boolean;
@@ -616,19 +651,43 @@ export interface LintResult {
   jev?: { asked: number; left: number };
 }
 
-/** Every check that runs on this machine, over the text of JEVMEM.md. Reads only. */
+/** The statements of CLAUDE.md, AGENTS.md and .cursor/rules as lines to check, each file once (AGENTS.md is often a link to CLAUDE.md). */
+export function instructionLines(root: string): NumberedMemory[] {
+  const real = new Map<string, string>();
+  const seen = new Map<string, number>();
+  return instructionStatements(root).statements.flatMap((s) => {
+    let at = s.file;
+    try {
+      at = fs.realpathSync(path.join(root, s.file));
+    } catch {
+      /* as named */
+    }
+    if (!real.has(at)) real.set(at, s.file);
+    if (real.get(at) !== s.file) return [];
+    // The same sentence twice gets two ids, so that each can be named.
+    const n = (seen.get(s.id) ?? 0) + 1;
+    seen.set(s.id, n);
+    return [{ id: n > 1 ? `${s.id}_${n}` : s.id, kind: "constraint" as const, text: s.text, ts: "", conf: 1, line: s.line, file: s.file, ...(s.scope ? { scope: s.scope.join() } : {}) }];
+  });
+}
+
+/** Every check that runs on this machine, over the text of JEVMEM.md and the project's instruction files. Reads only. */
 export function lintMemory(root: string, content: string, memoryFile = "JEVMEM.md"): LintResult & { memories: NumberedMemory[] } {
   const { memories, unread } = readNumbered(content);
-  const live = memories.filter(isLive);
+  const own = memories.filter(isLive);
+  const others = instructionLines(root);
+  const live = [...own, ...others];
   const repo = readRepo(root);
   const pkgs = manifests(repo);
-  const own = fileFindings(memories, unread);
+  const inFile = fileFindings(memories, unread);
   // A line that came back is reported once, not again as a clash with the line that replaced it.
-  const back = own.filter((f) => f.check === "back-again").map((f) => f.lines.map((l) => l.line).join());
-  const pairs = pairFindings(live).filter((f) => !back.includes(f.lines.map((l) => l.line).join()) && !back.includes([...f.lines].reverse().map((l) => l.line).join()));
-  const findings = [...own, ...pairs, ...pathFindings(live, repo), ...scriptFindings(live, repo, pkgs), ...packageFindings(live, repo, pkgs)];
+  const back = inFile.filter((f) => f.check === "back-again").map((f) => f.lines.map((l) => l.line).join());
+  const pairs = pairFindings(live).filter((f) => f.lines.some((l) => l.file) || (!back.includes(f.lines.map((l) => l.line).join()) && !back.includes([...f.lines].reverse().map((l) => l.line).join())));
+  const oldManifests = removedLines(repo, ["package.json"]);
+  const findings = [...inFile, ...pairs, ...pathFindings(live, repo), ...scriptFindings(live, repo, pkgs, oldManifests), ...packageFindings(live, repo, pkgs, oldManifests)];
   const shallow = repo.git && git(repo.top, ["rev-parse", "--is-shallow-repository"])?.trim() === "true";
-  return { memoryFile, live: live.length, findings, history: repo.git && !shallow, memories: live };
+  const files = [...new Set(others.map((o) => o.file!))].map((file) => ({ file, statements: others.filter((o) => o.file === file).length }));
+  return { memoryFile, live: own.length, files, findings, history: repo.git && !shallow, memories: live };
 }
 
 const TITLES: [string, readonly LintCheck[]][] = [
@@ -640,18 +699,18 @@ const TITLES: [string, readonly LintCheck[]][] = [
 
 export function formatLint(r: LintResult): string {
   const n = r.findings.length;
-  const out = [`${r.memoryFile}: ${r.live} live line${r.live === 1 ? "" : "s"} checked, ${n === 0 ? "nothing found" : `${n} finding${n === 1 ? "" : "s"}`}.`];
+  const out = [`${r.memoryFile}: ${r.live} live line${r.live === 1 ? "" : "s"}${r.files.length ? ` and ${r.files.map((f) => `${f.statements} statement${f.statements === 1 ? "" : "s"} in ${f.file}`).join(", ")}` : ""} checked, ${n === 0 ? "nothing found" : `${n} finding${n === 1 ? "" : "s"}`}.`];
   for (const [title, checks] of TITLES) {
     const fs_ = r.findings.filter((f) => checks.includes(f.check));
     if (!fs_.length) continue;
     out.push("", `${title} (${fs_.length})`);
     for (const f of fs_) {
-      for (const l of f.lines) out.push(`  line ${l.line}${l.id ? `  ${l.id}` : ""}  ${l.kind ? `[${l.kind}] ` : ""}${l.text.length > 160 ? l.text.slice(0, 159) + "…" : l.text}`);
+      for (const l of f.lines) out.push(l.file ? `  ${l.file} line ${l.line}  ${l.text.length > 160 ? l.text.slice(0, 159) + "…" : l.text}` : `  line ${l.line}${l.id ? `  ${l.id}` : ""}  ${l.kind ? `[${l.kind}] ` : ""}${l.text.length > 160 ? l.text.slice(0, 159) + "…" : l.text}`);
       out.push(`    ${f.message}`);
     }
   }
   if (r.jev) out.push("", `Jev was asked about ${r.jev.asked} pair${r.jev.asked === 1 ? "" : "s"} of rules${r.jev.left ? `; ${r.jev.left} more were left out (at most ${MAX_PAIRS} are asked, those that share words first)` : ""}.`);
   if (!r.history) out.push("", "Git's full history is not here, so a deleted file, folder or package may be missed.");
-  if (n) out.push("", "Nothing was changed. `jevmem forget <id>` retires a line you no longer want.");
+  if (n) out.push("", `Nothing was changed. \`jevmem forget <id>\` retires a line of ${r.memoryFile} you no longer want.`);
   return out.join("\n");
 }

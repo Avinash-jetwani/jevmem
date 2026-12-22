@@ -196,6 +196,19 @@ describe("lines against the repository", () => {
     expect(found(r, mem("Use moment for dates"))).toEqual(["removed-package"]);
   });
 
+  it("reads names without backticks when git shows they were a script, target or package here", () => {
+    const r = tmp();
+    sh(r, "init", "-q");
+    put(r, "Makefile", "seed:\n\techo\nbuild:\n\techo\n");
+    put(r, "package.json", JSON.stringify({ name: "d", scripts: { codegen: "tsx gen.ts", test: "vitest" }, dependencies: { redux: "^5.0.0", next: "^15.0.0" } }, null, 2));
+    commit(r);
+    put(r, "Makefile", "build:\n\techo\n");
+    put(r, "package.json", JSON.stringify({ name: "d", scripts: { test: "vitest" }, dependencies: {} }, null, 2));
+    commit(r);
+    for (const [text, check] of [["make seed gives you demo data", "missing-script"], ["Run pnpm codegen after a schema change", "missing-script"], ["State is redux, one slice per screen", "removed-package"], ["Pages are built with `next`", "removed-package"]] as const) expect(found(r, mem(text))).toEqual([check]);
+    for (const quiet of ["Make sure every form has a label", "make build before a release", "Run pnpm outdated weekly", "State is zustand, not redux", "Use next for the button label", "Use zustand instead of redux", "Do the next step first"]) expect(found(r, mem(quiet))).toEqual([]);
+  });
+
   it("works from a subfolder and in a folder that is not a git repository, and says when history is missing", () => {
     expect(lintMemory(path.join(root, "src"), mem("Never edit src/legacy/ by hand", "Login is in auth/login.ts")).findings).toHaveLength(1);
     const plain = tmp();
@@ -210,6 +223,44 @@ describe("lines against the repository", () => {
     expect(namedPaths("Never edit --output=x/y.ts or -rf/a.ts").map((p) => p.path)).toEqual([]);
     expect(msgs("Never edit `:(exclude)src/a.ts`")).toEqual([]);
     expect(namedScripts("npm run build:* and `npm run -w web lint`").map((s) => s.name)).toEqual([]);
+  });
+});
+
+describe("CLAUDE.md, AGENTS.md and Cursor rules", () => {
+  const files = (o: Record<string, string>) => {
+    const root = tmp();
+    for (const [f, t] of Object.entries(o)) put(root, f, t);
+    return root;
+  };
+
+  it("a clash between two files names each by file and line, and no line is called newer", () => {
+    const root = files({ "CLAUDE.md": "# Demo\n\n- Never use npm in this repository.\n", "AGENTS.md": "- Use npm for installs.\n" });
+    const r = lintMemory(root, mem("Run `npm install` after a pull"));
+    expect(r.files).toEqual([{ file: "CLAUDE.md", statements: 1 }, { file: "AGENTS.md", statements: 1 }]);
+    expect(r.findings.map((f) => [f.check, f.lines.map((l) => l.file ?? "JEVMEM.md")])).toEqual([["clash", ["JEVMEM.md", "CLAUDE.md"]], ["clash", ["CLAUDE.md", "AGENTS.md"]]]);
+    expect(formatLint(r)).toContain("  CLAUDE.md line 3  Never use npm in this repository.\n  AGENTS.md line 1  Use npm for installs.");
+    expect(formatLint(r)).not.toContain("newer");
+    expect(formatLint(r)).toContain("1 live line and 1 statement in CLAUDE.md, 1 statement in AGENTS.md checked, 2 findings.");
+  });
+
+  it("the same rule in two files is not a repeat; twice in one file it is; a linked AGENTS.md is read once", () => {
+    const same = "- Keep handlers thin and testable.\n";
+    expect(found(files({ "CLAUDE.md": same, "AGENTS.md": same }), mem("Keep handlers thin and testable"))).toEqual([]);
+    expect(found(files({ "CLAUDE.md": same + "\n## More\n\n" + same }), "")).toEqual(["duplicate"]);
+    const root = files({ "CLAUDE.md": same });
+    fs.symlinkSync("CLAUDE.md", path.join(root, "AGENTS.md"));
+    expect(lintMemory(root, "").files).toEqual([{ file: "CLAUDE.md", statements: 1 }]);
+  });
+
+  it("a Cursor rule for some files may differ from the rule for the rest, and a stale path in one is found", () => {
+    const root = files({ "CLAUDE.md": "- Never use npm.\n", ".cursor/rules/legacy.mdc": "---\nglobs: legacy/**\nalwaysApply: false\n---\n- Use npm here.\n- Start from src/gone/index.ts.\n", "src/a.ts": "x" });
+    expect(lintMemory(root, "").findings.map((f) => [f.check, f.lines[0]!.file])).toEqual([["missing-path", ".cursor/rules/legacy.mdc"]]);
+  });
+
+  it("works with no JEVMEM.md, and needs one of the files", async () => {
+    const root = files({ "CLAUDE.md": "- Always use npm here.\n- Never use npm here.\n" });
+    expect(await run(["lint", "--ci"], root)).toMatchObject({ code: 1, out: expect.stringContaining("CLAUDE.md line 2  Never use npm here.") });
+    expect((await run(["lint"], tmp())).err).toContain("no JEVMEM.md, CLAUDE.md, AGENTS.md or .cursor/rules");
   });
 });
 
