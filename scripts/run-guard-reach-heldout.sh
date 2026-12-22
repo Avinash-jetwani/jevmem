@@ -10,8 +10,8 @@ failed=0
 run() { # name, flags…
   local name=$1; shift
   local pids=()
-  for s in heldout-v3 heldout-v2; do node scripts/eval-guard.mjs --set "$s" "$@" --out "$out/guard-$s-$day-$name.json" >"$out/guard-$s-$name.log" 2>&1 & pids+=($!); done
-  for s in heldout-v2 heldout; do node scripts/eval-guard-files.mjs --set "$s" "$@" --out "$out/guard-files-$s-$day-$name.json" >"$out/guard-files-$s-$name.log" 2>&1 & pids+=($!); done
+  for s in reach-heldout heldout-v2; do node scripts/eval-guard.mjs --set "$s" "$@" --out "$out/guard-$s-$day-$name.json" >"$out/guard-$s-$name.log" 2>&1 & pids+=($!); done
+  for s in reach-heldout heldout; do node scripts/eval-guard-files.mjs --set "$s" "$@" --out "$out/guard-files-$s-$day-$name.json" >"$out/guard-files-$s-$name.log" 2>&1 & pids+=($!); done
   for p in "${pids[@]}"; do wait "$p" || failed=1; done
 }
 run shipped

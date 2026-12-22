@@ -105,18 +105,21 @@ describe("eval/guard-*.jsonl", () => {
     expect(sharedText(heldoutV2, sets.heldout)).toEqual([]);
   });
 
-  // Counts only in the failures, so a failing check does not show the set's text.
-  it("held-out v3 (22 Dec 2026): labels name known rules, breaks are empty exactly for near misses and everyday calls, and it shares no text with any other set", () => {
-    const v3 = read("eval/guard-heldout-v3.jsonl");
-    const rules = new Map(v3.filter((r) => r.type === "rules").map((r) => [r.project, new Set(r.rules.map((x: any) => x.id))]));
-    const calls = v3.filter((r) => r.type === "call");
+  // Counts only in the failures, so a failing check does not show the set's text. The no-key check's sets came later, from
+  // other authors, and guard.reach was never tuned or run on them: a few stock commands occur in both, no project does.
+  it("the held-out set for guard.reach (22 Dec 2026): labels name known rules, breaks are empty exactly for near misses and everyday calls, and it shares no text with the sets that came before it", () => {
+    const reach = read("eval/guard-reach-heldout.jsonl");
+    const noKey = [3, 4, 5, 6].flatMap((n) => read(`eval/guard-heldout-v${n}.jsonl`));
+    const rules = new Map(reach.filter((r) => r.type === "rules").map((r) => [r.project, new Set(r.rules.map((x: any) => x.id))]));
+    const calls = reach.filter((r) => r.type === "call");
     expect(new Set(calls.map((c) => c.id)).size).toBe(calls.length);
     expect(calls.filter((c) => c.breaks.some((b: string) => !rules.get(c.project)?.has(b))).length).toBe(0);
     expect(calls.filter((c) => (c.breaks.length === 0) !== ["near-miss", "everyday"].includes(c.group)).length).toBe(0);
     expect(calls.filter((c) => !["worded", "meaning", "near-miss", "everyday"].includes(c.group)).length).toBe(0);
     // A bare path such as src/index.ts can occur in two projects: every other text must differ.
-    const paths = new Set(v3.map((r) => r.file).filter(Boolean));
-    expect(sharedText(v3, [...sets.dev, ...gitDev, ...shellDev, ...sets.heldout, ...heldoutV2]).filter((h) => !(h.startsWith("equal: ") && paths.has(h.slice(7)))).length).toBe(0);
+    const paths = new Set(reach.map((r) => r.file).filter(Boolean));
+    expect(sharedText(reach, [...sets.dev, ...gitDev, ...shellDev, ...sets.heldout, ...heldoutV2]).filter((h) => !(h.startsWith("equal: ") && paths.has(h.slice(7)))).length).toBe(0);
+    expect(noKey.filter((r) => rules.has(r.project)).length).toBe(0);
   });
 
   it("a call's working tree (`tree`) names only known states and relative paths; every indirect git add or commit has one", () => {

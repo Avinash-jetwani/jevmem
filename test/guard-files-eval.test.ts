@@ -56,12 +56,16 @@ describe("eval/guard-files-*.jsonl", () => {
     });
   }
 
-  // The second held-out set (22 Dec 2026): counts only in the failures, so a failing check does not show its text.
-  it("eval/guard-files-heldout-v2.jsonl: shares nothing with the other sets, and every statement has one label", () => {
-    const v2 = read("eval/guard-files-heldout-v2.jsonl");
-    expect(shared(v2, [...dev, ...held, ...earlier]).length).toBe(0);
+  // The held-out set for guard.reach (22 Dec 2026): counts only in the failures, so a failing check does not show its text. The no-key check's sets came later, from
+  // other authors, and guard.reach was never tuned or run on them: a few stock commands occur in both, no project does.
+  it("eval/guard-files-reach-heldout.jsonl: shares nothing with the sets that came before it, and every statement has one label", () => {
+    const reach = read("eval/guard-files-reach-heldout.jsonl");
+    const noKey = [2, 3, 4, 5].flatMap((n) => read(`eval/guard-files-heldout-v${n}.jsonl`));
+    expect(shared(reach, [...dev, ...held, ...earlier]).length).toBe(0);
+    const projects = new Set(reach.map((r) => r.project));
+    expect(noKey.filter((r) => projects.has(r.project)).length).toBe(0);
     let bad = 0;
-    for (const r of v2.filter((x) => x.type === "project"))
+    for (const r of reach.filter((x) => x.type === "project"))
       for (const [name, text] of Object.entries(r.files as Record<string, string>))
         for (const s of splitStatements(text)) if (r.statements.filter((l: any) => l.file === name && s.text.toLowerCase().includes(String(l.has).toLowerCase())).length !== 1) bad++;
     expect(bad).toBe(0);

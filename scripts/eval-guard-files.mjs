@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The guard on the rules in instruction files (0.7.9), on eval/guard-files-<set>.jsonl, with the real Jev.
 //
-//   node scripts/eval-guard-files.mjs [path/to/dist/index.js] --set dev|heldout|heldout-v2 [--reach wide] [--out results/guard-files-<set>-<date>.json]
+//   node scripts/eval-guard-files.mjs [path/to/dist/index.js] --set dev|heldout|reach-heldout [--reach wide] [--out results/guard-files-<set>-<date>.json]
 //
 // For each project of the set: a scratch git repository with the project's instruction files, `jevmem init` (so
 // guard.files is on, as in a new project), and its `jevmem` lines as verified [constraint] lines of JEVMEM.md.
@@ -29,7 +29,7 @@ const opt = (n, d) => {
   return i >= 0 ? args[i + 1] : d;
 };
 const SET = opt("--set", "dev");
-if (!["dev", "heldout", "heldout-v2"].includes(SET)) throw new Error("--set dev|heldout|heldout-v2");
+if (!["dev", "heldout", "reach-heldout"].includes(SET)) throw new Error("--set dev|heldout|reach-heldout");
 const today = new Date().toISOString().slice(0, 10);
 const OUT = opt("--out", `results/guard-files-${SET}-${today}.json`);
 if (!process.env.TYPESAFE_API_KEY) throw new Error("TYPESAFE_API_KEY is required");

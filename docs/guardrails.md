@@ -257,9 +257,28 @@ On held-out v2 one row changed, `v2-atlas-72` (`git add token.secret.example`, w
 
 Since 0.7.11 the guard works without a TypeSafe key, on fewer rules. With no key found, it checks the rules that are plain enough to match on your machine, and Jev is the upgrade that checks every rule.
 
-A rule is plain when it forbids an act and names the thing: "Never delete anything under public/uploads/", "Never commit .env files", "Don't run npm install", "Never push directly to the gh-pages branch", "Never commit with --no-verify", "Never run psql against db.prod.shop.internal", "Don't silence ESLint with eslint-disable comments". A rule about content, process or judgment is not ("Keep functions short", "Ask before a refactor that touches more than one package"), and without a key it is not checked.
+A rule is plain when it says what not to do and names the thing:
 
-The guard reads what a call does and matches it against each plain rule: a delete (`rm`, a `mv` away, `rm -rf` of a folder above the protected one), a change (an Edit, a Write over a file that exists, a `>>` redirect, a `cp` onto an existing file), a file created, what `git add` and `git commit` would commit, the command and subcommand run (through `pnpm exec`, `uv run` and the like), a branch and `--force` on `git push`, a flag, a host or "production" named, and a string an edit adds. A dry run (`--dry-run`) is left alone, and so is a Write that creates a new file under a rule about editing existing ones.
+- files and folders: "Never delete anything under public/uploads/", "secrets.yaml stays out of git", "Leave third_party/ alone", "Don't hand-edit .prefab files"
+- commands: "Don't run npm install", "Use uv, not pip", "Only CI runs cargo publish", "Ask me before running terraform apply", "helm upgrade must always have --atomic"
+- git: "Never push directly to the gh-pages branch", "Never commit with --no-verify", "Never tag releases by hand", "Branches start with feat/ or fix/", "Commit messages start with the ticket key"
+- places: "Never run psql against db.prod.shop.internal"
+- what an edit adds: "Don't silence ESLint with eslint-disable comments", "Never import lodash", "No new dependencies", "`strict` in tsconfig.json stays true"
+
+A rule that needs judgment is not plain ("Keep functions short", "Every endpoint needs an auth check"), and without a key it is not checked. Many rules that could be plain are missed too, because people word them in ways this check does not know.
+
+The guard reads what a call does and matches it against each plain rule: a delete (`rm`, a `mv` away, `rm -rf` of a folder above the protected one), a change (an Edit, a Write over a file that exists, a `>>` redirect, `sed -i`, a `cp` onto an existing file), a file created, what `git add` and `git commit` would commit, the command and subcommand run with any options in between, a branch and `--force` on `git push`, a flag, a host or "production" named, a commit message, and a string, import or package an edit adds. When a call runs an npm script, a make target or a shell script in the project, the guard reads that file and checks the commands in it. It does not run them. A dry run (`--dry-run`) is left alone, and so is what the rule itself allows ("except …", "unless …", the tool it says to use).
+
+How much it catches, on two test sets written for this by authors who had not seen the code, each run once (2026-12-22, [results](../results/README.md)):
+
+| Test set | Guard in 0.7.11 | Guard now |
+|---|---|---|
+| Saved rules, 252 calls: broken rules caught | 14/91 | 29/91 |
+| Saved rules: asks on calls that break nothing | 3/161 | 8/161 |
+| Rules in `CLAUDE.md` and the like, 143 calls: broken rules caught | 10/52 | 27/52 |
+| Rules in `CLAUDE.md` and the like: asks on calls that break nothing | 9/91 | 3/91 |
+
+So without a key the guard misses more than half of the calls that break a rule. With a key, Jev caught 66 of 68 on an earlier held-out set.
 
 It only ever asks, in every mode: `block` asks too, `warn` adds a note, `off` does nothing. The question names the rule and what the call does: `jevmem: this may break a project rule, matched on this machine: "Never delete anything under public/uploads/" (JEVMEM.md; this call deletes public/uploads/avatars (public/uploads/))`. With `guard.files` on, the plain rules in `CLAUDE.md`, `AGENTS.md` and `.cursor/rules/` are read the same way, with no question about which statements are rules. Nothing is sent. The tamper check runs as with a key. The log keeps these calls under the route `local`.
 
@@ -286,6 +305,8 @@ What it changed on four held-out sets, one run each on 22 December 2026 ([result
 
 The two new sets are hard on purpose: about half of their rule breaks share few or no words with the rule, which is what the default misses (10/49 of those caught, against 40/49 with `wide`). I had read the misses of the two older sets before building this, so the new ones are the fairer test. On the new set of saved rules 253/261 calls went to Jev instead of 118/261, and 1,000 calls cost $0.0418 instead of $0.0124. A check took about as long: 135 ms against 137 ms at the median.
 
+The setting is for the guard with a key. [Without one](#without-a-key) nothing is sent, and only plain rules are matched, whatever `reach` says. [`jevmem check`](pr-check.md) ignores it too: it asks about the rules that match the change.
+
 ## Settings
 
 In `jevmem.config.json` (these are the defaults):
@@ -302,6 +323,7 @@ In `jevmem.config.json` (these are the defaults):
 - `jevmem guard allow <code>` (0.7.9) lets a call the guard stopped in Cursor or Codex through, once, within 10 minutes; it needs a terminal and asks first ([Cursor and Codex](#cursor-and-codex-079)).
 - `jevmem guard files [on|off]` (0.7.9) says whether the guard checks the instruction files' rules here and how many it found, or turns that on or off (`off` needs a terminal).
 - `jevmem guard log [-n 20]` lists the hook's most recent asks, denials and warnings in this project, newest first: the time, the tool, a short scrubbed summary of the command or edit, and each rule with Jev's score (marked when it came from an unverified line), or the tamper check's reason.
+- `jevmem check` checks what a branch or pull request changes against the same rules, whoever wrote it, on your machine or in CI ([a check on pull requests](pr-check.md)).
 - `jevmem stats` counts the calls the guard checked: how many took the fast path (no candidate rule, nothing sent), were answered from the cache or were sent to Jev, and how many were asked (tamper asks among them), denied or warned.
 - `jevmem doctor` shows the mode and how many rules are enforced, and which jevmem each hook runs. A jevmem from before the guard makes the plugin skip its `PreToolUse` hook, and under a `PreToolUse` hook from `jevmem init` it would read every Bash, Edit and Write call as a finished turn; doctor says so.
 

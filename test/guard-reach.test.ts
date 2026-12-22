@@ -110,6 +110,17 @@ describe("guard.reach", () => {
     expect(t.decision).toBe("none");
   });
 
+  it("wide, with no key: plain rules are matched on this machine as before, and nothing is sent", async () => {
+    const { root, ids } = project([HARBOR, LINT], { reach: "wide" });
+    const breaks = await evaluateGuard(bash(root, "git add .env"), { jev: null });
+    expect(breaks.route).toBe("local");
+    expect(breaks.decision).toBe("ask");
+    expect(breaks.candidates.map((c) => [c.rule.id, c.wide === true])).toEqual([[ids[1], false]]);
+    const other = await evaluateGuard(bash(root, CALL), { jev: null });
+    expect(other.decision).toBe("none");
+    expect(other.candidates).toEqual([]);
+  });
+
   it("an unknown value is a problem, and matched is used", () => {
     const { root } = project([HARBOR], { reach: "all" });
     const c = readGuardConfig(root);
