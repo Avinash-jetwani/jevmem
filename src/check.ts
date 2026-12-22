@@ -28,7 +28,7 @@ import { CONFIG_FILE } from "./config.js";
 import { classifyFileRules, fileRulesOn, instructionStatements, normStatement, sourceLabel } from "./filerules.js";
 import { breakKey, breakNoul, callPayload, gatePendingRules, loadLocalRules, loadRules, readGuardConfig, scopeMatches, SEND, type SkippedRule } from "./guardrail.js";
 import type { JevCaller } from "./jev.js";
-import { localMatch, plainRule, type CallFacts, type Effect } from "./localrules.js";
+import { localMatch, normalRun, plainRule, type CallFacts, type Effect } from "./localrules.js";
 import { parseMemoryFile } from "./memfile.js";
 import { configuredPacks, loadPacks, packFile, packLines } from "./packs.js";
 import { actionFeatures, matchRules, ruleNamesCommittedFiles, type Candidate, type GuardAction, type IndexedRule } from "./prefilter.js";
@@ -251,7 +251,15 @@ const INSTRUCTION_FILE = /^(?:CLAUDE\.md|\.claude\/CLAUDE\.md|AGENTS\.md|\.curso
 
 function unitsOf(changes: FileChange[], commits: { sha: string; message: string }[], ruleFiles: Set<string>): Unit[] {
   const units: Unit[] = [];
-  const facts = (effects: Effect[], added = "", commands: string[] = []): CallFacts => ({ effects, commands, git: [], dryRun: false, text: added, added });
+  // The commands in an added line are matched as runs, with the added text to look for a host or "production".
+  const facts = (effects: Effect[], write?: { path: string; added: string; removed: string }, commands: string[] = [], message: string | null = null): CallFacts => ({
+    effects,
+    runs: commands.map((c) => ({ words: normalRun(c.split(/\s+/)), text: write?.added ?? c, dry: false })),
+    git: [],
+    text: write?.added ?? message ?? "",
+    writes: write ? [write] : [],
+    message,
+  });
   for (const c of changes) {
     // Rule text would match the rules it holds; what changes in these files is reported on its own (`changedRules`).
     if (ruleFiles.has(c.path)) continue;
@@ -272,10 +280,10 @@ function unitsOf(changes: FileChange[], commits: { sha: string; message: string 
     for (const p of pieces) {
       const action: GuardAction = c.kind === "added" ? { tool: "Write", file: c.path, added: p.added } : { tool: "Edit", file: c.path, removed: p.removed, added: p.added };
       const commands = PROSE.test(c.path) ? [] : actionFeatures({ tool: "Write", file: c.path, added: p.added }).commands;
-      units.push({ ...at, line: p.line, about: "all", action, facts: facts(c.kind === "renamed" ? [] : effects, p.added, commands) });
+      units.push({ ...at, line: p.line, about: "all", action, facts: facts(c.kind === "renamed" ? [] : effects, { path: c.path, added: p.added, removed: p.removed }, commands) });
     }
   }
-  for (const c of commits) units.push({ commit: c.sha, about: "message", action: { tool: "Bash", command: `git commit -m ${shellQuote(c.message)}` }, facts: facts([], c.message) });
+  for (const c of commits) units.push({ commit: c.sha, about: "message", action: { tool: "Bash", command: `git commit -m ${shellQuote(c.message)}` }, facts: facts([], undefined, [], c.message) });
   return units;
 }
 
