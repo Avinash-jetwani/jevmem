@@ -2,6 +2,11 @@
 
 All notable changes to Jevmem are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **`jevmem check`: a pull request's changes against the project's rules** (`src/check.ts`, [docs/pr-check.md](docs/pr-check.md), with a GitHub Actions workflow to copy). The guard sees the calls of an agent that runs jevmem; this reads what a branch changes, whoever wrote it, and asks the guard's question about each edit, new file, delete, rename and commit message that touches a rule. The rules and settings come from the base branch, so a pull request that removes a rule is still checked against it, and the report says which rules it changes. A score at or above `guard.blockMin` fails the check (exit 1), one from `guard.askMin` warns (`--strict` fails on it too), and a check that could not be finished exits 2. Without a TypeSafe key it matches the plain rules on the machine it runs on, as warnings, and sends nothing. In GitHub Actions it marks the lines in the pull request and writes a job summary; `--json` prints the result.
+
 ## [0.7.11] - 2026-12-04
 
 The guard without a TypeSafe key, a way to see exactly what is sent, and the guard's test set as a command anyone can run; a fix to the tamper check, which asked about read-only commands; and the README with four recorded guard runs on the npm page. Upgrade with `npm install -g jevmem@latest`, and with the plugin from jevmem's marketplace, `claude plugin update jevmem@jevmem` (or `/plugin`).

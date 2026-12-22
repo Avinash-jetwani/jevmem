@@ -43,6 +43,8 @@ const TIMEOUT_MS = 10_000;
 /** After this many failed requests in a row the rest are not sent. */
 const GIVE_UP_AFTER = 8;
 
+const WHOLE_HISTORY = "In GitHub Actions, set fetch-depth: 0 on actions/checkout, so that the base branch and its history are there.";
+
 /** A problem with the setup or the arguments: the check did not run. */
 export class CheckError extends Error {}
 
@@ -69,7 +71,7 @@ export function resolveBase(cwd: string, base: string | undefined, env: NodeJS.P
     const sha = commitOf(cwd, ref);
     if (sha) return { ref, sha };
   }
-  throw new CheckError(`cannot find the base branch (tried ${tries.join(", ")}). Name it with --base <branch>. In GitHub Actions, give actions/checkout "fetch-depth: 0", so the base branch is there.`);
+  throw new CheckError(`cannot find the base branch (tried ${tries.join(", ")}). Name it with --base <branch>. ${WHOLE_HISTORY}`);
 }
 
 /** A file's text at a commit, or null when it is not there. A link inside the repository is followed. */
@@ -365,7 +367,7 @@ export async function checkChanges(cwd: string, o: CheckOptions): Promise<CheckR
   try {
     mergeBase = gitText(cwd, ["merge-base", base.sha, headSha]).trim();
   } catch {
-    throw new CheckError(`${base.ref} and ${o.head ?? "HEAD"} have no commit in common here. If this is a shallow clone, fetch the whole history ("fetch-depth: 0" for actions/checkout).`);
+    throw new CheckError(`${base.ref} and ${o.head ?? "HEAD"} have no commit in common in this clone. ${WHOLE_HISTORY}`);
   }
 
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "jevmem-check-"));
