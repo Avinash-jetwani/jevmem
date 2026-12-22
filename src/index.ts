@@ -60,6 +60,7 @@ export type { LogSummary } from "./jev.js";
 export { stripFiller, clampLine, fitLine, lineCeiling, roomFor, extractFirstSentence, extractDeadEnd, extractWorksNow, combineRetest, composeDeadEnd, joinPicked, isReasoningModel, callOpenAI } from "./llm/index.js";
 export { candidateSentences, pickRequest, pickSentences, pickedTexts, pickRecord, describePick, MAX_SENTENCES } from "./pick.js";
 export type { Sentence, Pick, PickRecord } from "./pick.js";
+export { checkChanges, checkExitCode, CheckError, type CheckOptions, type CheckResult, type Finding } from "./check.js";
 export { main as cliMain, COMMANDS, COMMAND_HELP } from "./cli-main.js";
 export { HOOK_SETTINGS_FILE } from "./init.js";
 export { splitStatements, collectCandidates, runImport, formatImport, autoMemoryDir, projectSlug, gitRepoRoot, IMPORT_SOURCES, DEFAULT_IMPORT_SOURCES } from "./import.js";

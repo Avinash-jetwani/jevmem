@@ -27,6 +27,7 @@ import { disableProject, enableProject, init, projectHasInitHooks, unregisterCla
 import { findDecision, formatFit, formatWhy, labelMissed, labelRight, labelWrong, MIN_LABELS, readFitInfo, readLabels, runFit } from "./labels.js";
 import { TOOLS, codexHooksStatus, detectTools, setupClaudeDesktop, setupCodex, setupCursor, type Tool, unregisterCodexHooks, unregisterCursorFiles } from "./tools.js";
 import { allowStop, PASS_MS } from "./guardtools.js";
+import { CheckError, checkChanges, checkExitCode, formatAnnotations, formatCheck, formatSummary, MAX_REQUESTS } from "./check.js";
 import { benchCases, benchPublished, formatBench, parseBenchFile, PUBLISHED_SET, publishedSetPath } from "./bench.js";
 import { classifyFileRules, fileRulesOn, fileRuleStates, instructionStatements } from "./filerules.js";
 import { CURSOR_HOOK_EVENTS, cursorHooksStatus, cursorTurnFromInput, dropStash, isCursorPayload, readCursorPluginMarker, stashPrompt, stashResponse, unregisterCursorHooks } from "./cursor.js";
@@ -62,6 +63,7 @@ Usage: jevmem <command> [options]
   guard bench [--cases <file>]            Run the guard's published test set with your own key, or your own labelled calls against this project's rules
   guard allow <code>                      Let a call the guard stopped in Cursor or Codex through, once (asks on a terminal)
   guard files [on|off]                    Whether the guard also checks the rules in CLAUDE.md, AGENTS.md and .cursor/rules
+  check [--base <branch>] [--strict]      Check a pull request's changes against the project's rules (for CI, or before you push)
   search <query> [--limit N]              Rank memories by relevance to a query (one Jev call)
   list [--all]                            Print memories (live by default; --all adds superseded lines and provenance)
   add [--trust] [--always] <kind> <text>  Append a memory line by hand (kinds: ${NEW_KINDS.join(", ")}); --trust marks it verified (asks on a terminal); --always sends it to Claude in every session
@@ -114,7 +116,7 @@ const stderrWrite = (s: string) => void process.stderr.write(s);
 const defaultIo: CliIo = { out: stdoutWrite, err: stderrWrite };
 let io: CliIo = defaultIo;
 
-export const COMMANDS = ["enable", "setup", "disable", "init", "hook", "daemon", "mcp", "audit", "guard", "search", "list", "add", "always", "import", "why", "right", "wrong", "forget", "trust", "missed", "fit", "stats", "doctor", "key", "log", "watch", "sent"] as const;
+export const COMMANDS = ["enable", "setup", "disable", "init", "hook", "daemon", "mcp", "audit", "guard", "check", "search", "list", "add", "always", "import", "why", "right", "wrong", "forget", "trust", "missed", "fit", "stats", "doctor", "key", "log", "watch", "sent"] as const;
 
 export const COMMAND_HELP: Record<(typeof COMMANDS)[number], string> = {
   enable: `jevmem enable
@@ -199,6 +201,23 @@ bench Check the guard's numbers yourself, with your own TypeSafe key (docs/bench
       never run. The answer cache is off and nothing is logged. Prints the result and a block of counts to share
       (no rules, commands or file names); --out writes the full result as JSON (default .jevmem/bench/).
 The mode and thresholds come from "guard" in jevmem.config.json (docs/guardrails.md).
+`,
+  check: `jevmem check [--base <branch>] [--head <ref>] [--strict] [--json] [--max-requests N]
+
+Check what a branch changes against the project's rules, whoever wrote it: the live [constraint] lines in JEVMEM.md,
+and the rules in CLAUDE.md, AGENTS.md and .cursor/rules/*. Made for a pull request check in CI (docs/pr-check.md has a
+GitHub Actions workflow), and works the same on your machine before you push. It reads commits only, not changes you
+have not committed. The rules and the settings come from the base branch, so a pull request cannot drop the rule it
+breaks; the report says when one changes a rule. Nothing is run and no project file is changed.
+  --base <branch>     What to compare with. Default: the pull request's base in GitHub Actions, else origin's default branch
+  --head <ref>        What to check. Default: HEAD
+  --strict            Fail on a change that may break a rule too, not only on one that does
+  --json              Print the result as JSON
+  --max-requests N    At most this many requests to TypeSafe about the changes (default ${MAX_REQUESTS})
+Exit code: 0 no broken rule, 1 a broken rule, 2 the check could not run or could not check everything.
+"Breaks" is a score at or above guard.blockMin, "may break" one at or above guard.askMin (docs/guardrails.md). Without
+a TypeSafe key it checks the rules simple enough to match on this machine, reports those as "may break", and sends
+nothing. In GitHub Actions it also marks the lines in the pull request and writes a job summary.
 `,
   daemon: `jevmem daemon [status|start|stop]
 
@@ -810,6 +829,8 @@ export async function main(argv: string[], ioArg: CliIo = defaultIo, opts: { std
       io.out(formatGuardTrace(trace) + "\n");
       return 0;
     }
+    case "check":
+      return check(root, args);
     case "search": {
       const limit = Number(opt(args, "--limit") ?? 10);
       const query = args.join(" ").trim();
@@ -1632,6 +1653,45 @@ async function handOffStop(root: string, cfg: ReturnType<typeof loadConfig>, inp
 }
 
 /** Is there a person at a terminal to answer a question? Tests pass their own stdin, which is never a terminal. */
+/** `jevmem check` (src/check.ts). Exit code 2 for every way it can fail to check, so CI can tell it from a broken rule. */
+async function check(root: string, args: string[]): Promise<number> {
+  const stop = (msg: string) => {
+    io.err(`jevmem check: ${msg}\n`);
+    return 2;
+  };
+  const base = opt(args, "--base");
+  const head = opt(args, "--head");
+  const max = opt(args, "--max-requests");
+  const strict = flag(args, "--strict");
+  const json = flag(args, "--json");
+  if (args.length || (max !== undefined && !/^\d+$/.test(max))) return stop("usage: jevmem check [--base <branch>] [--head <ref>] [--strict] [--json] [--max-requests N]");
+  const git = (...a: string[]) => spawnSync("git", a, { cwd: root, encoding: "utf8" }).stdout ?? "";
+  // A pull request can commit a .jevmem/.env of its own, with a TYPESAFE_BASE_URL that would be sent the key.
+  loadEnvFallbacks(git("ls-files", "--", ".jevmem/.env").trim() ? os.homedir() : root);
+  const inActions = process.env.GITHUB_ACTIONS === "true";
+  try {
+    const result = await checkChanges(root, {
+      base,
+      head,
+      ...(max !== undefined ? { maxRequests: Number(max) } : {}),
+      // Requests are logged here only where jevmem is on already.
+      makeJev: (cfg) => (hasJevKey() ? createJev({ ...(isEnabled(root) ? { root } : {}), cache: false, model: cfg.jev.model, usdPerMillionTokens: cfg.jev.usdPerMillionTokens, zeroDataRetention: cfg.jev.zeroDataRetention }) : null),
+    });
+    const code = checkExitCode(result, strict);
+    if (json) io.out(JSON.stringify({ ...result, exitCode: code }, null, 2) + "\n");
+    else {
+      io.out(formatCheck(result) + "\n");
+      const marks = inActions ? formatAnnotations(result, git("rev-parse", "--show-prefix").trim()) : "";
+      if (marks) io.out(marks + "\n");
+    }
+    if (inActions && process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, formatSummary(result));
+    return code;
+  } catch (err) {
+    if (err instanceof CheckError) return stop(err.message);
+    return stop(`the check failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 /** `jevmem guard bench` (src/bench.ts). */
 async function guardBench(root: string, args: string[], usage: string, opts: { stdin?: string; terminal?: TerminalIo }): Promise<number> {
   const casesFile = opt(args, "--cases");
