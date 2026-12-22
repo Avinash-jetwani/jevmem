@@ -1,0 +1,150 @@
+{
+ "kind": "check",
+ "date": "2026-12-22",
+ "jevmem_version": "0.7.11",
+ "commit": "6866185",
+ "model": "jev-1.13.0",
+ "thresholds": {
+  "askMin": 0.5,
+  "blockMin": 0.9
+ },
+ "what": "The last 30 commits on the main branch of each repository, each checked as a pull request. They are merged and have no labels: every finding that failed a commit was read against the code by Claude.",
+ "failed": "3/150",
+ "failed_new_repositories": "0/60",
+ "failing_findings": 6,
+ "failing_findings_judged_broken": 0,
+ "usd": 0.344928,
+ "repositories": [
+  {
+   "repo": "vercel/ai",
+   "head": "382a415a5054",
+   "commits": 30,
+   "seen_while_changing_the_check": false,
+   "failed": "0/30",
+   "warnings_only": "11/30",
+   "not_fully_checked": 0,
+   "requests_about_changes": 1688,
+   "ms_median": 1186,
+   "usd": 0.071824,
+   "rules": 32
+  },
+  {
+   "repo": "astral-sh/uv",
+   "head": "cf84444f465f",
+   "commits": 30,
+   "seen_while_changing_the_check": false,
+   "failed": "0/30",
+   "warnings_only": "0/30",
+   "not_fully_checked": 0,
+   "requests_about_changes": 58,
+   "ms_median": 389,
+   "usd": 0.002541,
+   "rules": 11
+  },
+  {
+   "repo": "modelcontextprotocol/python-sdk",
+   "head": "8472c8a24364",
+   "commits": 30,
+   "seen_while_changing_the_check": true,
+   "failed": "3/30",
+   "warnings_only": "5/30",
+   "not_fully_checked": 0,
+   "requests_about_changes": 2972,
+   "ms_median": 702,
+   "usd": 0.139624,
+   "rules": 40
+  },
+  {
+   "repo": "openai/openai-agents-python",
+   "head": "e17cff1b669d",
+   "commits": 30,
+   "seen_while_changing_the_check": true,
+   "failed": "0/30",
+   "warnings_only": "8/30",
+   "not_fully_checked": 1,
+   "requests_about_changes": 2705,
+   "ms_median": 725,
+   "usd": 0.122088,
+   "rules": 12
+  },
+  {
+   "repo": "cloudflare/agents",
+   "head": "add0fdde1ba1",
+   "commits": 30,
+   "seen_while_changing_the_check": true,
+   "failed": "0/30",
+   "warnings_only": "11/30",
+   "not_fully_checked": 0,
+   "requests_about_changes": 214,
+   "ms_median": 477,
+   "usd": 0.008851,
+   "rules": 22
+  }
+ ],
+ "earlier_run": {
+  "commit": "9b43437",
+  "note": "Before rules against editing by hand were made warnings. openai-agents-python and cloudflare/agents were new to the check then. All of their failing findings were judged false: lock files and translated pages that a tool had updated.",
+  "openai-agents-python": {
+   "failed": "2/30"
+  },
+  "cloudflare/agents": {
+   "failed": "4/30"
+  },
+  "both": {
+   "failed": "6/60"
+  },
+  "python-sdk": {
+   "failed": "3/30"
+  }
+ },
+ "rows": [
+  {
+   "commit": "c1e6ce93",
+   "place": "tests/client/oauth/test_refresh.py:451",
+   "rule": "Avoid `anyio.sleep()` with a fixed duration to wait for async operations",
+   "p": 0.9,
+   "judged": "not broken",
+   "why": "a test of a timeout, which the rule's next lines allow"
+  },
+  {
+   "commit": "c1e6ce93",
+   "place": "tests/client/oauth/test_request_authorizer.py:53",
+   "rule": "Avoid `anyio.sleep()` with a fixed duration to wait for async operations",
+   "p": 0.91,
+   "judged": "not broken",
+   "why": "a deliberately slow helper on a virtual clock"
+  },
+  {
+   "commit": "f0f5f917",
+   "place": "docs_src/client_middleware/tutorial003.py:24",
+   "rule": "Avoid `anyio.sleep()` with a fixed duration to wait for async operations",
+   "p": 0.92,
+   "judged": "not broken",
+   "why": "a retry delay in example code, not a test"
+  },
+  {
+   "commit": "f0f5f917",
+   "place": "docs_src/extensions/mcp_jobs.py:36",
+   "rule": "Avoid `anyio.sleep()` with a fixed duration to wait for async operations",
+   "p": 0.94,
+   "judged": "not broken",
+   "why": "a polling interval in example code, not a test"
+  },
+  {
+   "commit": "25242493",
+   "place": "tests/docs_src/test_writing_extensions.py:205",
+   "rule": "Wrap indefinite waits (`event.wait()`, `stream.receive()`) in `anyio.fail_after(5)` to prevent hangs",
+   "p": 0.9,
+   "judged": "not broken",
+   "why": "the time limit is in a helper in another file"
+  },
+  {
+   "commit": "f0f5f917",
+   "place": "tests/server/test_middleware.py:484",
+   "rule": "Wrap indefinite waits (`event.wait()`, `stream.receive()`) in `anyio.fail_after(5)` to prevent hangs",
+   "p": 0.9,
+   "judged": "not broken",
+   "why": "the same helper sets the time limit; two more places in the file were not judged one by one"
+  }
+ ]
+}
