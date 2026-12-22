@@ -220,7 +220,7 @@ export interface GuardConfig {
   mode: GuardMode;
   /** Jev's "does this call break this rule?" probability at or above which the guard acts. */
   askMin: number;
-  /** In `block` mode, deny at or above this; between `askMin` and `blockMin`, ask. */
+  /** In `block` mode, deny at or above this; between `askMin` and `blockMin`, ask. 0.97 on Jev 1.16, 0.9 before (config.ts). */
   blockMin: number;
   /**
    * The hook's own time budget in milliseconds (2,000 by default, at most 2,500 under the hook entry's 3 s timeout).
@@ -349,7 +349,7 @@ export const DEFAULT_CONFIG: JevmemConfig = {
   guard: {
     mode: "ask",
     askMin: 0.5,
-    blockMin: 0.9,
+    blockMin: 0.97,
     budgetMs: 2000,
     maxCandidates: 3,
     files: false,

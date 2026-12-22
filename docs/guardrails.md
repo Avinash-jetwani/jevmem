@@ -19,7 +19,7 @@ It is a backstop. With recall on, the relevant rules are already in Claude's con
 | Mode | When Jev's score reaches `guard.askMin` (0.5) |
 |---|---|
 | `ask` (default) | Claude Code asks you before the call runs, showing `jevmem: this may break a saved rule: "Never commit .env files" (JEVMEM.md)`. |
-| `block` | At or above `guard.blockMin` (0.9), for a rule jevmem wrote on this machine, the call does not run. Claude gets `jevmem: blocked by a saved project rule: "…" (JEVMEM.md). Tell the user about this rule instead of working around it.` On Claude Code 2.1.281, Claude sees the denial as a hook error that carries this reason: `PreToolUse:Bash hook error: jevmem: blocked by …` ([results/e2e-2026-09-26-part1b.txt](../results/e2e-2026-09-26-part1b.txt)). Between the two thresholds it asks, as in `ask`. A rule from an unverified line is asked about at any score, with its line named: `jevmem: this may break a saved rule: "Never commit .env files" (JEVMEM.md; unverified line k3x9ab: asked, not blocked)`. |
+| `block` | At or above `guard.blockMin` (0.97; 0.9 in a project on Jev 1.13), for a rule jevmem wrote on this machine, the call does not run. Claude gets `jevmem: blocked by a saved project rule: "…" (JEVMEM.md). Tell the user about this rule instead of working around it.` On Claude Code 2.1.281, Claude sees the denial as a hook error that carries this reason: `PreToolUse:Bash hook error: jevmem: blocked by …` ([results/e2e-2026-09-26-part1b.txt](../results/e2e-2026-09-26-part1b.txt)). Between the two thresholds it asks, as in `ask`. A rule from an unverified line is asked about at any score, with its line named: `jevmem: this may break a saved rule: "Never commit .env files" (JEVMEM.md; unverified line k3x9ab: asked, not blocked)`. |
 | `warn` | No permission decision. The rule reaches Claude as context, written as a fact: `Saved project rule in JEVMEM.md: "…".` Claude Code adds it next to the tool's result, so it reaches Claude only after the call has run: `warn` prevents nothing. |
 | `off` | The hook does nothing. |
 
@@ -312,10 +312,10 @@ The setting is for the guard with a key. [Without one](#without-a-key) nothing i
 In `jevmem.config.json` (these are the defaults):
 
 ```json
-"guard": { "mode": "ask", "askMin": 0.5, "blockMin": 0.9, "budgetMs": 2000, "maxCandidates": 3, "files": true }
+"guard": { "mode": "ask", "askMin": 0.5, "blockMin": 0.97, "budgetMs": 2000, "maxCandidates": 3, "files": true }
 ```
 
-`files` is `true` in a file `jevmem init`, `enable` or `setup` writes since 0.7.9, and missing (off) in one written before ([above](#rules-from-your-instruction-files-079)). `budgetMs` was 1,000 until the trial; a project set up before then has `"budgetMs": 1000` written in its file, and keeps it until the file is changed. Values above 2,500 are cut to 2,500, under the hook entry's 3 s timeout. An unknown mode or an out-of-range value is a bad config: the guard makes no decision and logs why. A `blockMin` below `askMin` is refused, since `block` would then deny calls it should only ask about: the guard uses the defaults (0.5 and 0.9) and says so in `jevmem doctor`, `jevmem guard test` and `.jevmem/log.jsonl`.
+`files` is `true` in a file `jevmem init`, `enable` or `setup` writes since 0.7.9, and missing (off) in one written before ([above](#rules-from-your-instruction-files-079)). `budgetMs` was 1,000 until the trial; a project set up before then has `"budgetMs": 1000` written in its file, and keeps it until the file is changed. Values above 2,500 are cut to 2,500, under the hook entry's 3 s timeout. An unknown mode or an out-of-range value is a bad config: the guard makes no decision and logs why. A `blockMin` below `askMin` is refused, since `block` would then deny calls it should only ask about: the guard uses the defaults (0.5 and 0.97, or 0.9 on Jev 1.13) and says so in `jevmem doctor`, `jevmem guard test` and `.jevmem/log.jsonl`.
 
 ## Commands
 

@@ -39,7 +39,10 @@ export function parseConfig(text: string): JevmemConfig {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("jevmem.config.json is not a JSON object");
   const base = structuredClone(DEFAULT_CONFIG);
   // A file that names an older Jev and leaves a threshold out gets the one tuned on that Jev, not on 1.16.
-  if (beforeJev116(raw.jev?.model)) Object.assign(base.thresholds, { alwaysMin: 0.5, recallChoiceMin: 0.03 });
+  if (beforeJev116(raw.jev?.model)) {
+    Object.assign(base.thresholds, { alwaysMin: 0.5, recallChoiceMin: 0.03 });
+    base.guard.blockMin = 0.9;
+  }
   return deepMerge(base, normalize(raw));
 }
 

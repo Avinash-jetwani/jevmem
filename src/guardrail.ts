@@ -239,9 +239,10 @@ export function readGuardConfig(root: string): GuardConfigResult {
   }
   if (g.blockMin < g.askMin) {
     const d = DEFAULT_CONFIG.guard;
-    problems.push(`guard.blockMin (${g.blockMin}) is below guard.askMin (${g.askMin}) in jevmem.config.json, so block mode would deny calls it should only ask about; the guard uses the defaults instead, askMin ${d.askMin} and blockMin ${d.blockMin}`);
+    const blockMin = beforeJev116(cfg.jev.model) ? 0.9 : d.blockMin;
+    problems.push(`guard.blockMin (${g.blockMin}) is below guard.askMin (${g.askMin}) in jevmem.config.json, so block mode would deny calls it should only ask about; the guard uses the defaults instead, askMin ${d.askMin} and blockMin ${blockMin}`);
     g.askMin = d.askMin;
-    g.blockMin = d.blockMin;
+    g.blockMin = blockMin;
   }
   // The hook entry's timeout is 3 s: a longer budget would only be cut off by Claude Code.
   g.budgetMs = Math.min(g.budgetMs, 2500);

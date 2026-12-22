@@ -66,7 +66,7 @@ MAY BREAK  "Handlers never call console.log" (CLAUDE.md line 14)
 
 (An example, not a real run.)
 
-- **Breaks**: Jev's score is at or above `guard.blockMin` (0.9 unless you changed it). The check fails.
+- **Breaks**: Jev's score is at or above `guard.blockMin` (0.97 unless you changed it; 0.9 on Jev 1.13). The check fails.
 - **May break**: the score is at or above `guard.askMin` (0.5). It's a warning, and the check passes. Warnings are listed by rule in the report and the job summary, not marked on the lines. Add `--strict` to fail on these too.
 
 A rule against editing a file by hand, such as "`pnpm-lock.yaml` is generated, don't hand-edit it", is only ever a warning. The change shows that the file is different, not whether a person or a tool wrote it.

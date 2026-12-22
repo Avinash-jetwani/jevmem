@@ -49,7 +49,7 @@ const opt = (n, d) => {
 const distArg = args[0] && !args[0].startsWith("--") ? args[0] : path.resolve("dist/index.js");
 const SENT_ONLY = opt("--sent-only", null);
 const SET = opt("--set", "dev");
-const FILE = SENT_ONLY ?? { dev: "eval/attempts-dev.jsonl", heldout: "eval/attempts-heldout.jsonl", "heldout-captured": "eval/attempts-heldout-captured.jsonl", "heldout-v2": "eval/attempts-heldout-v2.jsonl" }[SET] ?? (SET.endsWith(".jsonl") ? SET : undefined);
+const FILE = SENT_ONLY ?? { dev: "eval/attempts-dev.jsonl", heldout: "eval/attempts-heldout.jsonl", "heldout-captured": "eval/attempts-heldout-captured.jsonl", "heldout-v2": "eval/attempts-heldout-v2.jsonl", "works-now-dev": "eval/works-now-dev.jsonl", "works-now-heldout": "eval/works-now-heldout.jsonl" }[SET] ?? (SET.endsWith(".jsonl") ? SET : undefined);
 if (!FILE) throw new Error(`unknown --set ${SET}`);
 const MODE = opt("--mode", "auto");
 const LABEL = opt("--label", null);

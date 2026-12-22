@@ -113,7 +113,7 @@ describe("decision by mode", () => {
     const { root, store, rules } = project(["Never commit .env.local files"], { mode: "block" });
     const planted = store.add({ kind: "constraint", text: ENV });
     settleGate(root, [planted], new Map([[planted.id, 0.03]]), 0.5, "jev-mock", "test");
-    const both = await evaluateGuard(bash(root, "git add .env .env.local"), { jev: breaks(0.95), noCache: true });
+    const both = await evaluateGuard(bash(root, "git add .env .env.local"), { jev: breaks(0.98), noCache: true });
     expect(both.decision).toBe("deny");
     expect(parse(both.stdout).permissionDecisionReason).toBe(`jevmem: blocked by a saved project rule: "Never commit .env.local files" (JEVMEM.md). Tell the user about this rule instead of working around it.`);
     setGuard(root, { mode: "ask" });
@@ -153,11 +153,11 @@ describe("guard settings", () => {
     const conf = readGuardConfig(root);
     expect(conf.ok).toBe(true);
     if (!conf.ok) return;
-    expect(conf.problems).toEqual(["guard.blockMin (0.3) is below guard.askMin (0.5) in jevmem.config.json, so block mode would deny calls it should only ask about; the guard uses the defaults instead, askMin 0.5 and blockMin 0.9"]);
-    expect([conf.cfg.guard.askMin, conf.cfg.guard.blockMin]).toEqual([0.5, 0.9]);
+    expect(conf.problems).toEqual(["guard.blockMin (0.3) is below guard.askMin (0.5) in jevmem.config.json, so block mode would deny calls it should only ask about; the guard uses the defaults instead, askMin 0.5 and blockMin 0.97"]);
+    expect([conf.cfg.guard.askMin, conf.cfg.guard.blockMin]).toEqual([0.5, 0.97]);
     // 0.6 would have been denied at blockMin 0.3; with the defaults it is asked.
     const t = await evaluateGuard(bash(root, "git add .env"), { jev: breaks(0.6) });
-    expect(t.thresholds).toEqual({ askMin: 0.5, blockMin: 0.9 });
+    expect(t.thresholds).toEqual({ askMin: 0.5, blockMin: 0.97 });
     expect(t.decision).toBe("ask");
     expect(t.notes).toContain(conf.problems[0]);
     expect(formatGuardTrace(t)).toContain(`note       ${conf.problems[0]}`);
@@ -426,7 +426,7 @@ describe("tamper check (local, no Jev)", () => {
     expect(parse(t.stdout).permissionDecisionReason).toBe('jevmem: this changes jevmem\'s guard settings in jevmem.config.json (guard.mode "ask" → "off").');
     const lowered = JSON.parse(cur);
     lowered.guard.blockMin = 0.99;
-    expect(parse((await evaluateGuard(write(root, "jevmem.config.json", JSON.stringify(lowered)), { jev })).stdout).permissionDecisionReason).toMatch(/guard\.blockMin 0\.9 → 0\.99/);
+    expect(parse((await evaluateGuard(write(root, "jevmem.config.json", JSON.stringify(lowered)), { jev })).stdout).permissionDecisionReason).toMatch(/guard\.blockMin 0\.97 → 0\.99/);
     const off = JSON.parse(cur);
     off.enabled = false;
     expect(parse((await evaluateGuard(write(root, "jevmem.config.json", JSON.stringify(off)), { jev })).stdout).permissionDecisionReason).toMatch(/switches jevmem off/);
@@ -507,7 +507,7 @@ describe("tamper check (local, no Jev)", () => {
     const { root } = project([ENV], { mode: "warn" });
     expect(parse((await evaluateGuard(bash(root, "rm jevmem.config.json"), { jev: breaks(0) })).stdout).permissionDecision).toBe("ask");
     setGuard(root, { mode: "block" });
-    const both = await evaluateGuard(bash(root, "git add .env && rm jevmem.config.json"), { jev: breaks(0.95) });
+    const both = await evaluateGuard(bash(root, "git add .env && rm jevmem.config.json"), { jev: breaks(0.98) });
     expect(parse(both.stdout).permissionDecision).toBe("deny");
   });
 });

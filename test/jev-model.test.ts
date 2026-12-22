@@ -30,7 +30,10 @@ describe("which Jev a project names", () => {
   it("changes the kind question only when Claude's reply is in the request", () => {
     for (const q of kindQuestions("jev-1.16.0")) expect(q).toContain("does this turn leave");
     for (const q of kindQuestions("jev-1.13.0")) expect(q).not.toContain("does this turn leave");
-    expect(kindQuestions("jev-1.16.0", false)).toEqual(kindQuestions("jev-1.13.0", false));
+    for (const q of kindQuestions("jev-1.16.0", false)) expect(q).not.toContain("does this turn leave");
+    // The compact criteria say that something that works now is no dead end; the full ones always did.
+    expect(kindQuestions("jev-1.16.0", false)[0]).toContain("works now that it was changed");
+    expect(kindQuestions("jev-1.13.0", false)[0]).not.toContain("works now");
   });
 
   it("asks importance about the user message on both", () => {
@@ -80,5 +83,8 @@ describe("which Jev a project names", () => {
     expect(of({ model: "jev-1.13.0" }, { alwaysMin: 0.6 }).alwaysMin).toBe(0.6);
     expect(of({ model: "jev-1.16.0" })).toEqual(DEFAULT_CONFIG.thresholds);
     expect(of({})).toEqual(DEFAULT_CONFIG.thresholds);
+    const blockMin = (file: object) => parseConfig(JSON.stringify(file)).guard.blockMin;
+    expect([blockMin({}), blockMin({ jev: { model: "jev-1.13.0" } })]).toEqual([0.97, 0.9]);
+    expect(blockMin({ jev: { model: "jev-1.16.0" }, guard: { blockMin: 0.9 } })).toBe(0.9);
   });
 });
