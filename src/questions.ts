@@ -393,12 +393,8 @@ function sharedQuestions(memoryIds: { id: string; kind: string; text: string }[]
     q.content_source = choice(SOURCE_QUESTION, src);
   }
   const kindCriteria: ChoiceCriteria = {};
-  const now = !beforeJev116(model);
   const source = compact ? KIND_CRITERIA_COMPACT : KIND_CRITERIA;
   for (const k of NEW_KINDS) kindCriteria[k] = trimAny(source[k], examplesPerSide);
-  // The dead-end noul says "no" to something that failed before and works now, so a turn whose kind is dead-end is then
-  // skipped. The compact criteria did not say so; only the full ones did.
-  if (compact && now) kindCriteria["dead-end"] = { ...(kindCriteria["dead-end"] as object), not_for: "Something that failed or was broken before and works now that it was changed (bug, or decision)." } as EntryType;
   kindCriteria.none = trimAny(source.none, examplesPerSide);
   const touches: ChoiceCriteria = {};
   for (const m of memoryIds) touches[m.id] = compact ? `[${m.kind}] ${m.text}` : { what: `[${m.kind}] ${m.text}` };
@@ -408,7 +404,7 @@ function sharedQuestions(memoryIds: { id: string; kind: string; text: string }[]
   // With Claude's reply in the state, the kind is asked about the turn: asked about "the user message", Jev 1.16 names the
   // request's kind even when the reply says it failed. Importance still asks about the message: asked about the turn, it
   // saved Claude's answers to plain questions (4 of 12 skip turns on eval/import-dev-sessions.jsonl).
-  q.kind = choice(withAssistant && now ? KIND_QUESTION_TURN : compact ? "Which kind of project memory is the user message?" : "Which kind of project memory best describes the user message (or, for a bug, an architecture fact or a dead end, the assistant reply)?", kindCriteria);
+  q.kind = choice(withAssistant && !beforeJev116(model) ? KIND_QUESTION_TURN : compact ? "Which kind of project memory is the user message?" : "Which kind of project memory best describes the user message (or, for a bug, an architecture fact or a dead end, the assistant reply)?", kindCriteria);
   q.touches_memory_id = choice(compact ? "Which existing memory does the user message change or conflict with?" : "Which existing memory does the user message restate, change, or conflict with?", touches);
   const importance = compact
     ? IMPORTANCE_CRITERIA.map((l) => ({ summary: l.summary, what: l.what, signals: l.signals.slice(0, 2) }))

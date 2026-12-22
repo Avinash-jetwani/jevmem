@@ -30,10 +30,7 @@ describe("which Jev a project names", () => {
   it("changes the kind question only when Claude's reply is in the request", () => {
     for (const q of kindQuestions("jev-1.16.0")) expect(q).toContain("does this turn leave");
     for (const q of kindQuestions("jev-1.13.0")) expect(q).not.toContain("does this turn leave");
-    for (const q of kindQuestions("jev-1.16.0", false)) expect(q).not.toContain("does this turn leave");
-    // The compact criteria say that something that works now is no dead end; the full ones always did.
-    expect(kindQuestions("jev-1.16.0", false)[0]).toContain("works now that it was changed");
-    expect(kindQuestions("jev-1.13.0", false)[0]).not.toContain("works now");
+    expect(kindQuestions("jev-1.16.0", false)).toEqual(kindQuestions("jev-1.13.0", false));
   });
 
   it("asks importance about the user message on both", () => {
