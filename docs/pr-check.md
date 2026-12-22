@@ -104,6 +104,8 @@ Measured once on 22 December 2026, with the real Jev and the default settings.
 | Clean edits it flagged | 3/88 |
 | Clean edits it failed | 1/88 |
 
+The table is from Jev 1.13, one run. On Jev 1.16, now the default, with `guard.blockMin` at 0.97, three runs each: it named the rule for 30/37 again and failed 23, 24 and 24 of 37, so one or two more are warnings instead of failures. It failed 1/88 clean edits ([results](../results/jev-1.16-heldout-2026-12-22.json)).
+
 These are the labelled edits of the guard's own test sets, each made into a small pull request. The guard had been run on them before, so read this as a check that nothing got lost, not as a fresh test ([results](../results/check-heldout-2026-12-22.json)).
 
 Then the last 30 commits of five public repositories, each checked as a pull request against the rules in that repository. In the two the check had never been run on, vercel/ai and astral-sh/uv, none of the 60 commits failed, and 11 had warnings. In the three we used while changing the check, 3 of 90 failed. Read against the code (by Claude), none of them really broke a rule. The check had missed an exception or a limit written in the lines around the rule, or a time limit set in another file ([results](../results/check-repos-2026-12-22.json)).

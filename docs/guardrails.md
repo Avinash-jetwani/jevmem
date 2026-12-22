@@ -305,6 +305,8 @@ What it changed on four held-out sets, one run each on 22 December 2026 ([result
 
 The two new sets are hard on purpose: about half of their rule breaks share few or no words with the rule, which is what the default misses (10/49 of those caught, against 40/49 with `wide`). I had read the misses of the two older sets before building this, so the new ones are the fairer test. On the new set of saved rules 253/261 calls went to Jev instead of 118/261, and 1,000 calls cost $0.0418 instead of $0.0124. A check took about as long: 135 ms against 137 ms at the median.
 
+Those runs used Jev 1.13. On Jev 1.16, now the default, three runs each: 100/103 caught on the new set of saved rules (1, 1 and 2 false asks in 158), 46, 47 and 46 of 49 on the new set of instruction-file rules (2/92 false asks), and 68/68 on the older set of saved rules (3/206) ([results](https://github.com/Avinash-jetwani/jevmem/blob/main/results/jev-1.16-heldout-2026-12-22.json)).
+
 The setting is for the guard with a key. [Without one](#without-a-key) nothing is sent, and only plain rules are matched, whatever `reach` says. [`jevmem check`](pr-check.md) ignores it too: it asks about the rules that match the change.
 
 ## Settings
