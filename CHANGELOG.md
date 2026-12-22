@@ -2,6 +2,11 @@
 
 All notable changes to Jevmem are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Shared rule packs: one set of rules for several repositories** ([docs/packs.md](docs/packs.md)). `jevmem pack add github:your-org/team-rules` copies the rules of another repository's `JEVMEM.md` into `jevmem-packs/`, which you commit, and names the pack under `packs` in `jevmem.config.json`. The guard (with a key and without), recall, session start, search and the MCP tools read them beside the project's own lines. `jevmem pack update` gets them again and shows what changed (`--check` for CI), `pack skip` switches one rule off in one repository, and `pack list` and `pack remove` do what they say. A pack's lines are never verified: the poisoning gate reads them first, and the guard asks about them and never denies. The tamper check covers the copies and the setting. Only `pack add` and `pack update` contact the source, through your own `git`.
+
 ## [0.7.11] - 2026-12-04
 
 The guard without a TypeSafe key, a way to see exactly what is sent, and the guard's test set as a command anyone can run; a fix to the tamper check, which asked about read-only commands; and the README with four recorded guard runs on the npm page. Upgrade with `npm install -g jevmem@latest`, and with the plugin from jevmem's marketplace, `claude plugin update jevmem@jevmem` (or `/plugin`).
