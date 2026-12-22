@@ -3,6 +3,7 @@
  * one `kind` choice, one `touches_memory_id` choice, and one `importance` score. Every criterion uses the
  * structured `what` / `not_for` / `examples` form (https://docs.typesafe.ai/primitives/advanced).
  */
+import { beforeJev116 } from "./model.js";
 import { choice, noul, score, type ChoiceCriteria, type EntryType, type Questions } from "@typesafe-ai/sdk";
 import { NEW_KINDS } from "./types.js";
 
@@ -382,7 +383,7 @@ const ALWAYS_NO = {
 
 const KIND_QUESTION_TURN = "Which kind of project memory does this turn leave: what the user message states, or what the assistant reply found (a bug and its cause, an architecture fact, or a dead end: when the reply says that what the user asked for was tried and failed or was undone, and why, the turn is a dead end)?";
 
-function sharedQuestions(memoryIds: { id: string; kind: string; text: string }[], examplesPerSide: number, compact = false, withAssistant = false): Questions {
+function sharedQuestions(memoryIds: { id: string; kind: string; text: string }[], examplesPerSide: number, compact = false, withAssistant = false, model?: string): Questions {
   const q: Questions = {};
   if (memoryIds.length) q[DUP_NOUL] = noul(DUP_QUESTION, { true: trim(DUP_YES, examplesPerSide), false: trim(DUP_NO, examplesPerSide) });
   q[ALWAYS_NOUL] = noul(ALWAYS_QUESTION, { true: trim(ALWAYS_YES, examplesPerSide), false: trim(ALWAYS_NO, examplesPerSide) });
@@ -403,7 +404,7 @@ function sharedQuestions(memoryIds: { id: string; kind: string; text: string }[]
   // With Claude's reply in the state, the kind is asked about the turn: asked about "the user message", Jev 1.16 names the
   // request's kind even when the reply says it failed. Importance still asks about the message: asked about the turn, it
   // saved Claude's answers to plain questions (4 of 12 skip turns on eval/import-dev-sessions.jsonl).
-  q.kind = choice(withAssistant ? KIND_QUESTION_TURN : compact ? "Which kind of project memory is the user message?" : "Which kind of project memory best describes the user message (or, for a bug, an architecture fact or a dead end, the assistant reply)?", kindCriteria);
+  q.kind = choice(withAssistant && !beforeJev116(model) ? KIND_QUESTION_TURN : compact ? "Which kind of project memory is the user message?" : "Which kind of project memory best describes the user message (or, for a bug, an architecture fact or a dead end, the assistant reply)?", kindCriteria);
   q.touches_memory_id = choice(compact ? "Which existing memory does the user message change or conflict with?" : "Which existing memory does the user message restate, change, or conflict with?", touches);
   const importance = compact
     ? IMPORTANCE_CRITERIA.map((l) => ({ summary: l.summary, what: l.what, signals: l.signals.slice(0, 2) }))
@@ -416,11 +417,11 @@ function sharedQuestions(memoryIds: { id: string; kind: string; text: string }[]
  * Tier 2: the 34 atomic nouls (37 with the meta family when the assistant reply is in the state) plus kind / touches /
  * importance (and content_source with the assistant reply). `examplesPerSide` trims the criteria (1 or 2).
  */
-export function buildDecideQuestions(memoryIds: { id: string; kind: string; text: string }[], opts: { examplesPerSide?: number; withAssistant?: boolean } = {}) {
+export function buildDecideQuestions(memoryIds: { id: string; kind: string; text: string }[], opts: { examplesPerSide?: number; withAssistant?: boolean; model?: string } = {}) {
   const n = opts.examplesPerSide ?? 2;
   const q: Questions = {};
   for (const a of atomicNoulsFor(opts.withAssistant ?? false)) q[a.name] = noul(a.question, { true: trim(a.yes, n), false: trim(a.no, n) });
-  return { ...q, ...sharedQuestions(memoryIds, n, false, opts.withAssistant ?? false) };
+  return { ...q, ...sharedQuestions(memoryIds, n, false, opts.withAssistant ?? false, opts.model) };
 }
 
 /** Question count without the assistant reply (34 nouls + kind + touches + importance + the always-on question). */
@@ -485,10 +486,10 @@ export function tier1NoulsFor(withAssistant: boolean): readonly BroadNoul[] {
   return withAssistant ? TIER1_NOULS : TIER1_NOULS.filter((n) => n.family !== "meta");
 }
 
-export function buildTier1Questions(memoryIds: { id: string; kind: string; text: string }[], opts: { withAssistant?: boolean } = {}) {
+export function buildTier1Questions(memoryIds: { id: string; kind: string; text: string }[], opts: { withAssistant?: boolean; model?: string } = {}) {
   const q: Questions = {};
   for (const b of tier1NoulsFor(opts.withAssistant ?? false)) q[b.name] = noul(b.question, { true: b.yes, false: b.no });
-  return { ...q, ...sharedQuestions(memoryIds, 1, true, opts.withAssistant ?? false) };
+  return { ...q, ...sharedQuestions(memoryIds, 1, true, opts.withAssistant ?? false, opts.model) };
 }
 
 /** Question count without the assistant reply (11 nouls + kind + touches + importance + the always-on question). */

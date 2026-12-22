@@ -111,17 +111,6 @@ export function worksNowKind(kindChoice: string, kindProbabilities: Record<strin
 }
 
 /**
- * A turn whose content is in Claude's reply (alone or with the user's message) is a dead end when the dead-end noul is at
- * DEAD_END_SURE and the kind choice gives dead-end at least DEAD_END_SHARE_MIN, whichever kind it picked. The kind choice
- * picks one kind for a turn that holds two things, the request and how it ended, and Jev 1.16 often picks the request's
- * (decision or to-do) while the noul says 0.9 or more that it failed and why: the request was then remembered as if it
- * had been carried out. The share keeps out an attempt that hit a problem and worked in the end, which the choice gives
- * almost none. Tuned on eval/attempts-dev.jsonl and the dead-ends dev sets (docs/benchmark.md).
- */
-export const DEAD_END_SURE = 0.85;
-export const DEAD_END_SHARE_MIN = 0.05;
-
-/**
  * The kind a turn is judged as. A dead end must say why it failed, which the kind choice does not check: it reads "we
  * tried X and dropped it" as a dead end too. Jev decides whether the turn says why, with the dead-end noul, which asks
  * for the reason, in the same request (there is no word list): under `deadEndMin`, the turn is not a dead end. If it
@@ -129,15 +118,12 @@ export const DEAD_END_SHARE_MIN = 0.05;
  * Otherwise it stays dead-end and the policy skips it: saved as its next kind, "we tried X and dropped it" came out as
  * [architecture]. A turn that makes a listed dead end work is never a dead end itself (`worksNow`).
  */
-export function resolveKind(kindChoice: string, kindProbabilities: Record<string, number>, families: Record<Family, number>, reverses: boolean, t: Thresholds, worksNow = false, source?: string): { kind: string; note: string } {
+export function resolveKind(kindChoice: string, kindProbabilities: Record<string, number>, families: Record<Family, number>, reverses: boolean, t: Thresholds, worksNow = false): { kind: string; note: string } {
   if (worksNow) {
     const kind = worksNowKind(kindChoice, kindProbabilities);
     return { kind, note: kind === kindChoice ? "" : ` (kind ${kindChoice}, but a listed dead end now works: judged as ${kind})` };
   }
   const de = families["dead-end"] ?? 0;
-  const share = kindProbabilities["dead-end"] ?? 0;
-  if (kindChoice !== "dead-end" && (source === "both" || source === "assistant_reply") && de >= DEAD_END_SURE && share >= DEAD_END_SHARE_MIN)
-    return { kind: "dead-end", note: ` (kind ${kindChoice}, but the reply says what was tried failed and why, dead-end=${de.toFixed(2)}: judged as dead-end)` };
   if (kindChoice !== "dead-end" || de >= t.deadEndMin || !reverses) return { kind: kindChoice, note: "" };
   const kind = runnerUpKind(kindProbabilities);
   return { kind, note: ` (kind dead-end, but dead-end=${de.toFixed(2)}<${t.deadEndMin}: no reason given; a reversal, judged as ${kind})` };

@@ -280,8 +280,8 @@ export const DEFAULT_CONFIG: JevmemConfig = {
   },
   jev: {
     // Pinned since 0.7.2: jev-latest is an alias TypeSafe moves to each new release (jev-1.14.0 from about 2026-10-21).
-    // Moved from 1.13.0 to 1.16.0 with the thresholds retuned for it (alwaysMin, recallChoiceMin, RELEVANCE_SURE, REPLY_MIN,
-    // DEAD_END_SURE; docs/benchmark.md): 1.16 answers closer to 0 and 1, so 1.13's cut-offs let more through.
+    // Moved from 1.13.0 to 1.16.0 with the thresholds retuned for it (alwaysMin, recallChoiceMin, RELEVANCE_SURE, REPLY_MIN;
+    // docs/benchmark.md): 1.16 answers closer to 0 and 1, so 1.13's cut-offs let more through.
     model: "jev-1.16.0",
     timeoutMs: 2000,
     recallTimeoutMs: 1000,

@@ -1,4 +1,5 @@
 import type { JevCaller } from "./jev.js";
+import { beforeJev116 } from "./model.js";
 import { combine, defaultWeights, evaluatePolicy, mergeWeights, resolveKind, supersedeTarget, type PolicyInput, type Weights } from "./combine.js";
 import { ALWAYS_NOUL, ATOMIC_NOULS, atomicNoulsFor, buildDecideQuestions, buildReplyQuestions, buildTier1Questions, DUP_NOUL, NEW_REASON_NOUL, REPLY_NOUL, RETEST_CHOICE, RETEST_NOUL, TIER1_INJECTION_NOULS, TIER1_KIND_NOULS, tier1Families, tier1NoulsFor, WORKS_NOW_CHOICE, WORKS_NOW_NOUL, type Family } from "./questions.js";
 import { scrubSecrets } from "./scrub.js";
@@ -205,6 +206,7 @@ export const REPLY_CHARS = 2000;
  * attempts carried out score 0.28 or less apart from two, and a failed attempt scores 0.49, so it moved from 0.5 to 0.4.
  */
 export const REPLY_MIN = 0.4;
+export const REPLY_MIN_BEFORE_116 = 0.5;
 
 const QUESTION_START = /^(why|how|what|where|which|when|who|whose|whom|can|could|would|should|does|do|is|are|did|was|were|will|explain|tell me|help me|show me|any idea|anyone know|find out|investigate|debug|diagnose|look into|check why|figure out)\b/i;
 
@@ -415,7 +417,7 @@ export async function decide(jev: JevCaller, input: DecideInput, opts: DecideOpt
   const replyNoul = (asked.answers as any)[REPLY_NOUL]?.noul ?? 0;
   const extra = { inputTokens: asked.usage.input_tokens, outputTokens: asked.usage.output_tokens };
   const own = first.save && first.kind === "dead-end";
-  const chosen = replyNoul >= REPLY_MIN && !own ? await decideOnce(jev, input, opts, true) : first;
+  const chosen = replyNoul >= (beforeJev116(jev.model) ? REPLY_MIN_BEFORE_116 : REPLY_MIN) && !own ? await decideOnce(jev, input, opts, true) : first;
   const read = chosen !== first;
   const both = read ? { inputTokens: first.usage.inputTokens + chosen.usage.inputTokens, outputTokens: first.usage.outputTokens + chosen.usage.outputTokens } : first.usage;
   return {
@@ -466,14 +468,14 @@ async function decideOnce(jev: JevCaller, input: DecideInput, opts: DecideOption
   let escalationReasons: string[] = [];
 
   if (tiers.mode !== "full") {
-    const res = await jev.call(state, buildTier1Questions(candidates, { withAssistant: assistantIncluded }), { label: "decide", tier: 1, timeoutMs: opts.timeoutMs });
+    const res = await jev.call(state, buildTier1Questions(candidates, { withAssistant: assistantIncluded, model: jev.model }), { label: "decide", tier: 1, timeoutMs: opts.timeoutMs });
     const nouls: Record<string, number> = {};
     for (const n of tier1Names) nouls[n] = (res.answers as any)[n]?.noul ?? 0;
     tier1 = answersToTier(1, res, tier1Names, tier1Families(nouls), tier1Thresholds, candidates);
     if (tiers.mode === "auto") escalationReasons = borderlineReasons(tier1, tiers.borderline);
   }
   if (tiers.mode === "full" || escalationReasons.length > 0) {
-    const res = await jev.call(state, buildDecideQuestions(candidates, { examplesPerSide: tiers.tier2ExamplesPerSide, withAssistant: assistantIncluded }), { label: "decide", tier: 2, timeoutMs: opts.timeoutMs });
+    const res = await jev.call(state, buildDecideQuestions(candidates, { examplesPerSide: tiers.tier2ExamplesPerSide, withAssistant: assistantIncluded, model: jev.model }), { label: "decide", tier: 2, timeoutMs: opts.timeoutMs });
     const nouls: Record<string, number> = {};
     for (const n of tier2Names) nouls[n] = (res.answers as any)[n]?.noul ?? 0;
     tier2 = answersToTier(2, res, tier2Names, combine(nouls, weights), thresholds, candidates);
@@ -485,7 +487,7 @@ async function decideOnce(jev: JevCaller, input: DecideInput, opts: DecideOption
   const worksNowId = final.worksNow?.id ?? undefined;
   const retest = final.retest;
   const policyIn: PolicyInput = { kindChoice: final.kind, importanceScore: final.importanceScore, families: final.families, touchesMemoryId: final.touchesMemoryId, touchesKind: candidates.find((m) => m.id === final.touchesMemoryId)?.kind, source, worksNowId, retestId: retest?.id ?? undefined, retestSame: retest?.same, duplicateNoul: final.duplicate?.noul, duplicateId: final.duplicate?.id ?? undefined };
-  const { kind, note } = resolveKind(final.kind, final.kindProbabilities, final.families, supersedeTarget(policyIn, t) !== null, t, Boolean(worksNowId), source);
+  const { kind, note } = resolveKind(final.kind, final.kindProbabilities, final.families, supersedeTarget(policyIn, t) !== null, t, Boolean(worksNowId));
   const policy = evaluatePolicy({ ...policyIn, kindChoice: kind }, t);
   const usage = { inputTokens: (tier1?.usage.inputTokens ?? 0) + (tier2?.usage.inputTokens ?? 0), outputTokens: (tier1?.usage.outputTokens ?? 0) + (tier2?.usage.outputTokens ?? 0) };
   return {

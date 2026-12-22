@@ -48,12 +48,13 @@ export interface MockJev extends JevCaller {
 }
 
 /** A JevCaller whose answers come from `respond(questions, state, callIndex)`. Records every call. */
-export function mockJev(respond: (questions: Questions, state: EntryType, i: number) => AnswerOverrides | Promise<AnswerOverrides>): MockJev {
+export function mockJev(respond: (questions: Questions, state: EntryType, i: number) => AnswerOverrides | Promise<AnswerOverrides>, model?: string): MockJev {
   const calls: MockJev["calls"] = [];
   const log: JevLogEntry[] = [];
   return {
     calls,
     log,
+    model,
     async call(state, questions, opts) {
       calls.push({ state, questions, opts });
       const overrides = await respond(questions, state, calls.length - 1);

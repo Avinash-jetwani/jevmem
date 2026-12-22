@@ -48,6 +48,8 @@ export interface JevCaller {
   call<Q extends Questions>(state: EntryType, questions: Q, opts: JevCallOptions): Promise<SystemOneResult<Q>>;
   /** Log entries recorded by this caller (most recent last). */
   readonly log: JevLogEntry[];
+  /** The model requests name; the questions and cut-offs that differ by Jev release read it (src/model.ts). */
+  readonly model?: string;
 }
 
 export interface CreateJevOptions {
@@ -343,6 +345,7 @@ export function createJev(opts: CreateJevOptions = {}): JevCaller {
   const log: JevLogEntry[] = [];
   return {
     log,
+    model: client.defaultModel,
     async call(state, questions, callOpts) {
       const t0 = performance.now();
       const base = { ts: new Date().toISOString(), label: callOpts.label, questions: Object.keys(questions).length, ...(callOpts.tier ? { tier: callOpts.tier } : {}) };

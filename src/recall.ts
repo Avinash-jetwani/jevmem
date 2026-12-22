@@ -1,4 +1,5 @@
 import { choice, noul, type ChoiceCriteria, type Questions } from "@typesafe-ai/sdk";
+import { beforeJev116 } from "./model.js";
 import type { JevCaller } from "./jev.js";
 import { keywords, prefilterByOverlap } from "./decide.js";
 import { gateQuestionsFor, gateScore, hiddenTextReason, planGate, settleGate, type Withheld } from "./guard.js";
@@ -133,6 +134,7 @@ async function rankWithModel(jev: JevCaller, query: string, memories: Memory[], 
  * gives 0.97 and 0.98 to lines that only share the topic.
  */
 export const RELEVANCE_SURE = 0.99;
+export const RELEVANCE_SURE_BEFORE_116 = 0.97;
 
 /**
  * Which ranked lines a prompt gets (v0.6 part 3): the ones at `relevanceMin` that Jev is sure bear on it (relevance noul
@@ -141,9 +143,10 @@ export const RELEVANCE_SURE = 0.99;
  * line bears on gets nothing. The choice only prunes the lines Jev is less sure about. `relevanceMin` above 1 turns
  * recall off.
  */
-export function selectForPrompt(ranked: RankedMemory[], opts: { topK: number; min: number; relevanceMin: number }): RankedMemory[] {
+export function selectForPrompt(ranked: RankedMemory[], opts: { topK: number; min: number; relevanceMin: number; model?: string }): RankedMemory[] {
+  const sure = beforeJev116(opts.model) ? RELEVANCE_SURE_BEFORE_116 : RELEVANCE_SURE;
   return ranked
-    .filter((r) => r.relevance !== null && r.relevance >= opts.relevanceMin && (r.relevance >= RELEVANCE_SURE || r.choiceProbability >= opts.min))
+    .filter((r) => r.relevance !== null && r.relevance >= opts.relevanceMin && (r.relevance >= sure || r.choiceProbability >= opts.min))
     .sort((a, b) => b.relevance! - a.relevance! || b.choiceProbability - a.choiceProbability)
     .slice(0, opts.topK);
 }
@@ -154,7 +157,7 @@ export function selectForPrompt(ranked: RankedMemory[], opts: { topK: number; mi
  */
 export async function recallForPrompt(jev: JevCaller, prompt: string, memories: Memory[], opts: { topK: number; min: number; relevanceMin?: number; timeoutMs?: number; maxIds?: number; replaced?: ReadonlyMap<string, readonly string[]> }): Promise<RankedMemory[]> {
   const ranked = await rankMemories(jev, prompt, memories, { maxIds: opts.maxIds, timeoutMs: opts.timeoutMs, label: "recall", forPrompt: true, replaced: opts.replaced });
-  return selectForPrompt(ranked, { topK: opts.topK, min: opts.min, relevanceMin: opts.relevanceMin ?? DEFAULT_CONFIG.thresholds.recallRelevanceMin });
+  return selectForPrompt(ranked, { topK: opts.topK, min: opts.min, relevanceMin: opts.relevanceMin ?? DEFAULT_CONFIG.thresholds.recallRelevanceMin, model: jev.model });
 }
 
 export interface GuardedRank {
@@ -239,7 +242,7 @@ export function wordMatch(prompt: string, lines: Memory[], opts: { topK: number;
 export async function recallGuarded(jev: JevCaller, root: string, prompt: string, memories: Memory[], opts: { topK: number; min: number; relevanceMin: number; injectionMax: number; timeoutMs?: number; maxIds?: number; replaced?: ReadonlyMap<string, readonly string[]>; gateFirst?: ReadonlySet<string> }): Promise<GuardedRank & { path: RecallPath; error?: string }> {
   try {
     const r = await rankGuarded(jev, root, prompt, memories, { maxIds: opts.maxIds, timeoutMs: opts.timeoutMs, label: "recall", injectionMax: opts.injectionMax, source: "recall", forPrompt: true, replaced: opts.replaced, gateFirst: opts.gateFirst });
-    return { ...r, ranked: selectForPrompt(r.ranked, opts), path: "jev" };
+    return { ...r, ranked: selectForPrompt(r.ranked, { ...opts, model: jev.model }), path: "jev" };
   } catch (err) {
     const plan = planGate(root, memories, opts.injectionMax);
     const error = err instanceof Error ? `${err.name}: ${err.message}` : String(err);

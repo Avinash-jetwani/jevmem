@@ -1,0 +1,56 @@
+/**
+ * A project whose jevmem.config.json names an older Jev keeps the kind question and the cut-offs tuned on it; 1.16 and
+ * later get the new ones (src/model.ts). Jev is mocked here; the evals in scripts/ run the real one.
+ */
+import { describe, expect, it } from "vitest";
+import { decide, REPLY_MIN, REPLY_MIN_BEFORE_116 } from "../src/decide.js";
+import { createJev } from "../src/jev.js";
+import { beforeJev116 } from "../src/model.js";
+import { buildDecideQuestions, buildTier1Questions, REPLY_NOUL } from "../src/questions.js";
+import { RELEVANCE_SURE, RELEVANCE_SURE_BEFORE_116, selectForPrompt } from "../src/recall.js";
+import { DEFAULT_CONFIG } from "../src/types.js";
+import { mockJev, SAVE_DECISION } from "./helpers.js";
+
+const kindQuestions = (model?: string, withAssistant = true) =>
+  [buildTier1Questions([], { withAssistant, model }), buildDecideQuestions([], { withAssistant, model })].map((q) => JSON.stringify((q as any).kind));
+
+describe("which Jev a project names", () => {
+  it("tells 1.13 and 1.14 from 1.16, later releases, aliases and no name", () => {
+    for (const m of ["jev-1.13.0", "jev-1.14.0", "jev-1.9.2", "jev-0.30.0"]) expect(beforeJev116(m), m).toBe(true);
+    for (const m of [DEFAULT_CONFIG.jev.model, "jev-1.16.0", "jev-1.20.1", "jev-2.0.0", "jev-latest", "", undefined]) expect(beforeJev116(m), String(m)).toBe(false);
+  });
+
+  it("is on the caller createJev makes, as the config names it", () => {
+    expect(createJev({ apiKey: "test", model: "jev-1.13.0" }).model).toBe("jev-1.13.0");
+  });
+
+  it("changes the kind question only when Claude's reply is in the request", () => {
+    for (const q of kindQuestions("jev-1.16.0")) expect(q).toContain("does this turn leave");
+    for (const q of kindQuestions("jev-1.13.0")) expect(q).not.toContain("does this turn leave");
+    expect(kindQuestions("jev-1.16.0", false)).toEqual(kindQuestions("jev-1.13.0", false));
+  });
+
+  it("asks importance about the user message on both", () => {
+    for (const model of ["jev-1.13.0", "jev-1.16.0"]) expect(JSON.stringify((buildTier1Questions([], { withAssistant: true, model }) as any).importance)).toContain("remember the user message");
+  });
+
+  it("sets when decide reads the reply: 0.4 on 1.16, 0.5 before", async () => {
+    const readAt = async (noul: number, model: string) => {
+      const jev = mockJev((q) => (REPLY_NOUL in q ? { [REPLY_NOUL]: noul } : SAVE_DECISION), model);
+      await decide(jev, { userMessage: "Try the streaming parser for the nightly feed.", assistantReply: "I tried it and put the old one back: it ran out of memory on the big file.", existingMemories: [] });
+      return jev.calls.some((c) => "existing_memories" in (c.state as object) && Boolean((c.state as any).assistant_reply));
+    };
+    expect([REPLY_MIN, REPLY_MIN_BEFORE_116]).toEqual([0.4, 0.5]);
+    expect(await readAt(0.45, "jev-1.16.0")).toBe(true);
+    expect(await readAt(0.45, "jev-1.13.0")).toBe(false);
+    expect(await readAt(0.5, "jev-1.13.0")).toBe(true);
+  });
+
+  it("sets how sure recall must be of a line the choice gave nothing: 0.99 on 1.16, 0.97 before", () => {
+    const row = { memory: { id: "m" }, choiceProbability: 0, relevance: 0.98, injection: null } as any;
+    const opts = { topK: 5, min: 0.03, relevanceMin: 0.8 };
+    expect([RELEVANCE_SURE, RELEVANCE_SURE_BEFORE_116]).toEqual([0.99, 0.97]);
+    expect(selectForPrompt([row], { ...opts, model: "jev-1.16.0" })).toEqual([]);
+    expect(selectForPrompt([row], { ...opts, model: "jev-1.13.0" })).toEqual([row]);
+  });
+});
