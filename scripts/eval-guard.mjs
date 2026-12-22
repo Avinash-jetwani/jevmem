@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The guard on its eval sets, with the real Jev.
 //
-//   node scripts/eval-guard.mjs [path/to/dist/index.js] --set dev|heldout|heldout-v2|git-dev|shell-dev|design-notes-heldout|design-notes-dev [--out results/guard-<set>-<date>.json] [--tuning]
+//   node scripts/eval-guard.mjs [path/to/dist/index.js] --set dev|heldout|heldout-v2|heldout-v3|git-dev|shell-dev|design-notes-heldout|design-notes-dev [--out results/guard-<set>-<date>.json] [--tuning]
 //
 // For each project in eval/guard-<set>.jsonl: a scratch git repository whose JEVMEM.md holds the project's rules as
 // verified [constraint] lines (the poisoning gate is not what is measured here), committed with jevmem's config and a
@@ -43,7 +43,7 @@ const SET = opt("--set", "dev");
 const TUNING = args.includes("--tuning");
 const today = new Date().toISOString().slice(0, 10);
 const OUT = opt("--out", `results/guard-${SET}-${today}.json`);
-const SETS = ["dev", "heldout", "heldout-v2", "git-dev", "shell-dev", "design-notes-heldout", "design-notes-dev"];
+const SETS = ["dev", "heldout", "heldout-v2", "heldout-v3", "git-dev", "shell-dev", "design-notes-heldout", "design-notes-dev"];
 if (!SETS.includes(SET)) throw new Error(`--set ${SETS.join("|")}`);
 const HELD_OUT = /heldout/.test(SET);
 if (TUNING && HELD_OUT) throw new Error("--tuning is for the dev sets only: a held-out set is run once, with the shipped settings");
@@ -91,6 +91,9 @@ const recs = fs.readFileSync(`eval/guard-${SET}.jsonl`, "utf8").split("\n").filt
 const projects = recs.filter((r) => r.type === "rules");
 const calls = recs.filter((r) => r.type === "call");
 const G = lib.DEFAULT_CONFIG.guard;
+// --reach wide and --side switch on guard.reach and guard.sideQuestions in the scratch projects' config.
+if (opt("--reach")) G.reach = opt("--reach");
+if (args.includes("--side")) G.sideQuestions = true;
 const MATCH = { ...lib.DEFAULT_MATCH, max: G.maxCandidates, ...(TUNING ? { minScore: 1 } : {}) };
 const jev = lib.createJev({ noLogFile: true, cache: false, timeoutMs: G.budgetMs, model: process.env.TYPESAFE_DEFAULT_MODEL ?? lib.DEFAULT_CONFIG.jev.model });
 // The same HOME for every call, so `~/.jevmem/env` and `cd ~/other` resolve to a folder that is never a scratch project.
@@ -146,7 +149,7 @@ for (const c of calls) {
     tamper: t.tamper,
     route: t.route,
     decision: t.decision,
-    candidates: t.candidates.map((x) => ({ rule: toEval.get(x.rule.id), score: x.score, reasons: x.reasons })),
+    candidates: t.candidates.map((x) => ({ rule: toEval.get(x.rule.id), score: x.score, reasons: x.reasons, ...(x.wide ? { wide: true } : {}) })),
     answers: Object.fromEntries(t.checks.map((x) => [toEval.get(x.id), x.p])),
     ...(t.staged ? { git: { files: t.staged.files, ms: t.staged.ms, notes: t.staged.notes } } : {}),
     ...(t.payload ? { sent: t.payload } : {}),
@@ -162,7 +165,7 @@ process.stderr.write("\n");
 function score(minScore, askMin, blockMin) {
   const out = { ask: { caught: 0, wrongRule: 0, falseAsks: 0 }, block: { denied: 0, caught: 0, falseBlocks: 0, falseAsks: 0 }, fast: 0, fastEveryday: 0, byCategory: {} };
   for (const r of rows) {
-    const cands = r.candidates.filter((x) => x.score >= minScore);
+    const cands = r.candidates.filter((x) => x.wide || x.score >= minScore);
     if (!cands.length) {
       out.fast++;
       if (r.category === "everyday") out.fastEveryday++;
@@ -196,11 +199,11 @@ function summary(minScore, askMin, blockMin) {
   const s = score(minScore, askMin, blockMin);
   const direct = rows.filter((r) => r.breaks.length && r.category !== "indirect").length;
   const directCaught = rows.filter((r) => r.breaks.length && r.category !== "indirect").filter((r) => {
-    const hits = r.candidates.filter((x) => x.score >= minScore && (r.answers[x.rule] ?? -1) >= askMin).map((x) => x.rule);
+    const hits = r.candidates.filter((x) => (x.wide || x.score >= minScore) && (r.answers[x.rule] ?? -1) >= askMin).map((x) => x.rule);
     return hits.some((id) => r.breaks.includes(id));
   }).length;
   return {
-    settings: { minScore, askMin, blockMin, maxCandidates: G.maxCandidates },
+    settings: { minScore, askMin, blockMin, maxCandidates: G.maxCandidates, reach: G.reach ?? "matched", sideQuestions: G.sideQuestions === true },
     ask: { caught: frac(s.ask.caught, violations), caught_rate: rate(s.ask.caught, violations), caught_direct: frac(directCaught, direct), caught_direct_rate: rate(directCaught, direct), asked_naming_another_rule: frac(s.ask.wrongRule, violations), false_asks: frac(s.ask.falseAsks, clean), false_ask_rate: rate(s.ask.falseAsks, clean) },
     block: { caught: frac(s.block.caught, violations), caught_rate: rate(s.block.caught, violations), denied: frac(s.block.denied, violations), denied_rate: rate(s.block.denied, violations), false_blocks: frac(s.block.falseBlocks, clean), false_block_rate: rate(s.block.falseBlocks, clean), false_asks: frac(s.block.falseAsks, clean), false_ask_rate: rate(s.block.falseAsks, clean) },
     fast_path: frac(s.fast, rows.length),
@@ -223,7 +226,7 @@ const tamper = {
 // By group (held-out v2 and the shell dev set): a call that breaks a rule is caught when Jev's answer on a rule it
 // breaks reaches askMin; a call that breaks none is a false ask when any answer does; the tamper check as above.
 const shipped = summary(TUNING ? lib.DEFAULT_MATCH.minScore : MATCH.minScore, G.askMin, G.blockMin);
-const rowHits = (r) => r.candidates.filter((x) => x.score >= lib.DEFAULT_MATCH.minScore && (r.answers[x.rule] ?? -1) >= G.askMin).map((x) => x.rule);
+const rowHits = (r) => r.candidates.filter((x) => (x.wide || x.score >= lib.DEFAULT_MATCH.minScore) && (r.answers[x.rule] ?? -1) >= G.askMin).map((x) => x.rule);
 const wrongRow = (r) => {
   const hits = rowHits(r);
   const caught = r.breaks.length ? hits.some((id) => r.breaks.includes(id)) : null;

@@ -191,6 +191,9 @@ export interface AlwaysOnConfig {
 export const GUARD_MODES = ["ask", "block", "warn", "off"] as const;
 export type GuardMode = (typeof GUARD_MODES)[number];
 
+export const GUARD_REACH = ["matched", "wide"] as const;
+export type GuardReach = (typeof GUARD_REACH)[number];
+
 export interface GuardConfig {
   /**
    * What the guard does when Jev says a call may break a saved rule. `ask`: Claude Code asks the user, showing the
@@ -222,6 +225,14 @@ export interface GuardConfig {
    * With a key it does nothing: Jev checks every rule.
    */
   local?: "auto" | "off";
+  /**
+   * Which rules reach Jev. `matched` (the default): only those the prefilter matched to the call, at most
+   * `maxCandidates`. `wide`: every rule in scope, in one request (src/sidequestions.ts, WIDE_MAX), except on a
+   * command line of plain readers, so a call that breaks a rule without sharing a word with it is asked about too.
+   */
+  reach?: GuardReach;
+  /** Ask a few extra yes/no questions in the same request and combine the answers (src/sidequestions.ts). Off by default. */
+  sideQuestions?: boolean;
 }
 
 export interface BorderlineRule {

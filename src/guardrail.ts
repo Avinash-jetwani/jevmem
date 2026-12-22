@@ -42,7 +42,8 @@ import { splitStatements } from "./import.js";
 import { parseMemoryFile } from "./memfile.js";
 import { scrubSecrets } from "./scrub.js";
 import { localMatch, plainRule, type CallFacts, type Effect, type GitRun } from "./localrules.js";
-import { DEFAULT_CONFIG, GUARD_MODES, type GuardMode, type JevmemConfig, type Memory } from "./types.js";
+import { combineSide, SIDE_VERSION, sideQuestions, WIDE_MAX } from "./sidequestions.js";
+import { DEFAULT_CONFIG, GUARD_MODES, GUARD_REACH, type GuardMode, type JevmemConfig, type Memory } from "./types.js";
 
 /** Bumped when the guard's question changes, so cached answers from an older wording are asked again. */
 export const GUARD_VERSION = 1;
@@ -209,6 +210,10 @@ export function readGuardConfig(root: string): GuardConfigResult {
   if (typeof g.budgetMs !== "number" || !(g.budgetMs > 0)) return { ok: false, error: "guard.budgetMs must be a positive number" };
   if (typeof g.maxCandidates !== "number" || !(g.maxCandidates >= 1)) return { ok: false, error: "guard.maxCandidates must be 1 or more" };
   const problems: string[] = [];
+  if (g.reach !== undefined && !(GUARD_REACH as readonly string[]).includes(g.reach)) {
+    problems.push(`guard.reach must be ${GUARD_REACH.join(" or ")} (got ${JSON.stringify(g.reach)}); the guard uses matched`);
+    g.reach = "matched";
+  }
   if (g.blockMin < g.askMin) {
     const d = DEFAULT_CONFIG.guard;
     problems.push(`guard.blockMin (${g.blockMin}) is below guard.askMin (${g.askMin}) in jevmem.config.json, so block mode would deny calls it should only ask about; the guard uses the defaults instead, askMin ${d.askMin} and blockMin ${d.blockMin}`);
@@ -626,6 +631,24 @@ export function touchesOf(c: SimpleCommand, e: NonNullable<ReturnType<typeof eff
     words = args;
   }
   return { words: [...words, ...outputs], appendOnly: appendOnly && words.every((w) => outputs.includes(w)), tree, cleansIgnored, dirs };
+}
+
+/** Git subcommands that only show things, whatever their flags. */
+const GIT_SHOWS = new Set(["diff", "log", "show", "status", "blame", "ls-files", "grep", "cat-file", "annotate", "shortlog", "whatchanged", "check-ignore", "rev-parse", "describe", "rev-list", "ls-remote", "merge-base", "count-objects", "var", "help", "version"]);
+/** In READ_ONLY because they leave their file arguments alone, but they run, load or set something. */
+const NOT_A_PLAIN_READ = new Set(["source", ".", "env", "export", "set", "unset", "xargs", "tee"]);
+
+/**
+ * A command line of plain readers only (`ls`, `rg`, `git status`), writing to no file: with `guard.reach` "wide" it
+ * still goes to Jev only when the prefilter matches a rule.
+ */
+export function plainRead(command: string): boolean {
+  const commands = readCommandLine(command);
+  return commands.length > 0 && commands.every((c) => {
+    const e = effectiveCommand(c);
+    if (!e || c.redirects.some((f, k) => writesTarget(c.redirectOps[k] ?? ">") && f !== "/dev/null" && !/^&?\d$/.test(f))) return false;
+    return e.cmd === "git" ? e.sub !== null && GIT_SHOWS.has(e.sub) && !e.args.some((a) => a.startsWith("--output")) : READ_ONLY.has(e.cmd) && !NOT_A_PLAIN_READ.has(e.cmd);
+  });
 }
 
 /** Apply an Edit to a file's current text, as Claude Code would (null when old_string is not found: the edit fails). */
@@ -1126,6 +1149,12 @@ export function scopeMatches(glob: string, file: string): boolean {
   return re.test(f);
 }
 
+/** Jev's own answer combined with the side answers. The side answers alone never lift a call to a denial. */
+function sideScore(own: number, c: Candidate, answers: Record<string, any>, blockMin: number): number {
+  const p = combineSide(own, c.rule.id, !c.wide, answers);
+  return own < blockMin && p >= blockMin ? Math.max(own, blockMin - 0.001) : p;
+}
+
 /** Everything the hook does for one PreToolUse payload, with the reasons, for the hook and `jevmem guard test`. */
 export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Promise<GuardTrace> {
   const t0 = performance.now();
@@ -1334,6 +1363,16 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
     trace.route = "error";
     return finish([]);
   }
+  if (cfg.guard.reach === "wide" && !(action.tool === "Bash" && plainRead(action.command ?? ""))) {
+    // Every other rule in scope is asked about in the same request, those that share a little with the call first.
+    const rest = loaded.enforced.filter((r) => inScope(r) && !candidates.some((c) => c.rule === r));
+    const weak = part("the prefilter", () => matchRules(rest, features, { max: rest.length, minScore: 1 }), []);
+    const near = new Set(weak.map((c) => c.rule));
+    const all: Candidate[] = [...weak.map((c) => ({ ...c, strong: false })), ...rest.filter((r) => !near.has(r)).map((rule) => ({ rule, score: 0, reasons: [], strong: false, terms: [] }))];
+    const room = Math.max(0, WIDE_MAX - candidates.length);
+    if (all.length > room) trace.notes.push(`guard.reach is wide: ${all.length - room} rule(s) past the first ${WIDE_MAX} were not asked about`);
+    for (const c of all.slice(0, room)) candidates.push({ ...c, wide: true });
+  }
   trace.candidates = candidates;
   if (!candidates.length) {
     if (!trace.tamper) trace.notes.push("no candidate: the call shares nothing with any rule, so nothing is sent to Jev");
@@ -1344,9 +1383,12 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
   const named = new Set(candidates.flatMap((c) => c.staged ?? []));
   const stages = (trace.staged?.files ?? []).filter((f) => named.has(f.path)).map(stagedLabel);
   // The commit message goes with the call only when a candidate rule is about commit messages.
-  const payload = callPayload(action, candidates.flatMap((c) => c.terms), stages, candidates.some((c) => c.rule.features.messageRule) ? features.message : undefined);
+  const matched = candidates.filter((c) => !c.wide);
+  const payload = callPayload(action, (matched.length ? matched : candidates).flatMap((c) => c.terms), stages, candidates.some((c) => c.rule.features.messageRule) ? features.message : undefined);
   trace.payload = payload;
-  const hash = payloadHash(payload);
+  const side = cfg.guard.sideQuestions === true;
+  // Answers combined with the side questions are cached apart from plain ones.
+  const hash = payloadHash(payload) + (side ? `+side${SIDE_VERSION}` : "");
   const answers = deps.noCache ? {} : readAnswers(root);
   const checks: RuleCheck[] = candidates.map((c) => {
     const hit = answers[answerKey(c.rule, hash)];
@@ -1377,6 +1419,7 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
   }
   const questions: Questions = {};
   for (const c of ask) questions[breakKey(c.rule.id)] = breakNoul(c.rule.id);
+  if (side) Object.assign(questions, sideQuestions(ask.map((c) => c.rule.id)));
   const state = { tool_call: payload, rules: ask.map((c) => ({ id: c.rule.id, rule: scrubSecrets(c.rule.text) })) };
   const tj = performance.now();
   try {
@@ -1393,7 +1436,8 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
     const ts = new Date().toISOString();
     for (const c of ask) {
       const a = (res.answers as Record<string, any>)[breakKey(c.rule.id)];
-      const p = a && a.type === "noul" && typeof a.noul === "number" ? a.noul : null;
+      const own = a && a.type === "noul" && typeof a.noul === "number" ? (a.noul as number) : null;
+      const p = own !== null && side ? sideScore(own, c, res.answers as Record<string, any>, cfg.guard.blockMin) : own;
       const i = candidates.indexOf(c);
       checks[i] = { ...checks[i]!, p, cached: false };
       if (p !== null) updates[answerKey(c.rule, hash)] = { p, ts, rule: c.rule.id, model: res.model };
@@ -1538,7 +1582,7 @@ export function formatGuardTrace(t: GuardTrace): string {
   }
   if (t.rules && t.rules.enforced.length) {
     out.push(`prefilter  ${t.candidates.length ? `${t.candidates.length} candidate rule(s)` : "no candidate: the call shares no path, filename, command word or keyword with any rule; nothing is sent to Jev"}`);
-    for (const c of t.candidates) out.push(`  ${c.rule.id}  score ${c.score}: ${c.reasons.join("; ")}`);
+    for (const c of t.candidates) out.push(`  ${c.rule.id}  ${c.wide ? "not matched, asked about too (guard.reach wide)" : `score ${c.score}: ${c.reasons.join("; ")}`}`);
   }
   if (t.payload) out.push(`sent       ${JSON.stringify(t.payload)}`);
   for (const c of t.checks) {
