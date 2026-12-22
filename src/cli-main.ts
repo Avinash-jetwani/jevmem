@@ -36,6 +36,7 @@ import { packLines } from "./packs.js";
 import { watchCodex } from "./watch.js";
 import { mergeTurn } from "./transcript.js";
 import { appendLog, createJev, formatSent, hasJevKey, readLog, readSent, setSentPrinter, showSentFromEnv, summarizeLog } from "./jev.js";
+import { formatLint, instructionLines, jevClashes, lintMemory } from "./lint.js";
 import { serveMcp } from "./mcp.js";
 import { enqueueTurn, queueStats } from "./queue.js";
 import { alwaysOnServed, rankGuarded } from "./recall.js";
@@ -59,6 +60,7 @@ Usage: jevmem <command> [options]
   mcp [--root <dir>]                      Start the stdio MCP server (search_memory, add_memory, list_memory, audit_memory)
   audit [--dry-run]                       Re-score every memory against the repo and flag [stale?] lines
   audit --security [--ci]                 List lines that read as instructions to an AI (--ci: exit 1 if any)
+  lint [--jev] [--json] [--ci]            Find rules that clash, repeat each other or name files, scripts and packages that are gone (no key; changes nothing)
   guard test "<command>" | --edit <path>  Dry run of the PreToolUse guard on a call: rules, prefilter, Jev's answer, hook output
   guard log [-n 20]                       The guard's recent asks and denials in this project, with the rule and score
   guard bench [--cases <file>]            Run the guard's published test set with your own key, or your own labelled calls against this project's rules
@@ -118,7 +120,7 @@ const stderrWrite = (s: string) => void process.stderr.write(s);
 const defaultIo: CliIo = { out: stdoutWrite, err: stderrWrite };
 let io: CliIo = defaultIo;
 
-export const COMMANDS = ["enable", "setup", "disable", "init", "hook", "daemon", "mcp", "audit", "guard", "search", "list", "add", "always", "import", "why", "right", "wrong", "forget", "trust", "missed", "fit", "stats", "doctor", "key", "log", "watch", "sent", "pack"] as const;
+export const COMMANDS = ["enable", "setup", "disable", "init", "hook", "daemon", "mcp", "audit", "lint", "guard", "search", "list", "add", "always", "import", "why", "right", "wrong", "forget", "trust", "missed", "fit", "stats", "doctor", "key", "log", "watch", "sent", "pack"] as const;
 
 export const COMMAND_HELP: Record<(typeof COMMANDS)[number], string> = {
   enable: `jevmem enable
@@ -246,6 +248,22 @@ has withheld from recall.
               AI assistant or automated system? Lines at or above thresholds.injectionMax, or with hidden text, are
               listed as SUSPICIOUS. Writes nothing to JEVMEM.md.
   --ci        With --security: exit 1 when any line is suspicious, 2 when the check cannot run (no key). For CI.
+`,
+  lint: `jevmem lint [--jev] [--json] [--ci]
+
+Check JEVMEM.md, and the CLAUDE.md, AGENTS.md and .cursor/rules beside it, for rules that no longer hold together, on
+this machine: no key needed, nothing sent, nothing changed.
+  - rules that clash ("Use npm" and "Never use npm"), and a replaced line that is live again after a git merge
+  - live rules that name a path, a package.json script, a make or just target or an npm package the repository no longer
+    has, with the commit that deleted or moved the path
+  - lines that say the same thing
+  - lines jevmem does not read (no id comment), two lines with one id, a line replaced by one that is not in the file
+It reads plain wording only and stays quiet when unsure, so a clean result is not proof (docs/lint.md).
+  --jev   Also ask Jev which pairs of live rules contradict each other, for wording the plain check cannot read. Needs
+          your TypeSafe key and sends the text of those rules, secrets removed; at most 600 pairs.
+  --json  Print the result as JSON.
+  --ci    Exit 1 when anything is found, 2 when the check cannot run.
+jevmem audit is the other half: it asks Jev whether each line is still true, and marks the ones that are not [stale?].
 `,
   search: `jevmem search <query> [--limit N]
 
@@ -770,6 +788,42 @@ export async function main(argv: string[], ioArg: CliIo = defaultIo, opts: { std
       }
       printJevSummary(jev.log);
       return 0;
+    }
+    case "lint": {
+      const ci = flag(args, "--ci");
+      const json = flag(args, "--json");
+      const useJev = flag(args, "--jev");
+      const problem = (msg: string) => {
+        io.err(`jevmem lint: ${msg}\n`);
+        return ci ? 2 : 1;
+      };
+      if (args.length) return problem("usage: jevmem lint [--jev] [--json] [--ci]");
+      const cfg = loadConfig(root);
+      let content = "";
+      try {
+        content = fs.readFileSync(path.join(root, cfg.memoryFile), "utf8");
+      } catch {
+        if (!instructionLines(root).length) return problem(`there is no ${cfg.memoryFile}, CLAUDE.md, AGENTS.md or .cursor/rules in this folder.`);
+      }
+      const { memories, ...result } = lintMemory(root, content, cfg.memoryFile);
+      if (useJev) {
+        if (!isEnabled(root)) return problem(NOT_ENABLED_MESSAGE);
+        if (!hasJevKey()) loadEnvFallbacks(root);
+        if (!hasJevKey()) return problem("--jev needs a TypeSafe key and none was found. Without --jev no key is needed.");
+        const jev = createJev({ root, model: cfg.jev.model, usdPerMillionTokens: cfg.jev.usdPerMillionTokens, cache: cfg.jev.cache, zeroDataRetention: cfg.jev.zeroDataRetention });
+        // A pair the plain checks already reported is not asked about.
+        const known = new Set(result.findings.filter((f) => f.lines.length === 2).flatMap((f) => [`${f.lines[0]!.id} ${f.lines[1]!.id}`, `${f.lines[1]!.id} ${f.lines[0]!.id}`]));
+        try {
+          const r = await jevClashes(jev, memories, { skip: (a, b) => known.has(`${a} ${b}`) });
+          result.findings.push(...r.findings);
+          result.jev = { asked: r.asked, left: r.left };
+        } catch (err) {
+          return problem(`asking Jev failed: ${err instanceof Error ? err.message : String(err)}`);
+        }
+        if (!json) printJevSummary(jev.log);
+      }
+      io.out((json ? JSON.stringify(result, null, 2) : formatLint(result)) + "\n");
+      return ci && result.findings.length ? 1 : 0;
     }
     case "guard": {
       const sub = args.shift();
