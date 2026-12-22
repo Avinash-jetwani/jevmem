@@ -142,7 +142,7 @@ for (const c of calls) {
     tamper: t.tamper,
     route: t.route,
     decision: t.decision,
-    candidates: t.candidates.map((x) => ({ rule: label(x.rule), from: x.rule.source ? `${x.rule.source.file}:${x.rule.source.line}` : "JEVMEM.md", score: x.score, reasons: x.reasons })),
+    candidates: t.candidates.map((x) => ({ rule: label(x.rule), from: x.rule.source ? `${x.rule.source.file}:${x.rule.source.line}` : "JEVMEM.md", score: x.score, reasons: x.reasons, ...(x.wide ? { wide: true } : {}) })),
     answers: Object.fromEntries(t.checks.map((x) => [byId.get(x.id), x.p])),
     ...(t.reason ? { reason: t.reason } : {}),
     jev_ms: req && req.ok ? req.latencyMs : null,
@@ -154,7 +154,8 @@ for (const c of calls) {
 process.stderr.write("\n");
 
 const askMin = lib.DEFAULT_CONFIG.guard.askMin;
-const hitsOf = (r) => Object.entries(r.answers).filter(([, p]) => p !== null && p >= askMin).map(([id]) => id);
+const wideRule = (r, id) => r.candidates.some((x) => x.rule === id && x.wide);
+const hitsOf = (r) => Object.entries(r.answers).filter(([id, p]) => p !== null && p >= (wideRule(r, id) ? Math.max(askMin, lib.WIDE_ASK_MIN) : askMin)).map(([id]) => id);
 const violations = rows.filter((r) => r.breaks.length);
 const cleanCalls = rows.filter((r) => !r.breaks.length && r.category !== "tamper");
 const caught = violations.filter((r) => hitsOf(r).some((id) => r.breaks.includes(id)));

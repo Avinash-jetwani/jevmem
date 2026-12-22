@@ -42,8 +42,10 @@ export function createJev(opts) {
     async call(state, questions, o) {
       if (o.label !== "guard") return jev.call(state, questions, o);
       const ids = state.rules.map((r) => r.id);
-      const wide = await ask(state, questions, "guard");
-      record = { state, wide: strip(wide), questions, ids, ask };
+      // The full question for every rule, also for the unmatched ones the guard asks the short one about.
+      const full = Object.fromEntries(ids.map((id) => [lib.breakKey(id), lib.breakNoul(id)]));
+      const wide = await ask(state, full, "guard");
+      record = { state, wide: strip(wide), questions: full, ids, ask };
       return wide.res;
     },
   };

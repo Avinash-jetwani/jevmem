@@ -9,6 +9,7 @@
 // projects (every project is left out once), so a question that does not help gets weight 0 and is not asked. The
 // guard's decision per call is then scored for each policy with the same left-out predictions.
 import fs from "node:fs";
+import { gunzipSync } from "node:zlib";
 import * as lib from "../dist/index.js";
 
 const args = process.argv.slice(2);
@@ -26,7 +27,7 @@ for (const [set, file] of probes) {
   const recs = fs.readFileSync(`eval/guard-${set}.jsonl`, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
   if (/heldout/.test(set)) throw new Error("dev sets only");
   const labelled = recs.filter((r) => r.type === "call");
-  const lines = fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+  const lines = (file.endsWith(".gz") ? gunzipSync(fs.readFileSync(file)).toString() : fs.readFileSync(file, "utf8")).split("\n").filter(Boolean).map((l) => JSON.parse(l));
   if (lines.length !== labelled.length) throw new Error(`${set}: ${lines.length} recorded calls, ${labelled.length} in the set`);
   lines.forEach((l, i) => {
     const c = labelled[i];
@@ -134,6 +135,7 @@ const policies = [
   score("shipped: matched rules only", (x) => x.p.matched, "matched"),
   ...T.map((t) => score(`wide, unmatched rules from ${t}`, at("wide", t), "wide")),
   ...T.map((t) => score(`wide with the short question, unmatched from ${t}`, at("short", t), "short")),
+  ...T.map((t) => score(`full question for matched rules, short for the rest from ${t}`, (x) => (x.matched ? x.p.wide : (x.p.short ?? 0) >= t ? x.p.short : 0), "short")),
   score("wide, own answer re-anchored (no side questions)", (x) => x.p.reanchor, "wide"),
   score("wide, side questions (left-out projects)", (x) => x.p.fitted, "side"),
   score("matched rules only, side questions (left-out projects)", (x) => (x.matched ? x.p.fitted : 0), "side"),

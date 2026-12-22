@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { evaluateGuard, formatGuardTrace, plainRead, readGuardConfig, type GuardInput } from "../src/guardrail.js";
+import { breakNoul, evaluateGuard, formatGuardTrace, plainRead, WIDE_ASK_MIN, wideNoul, readGuardConfig, type GuardInput } from "../src/guardrail.js";
 import { init } from "../src/init.js";
 import { recordProvenance } from "../src/provenance.js";
 import { CALL_SIDE, callSideKey, combineSide, IDENTITY_MODEL, RULE_SIDE, ruleSideKey, SIDE_MODEL, sideQuestions, WIDE_MAX, type SideModel } from "../src/sidequestions.js";
@@ -65,6 +65,30 @@ describe("guard.reach", () => {
     const t = await evaluateGuard(bash(root, "git add .env"), { jev: breaking(ids[1]!, 0.9) });
     expect(t.candidates.map((c) => [c.rule.id, c.wide === true])).toEqual([[ids[1], false], [ids[0], true]]);
     expect(t.checks.map((c) => c.strong)).toEqual([true, false]);
+  });
+
+  it("wide: an unmatched rule gets the short question, is asked about from WIDE_ASK_MIN, and is never denied", async () => {
+    const { root, ids } = project([HARBOR, LINT], { reach: "wide", mode: "block" });
+    const at = async (p: number) => evaluateGuard(bash(root, `git add .env # ${p}`), { jev: breaking(ids[0]!, p) });
+    const jev = breaking(ids[0]!, 0.95);
+    const hi = await evaluateGuard(bash(root, "git add .env"), { jev });
+    expect(jev.calls[0]!.questions[`breaks_${ids[0]}`]).toEqual(wideNoul(ids[0]!));
+    expect(jev.calls[0]!.questions[`breaks_${ids[1]}`]).toEqual(breakNoul(ids[1]!));
+    expect(hi.decision).toBe("ask");
+    expect((await at(WIDE_ASK_MIN)).decision).toBe("ask");
+    expect((await at(WIDE_ASK_MIN - 0.01)).decision).toBe("none");
+  });
+
+  it("wide: an answer to the short question is not reused as the full one", async () => {
+    const { root, ids } = project([LINT], { reach: "wide" });
+    const jev = breaking(ids[0]!, 0.1);
+    const unmatched = { jev, match: { minScore: 99 } };
+    await evaluateGuard(bash(root, "git add .env"), unmatched);
+    await evaluateGuard(bash(root, "git add .env"), unmatched);
+    expect(jev.calls).toHaveLength(1);
+    await evaluateGuard(bash(root, "git add .env"), { jev });
+    expect(jev.calls).toHaveLength(2);
+    expect(jev.calls[1]!.questions[`breaks_${ids[0]}`]).toEqual(breakNoul(ids[0]!));
   });
 
   it("wide: a command line of plain readers is sent only when a rule matches it", async () => {

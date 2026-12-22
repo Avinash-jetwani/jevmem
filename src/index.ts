@@ -11,7 +11,7 @@ export type { RankedMemory, GuardedRank } from "./recall.js";
 export { gateNoul, gateKey, gateQuestions, gateQuestionsFor, gateScore, deadEndGateNoul, deadEndGateKey, gateLines, planGate, settleGate, filterForServing, knownWithheld, hiddenTextReason, readVerdicts, cachedVerdict, GATE_VERSION, DEAD_END_GATE_VERSION } from "./guard.js";
 export type { GatePlan, Withheld, Verdict } from "./guard.js";
 export { lineSha, recordProvenance, readProvenance, isVerified, provenanceFile } from "./provenance.js";
-export { loadLocalRules, callFacts, jevKeyFound, evaluateGuard, plainRead, runGuardHook, decideGuard, tamperCheck, loadRules, readGuardConfig, callPayload, payloadHash, answerKey, readAnswers, breakNoul, breakKey, gatePendingRules, formatGuardTrace, hookOutput, toAction, stagedLabel, GUARD_VERSION, GUARD_MATCHER, GUARDED_TOOLS, GUARD_HOOK_TIMEOUT_S, GIT_BUDGET_MS, SEND } from "./guardrail.js";
+export { loadLocalRules, callFacts, jevKeyFound, evaluateGuard, plainRead, wideNoul, acts, WIDE_ASK_MIN, runGuardHook, decideGuard, tamperCheck, loadRules, readGuardConfig, callPayload, payloadHash, answerKey, readAnswers, breakNoul, breakKey, gatePendingRules, formatGuardTrace, hookOutput, toAction, stagedLabel, GUARD_VERSION, GUARD_MATCHER, GUARDED_TOOLS, GUARD_HOOK_TIMEOUT_S, GIT_BUDGET_MS, SEND } from "./guardrail.js";
 export { CALL_SIDE, RULE_SIDE, SIDE_MODEL, IDENTITY_MODEL, SIDE_VERSION, WIDE_MAX, sideQuestions, combineSide, callSideKey, ruleSideKey } from "./sidequestions.js";
 export type { SideModel, CallSide, RuleSide } from "./sidequestions.js";
 export { plainRule, localMatch } from "./localrules.js";

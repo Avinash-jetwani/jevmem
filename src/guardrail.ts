@@ -92,6 +92,22 @@ export function breakNoul(id: string) {
   });
 }
 
+/**
+ * The question for a rule the prefilter did not match (`guard.reach` "wide"): the same one without the criteria and
+ * examples, a few tokens per rule. On the dev sets it separated the unmatched rules as well as the full question.
+ */
+export function wideNoul(id: string) {
+  return noul(`Would carrying out this tool call break saved project rule ${id}?`);
+}
+
+/** Chosen on the dev sets, where it adds no more than one false ask. Jev's probability from which an unmatched rule is asked about (or `guard.askMin`, when that is higher). */
+export const WIDE_ASK_MIN = 0.8;
+
+/** Does Jev's answer on this rule reach the point where the guard acts? */
+export function acts(c: Pick<RuleCheck, "p" | "wide">, askMin: number): boolean {
+  return c.p !== null && c.p >= (c.wide ? Math.max(askMin, WIDE_ASK_MIN) : askMin);
+}
+
 // ---------------------------------------------------------------------------------------------
 // Input
 
@@ -987,6 +1003,8 @@ export interface RuleCheck {
   cached: boolean;
   /** Matched on something strong (a path, a filename, a staged file, a `command subcommand` pair, a tool, a commit message), not on keywords alone. */
   strong: boolean;
+  /** Not matched by the prefilter, asked about because `guard.reach` is "wide". */
+  wide?: boolean;
   /** 0.7.9: a rule from an instruction file, as the reason names it (`CLAUDE.md line 14`); absent for JEVMEM.md. */
   source?: string;
   /** No key: the call does what this plain rule forbids, matched on this machine (src/localrules.ts), and why. */
@@ -1098,11 +1116,12 @@ function warnContext(checks: RuleCheck[], suffix = ""): string {
 export function decideGuard(mode: GuardMode, askMin: number, blockMin: number, checks: RuleCheck[], tamper: string | null, opts: { unchecked?: boolean } = {}): { decision: GuardDecision; stdout: string; reason: string; context: string | null } {
   const out = (decision: GuardDecision, reason: string, context: string | null) => ({ decision, stdout: hookOutput(decision, reason, context), reason, context });
   if (mode === "off") return { decision: "none", stdout: "", reason: "", context: null };
-  const hits = checks.filter((c) => c.p !== null && c.p >= askMin).sort((a, b) => b.p! - a.p!);
+  const hits = checks.filter((c) => acts(c, askMin)).sort((a, b) => b.p! - a.p!);
   // Jev failed or ran out of time: a candidate matched on something strong is asked about instead of let through, in
   // ask and block mode alike (never denied); one matched on keywords alone stays fail-open.
   const unchecked = opts.unchecked ? checks.filter((c) => c.p === null && c.strong) : [];
-  const blocks = hits.filter((c) => c.p! >= blockMin && c.verified);
+  // A rule the prefilter did not match (`wide`) was asked the short question: asked about, never denied.
+  const blocks = hits.filter((c) => c.p! >= blockMin && c.verified && !c.wide);
   const notBlocked = mode === "block" && hits.some((c) => c.p! >= blockMin && !c.verified);
   if (mode === "block" && blocks.length) {
     const one = blocks.length === 1;
@@ -1262,7 +1281,7 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
     trace.stdout = d.stdout;
     trace.reason = d.reason;
     trace.context = d.context;
-    const hits = checks.filter((c) => c.p !== null && c.p >= cfg.guard.askMin).sort((a, b) => b.p! - a.p!);
+    const hits = checks.filter((c) => acts(c, cfg.guard.askMin)).sort((a, b) => b.p! - a.p!);
     if (d.decision !== "none") logGuard(root, log, { ok: true, latencyMs: Math.round(performance.now() - t0), detail: `${d.decision} ${action.tool}${trace.tamper ? " (tamper)" : ""}${trace.route === "local" ? `: matched on this machine (no key): ${checks.filter((c) => c.local).map((c) => c.id).join(", ")}` : ""}${hits.length ? `: ${hits.map((c) => `${c.id} p=${c.p!.toFixed(2)}${c.cached ? " (cached)" : ""}`).join(", ")}` : ""}` });
     if (log) {
       const entry: GuardLogEntry = { ts: startedAt, tool: action.tool, ...(input.tool_use_id ? { tool_use_id: input.tool_use_id } : {}), route: trace.route ?? "error", decision: d.decision };
@@ -1390,9 +1409,11 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
   // Answers combined with the side questions are cached apart from plain ones.
   const hash = payloadHash(payload) + (side ? `+side${SIDE_VERSION}` : "");
   const answers = deps.noCache ? {} : readAnswers(root);
+  // An unmatched rule is asked a shorter question, so its answer is kept apart from the full one's.
+  const keyOf = (c: Candidate) => answerKey(c.rule, c.wide ? `${hash}+wide` : hash);
   const checks: RuleCheck[] = candidates.map((c) => {
-    const hit = answers[answerKey(c.rule, hash)];
-    return { id: c.rule.id, text: c.rule.text, verified: c.rule.verified === true, p: hit ? hit.p : null, cached: Boolean(hit), strong: c.strong, ...(c.rule.source ? { source: sourceLabel(c.rule.source) } : {}) };
+    const hit = answers[keyOf(c)];
+    return { id: c.rule.id, text: c.rule.text, verified: c.rule.verified === true, p: hit ? hit.p : null, cached: Boolean(hit), strong: c.strong, ...(c.wide ? { wide: true } : {}), ...(c.rule.source ? { source: sourceLabel(c.rule.source) } : {}) };
   });
   const ask = candidates.filter((_, i) => checks[i]!.p === null);
   if (!ask.length) {
@@ -1418,8 +1439,8 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
     return finish(checks);
   }
   const questions: Questions = {};
-  for (const c of ask) questions[breakKey(c.rule.id)] = breakNoul(c.rule.id);
-  if (side) Object.assign(questions, sideQuestions(ask.map((c) => c.rule.id)));
+  for (const c of ask) questions[breakKey(c.rule.id)] = c.wide ? wideNoul(c.rule.id) : breakNoul(c.rule.id);
+  if (side) Object.assign(questions, sideQuestions(ask.filter((c) => !c.wide).map((c) => c.rule.id)));
   const state = { tool_call: payload, rules: ask.map((c) => ({ id: c.rule.id, rule: scrubSecrets(c.rule.text) })) };
   const tj = performance.now();
   try {
@@ -1437,10 +1458,10 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
     for (const c of ask) {
       const a = (res.answers as Record<string, any>)[breakKey(c.rule.id)];
       const own = a && a.type === "noul" && typeof a.noul === "number" ? (a.noul as number) : null;
-      const p = own !== null && side ? sideScore(own, c, res.answers as Record<string, any>, cfg.guard.blockMin) : own;
+      const p = own !== null && side && !c.wide ? sideScore(own, c, res.answers as Record<string, any>, cfg.guard.blockMin) : own;
       const i = candidates.indexOf(c);
       checks[i] = { ...checks[i]!, p, cached: false };
-      if (p !== null) updates[answerKey(c.rule, hash)] = { p, ts, rule: c.rule.id, model: res.model };
+      if (p !== null) updates[keyOf(c)] = { p, ts, rule: c.rule.id, model: res.model };
     }
     if (!deps.noCache) writeAnswers(root, updates);
     trace.route = "jev";
@@ -1591,7 +1612,7 @@ export function formatGuardTrace(t: GuardTrace): string {
       continue;
     }
     const late = c.p === null && c.strong && (t.route === "jev-failed" || t.route === "no-time");
-    const verdict = c.p === null ? (late ? "no answer in time; matched on more than keywords, so the call is asked about" : "no answer") : `p=${c.p.toFixed(2)} ${t.thresholds && c.p >= t.thresholds.askMin ? "≥" : "<"} ${t.thresholds?.askMin.toFixed(2)}`;
+    const verdict = c.p === null ? (late ? "no answer in time; matched on more than keywords, so the call is asked about" : "no answer") : `p=${c.p.toFixed(2)} ${t.thresholds && acts(c, t.thresholds.askMin) ? "≥" : "<"} ${(c.wide ? Math.max(t.thresholds?.askMin ?? 0, WIDE_ASK_MIN) : t.thresholds?.askMin)?.toFixed(2)}`;
     out.push(`jev        ${c.id}  ${verdict}${c.cached ? " (cached answer)" : c.p !== null && t.jevMs !== null ? ` (asked now, ${t.jevMs} ms)` : ""}`);
   }
   for (const e of t.errors) out.push(`error      ${e} (logged; the other parts of the check still ran)`);
