@@ -37,7 +37,7 @@ describe("which Jev a project names", () => {
   it("sets when decide reads the reply: 0.4 on 1.16, 0.5 before", async () => {
     const readAt = async (noul: number, model: string) => {
       const jev = mockJev((q) => (REPLY_NOUL in q ? { [REPLY_NOUL]: noul } : SAVE_DECISION), model);
-      const d = await decide(jev, { userMessage: "Try the streaming parser for the nightly feed.", assistantReply: "I tried it and put the old one back: it ran out of memory on the big file.", existingMemories: [] });
+      const d = await decide(jev, { userMessage: "Switch the thumbnail decoder to the new library on the detail screen.", assistantReply: "I switched it and scrolled the gallery once, and frames dropped badly because it decoded the originals at full size, so the old decoder is back.", existingMemories: [] });
       expect(d.replyNoul).toBe(noul);
       return d.assistantIncluded;
     };
