@@ -66,6 +66,7 @@ The skipped id is kept in `jevmem.config.json`, so it holds for everyone in the 
 A pack's text comes from another repository, so jevmem treats it with the same care as a line that arrived in a pull request.
 
 - Each line goes through the [poisoning gate](../SECURITY.md#memory-poisoning) before an agent sees it or Jev checks a call against it. `pack add` and `pack update` ask the gate at once when there is a key; a teammate's clone asks on the first prompt or after the first turn.
+- A line the gate withholds is never served or enforced, but its text is still in the copy. `pack add`, `pack update` and `pack list` name it, so you can look before you commit.
 - The guard asks about a pack's rule and never denies on one, in `block` mode too.
 - The [tamper check](guardrails.md#the-tamper-check) asks before an agent edits a rule out of the copy, deletes it, changes `packs` in `jevmem.config.json`, or runs `jevmem pack skip`, `remove` or `update`.
 - An address with a token in it is refused, because `jevmem.config.json` is committed. So are `http://` and `git://`, which are not encrypted.

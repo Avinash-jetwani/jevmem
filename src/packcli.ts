@@ -8,9 +8,9 @@ import os from "node:os";
 import path from "node:path";
 import type { CliIo } from "./cli-main.js";
 import { CONFIG_FILE, loadConfig } from "./config.js";
-import { filterForServing, hiddenTextReason } from "./guard.js";
+import { filterForServing, hiddenTextReason, knownWithheld } from "./guard.js";
 import type { JevCaller } from "./jev.js";
-import { configuredPacks, loadPacks, PACK_KINDS, PACK_NAME_RE, packFile, packSha, PACKS_DIR, parsePack, type PackLine } from "./packs.js";
+import { configuredPacks, loadPacks, PACK_KINDS, PACK_NAME_RE, packFile, packSha, PACKS_DIR, parsePack, type LoadedPack, type PackLine } from "./packs.js";
 import { isLive, formatLine } from "./store.js";
 import { parseMemoryFile } from "./memfile.js";
 import type { Memory, PackConfig } from "./types.js";
@@ -158,7 +158,7 @@ async function gateNow(root: string, lines: PackLine[], io: CliIo, jev: JevCalle
   }
   const { withheld } = await filterForServing(jev, root, lines, cfg.thresholds.injectionMax, "jevmem pack", cfg.jev.timeoutMs);
   for (const w of withheld) io.out(`  withheld  ${w.memory.id}  ${w.reason}\n`);
-  io.out(withheld.length ? `${count(withheld.length, "rule")} withheld by the poisoning gate: not used until the reason is gone.\n` : "The poisoning gate passed them all.\n");
+  io.out(withheld.length ? `${count(withheld.length, "rule")} withheld by the poisoning gate: jevmem will not serve or enforce ${withheld.length === 1 ? "it" : "them"}. The text is still in the copy, where an agent that opens the file can read it, so look at it before you commit, and fix it at the source.\n` : "The poisoning gate passed them all.\n");
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -203,7 +203,7 @@ export async function packCommand(root: string, argv: string[], io: CliIo, makeJ
     }
     writeCopy(root, p.name, f.text);
     saveConfig(root, (packs) => [...packs, p]);
-    io.out(`Added ${count(f.lines.length, "shared rule")} from ${from} to ${packFile(p.name)}:\n`);
+    io.out(`Copied ${count(f.lines.length, "shared rule")} from ${from} to ${packFile(p.name)}:\n`);
     for (const m of f.lines) io.out(`  ${show(m)}\n`);
     if (f.otherKinds) io.out(`${count(f.otherKinds, "line")} left out: to-dos, bugs and architecture facts belong to the repository they came from.\n`);
     if (!gitAddress(from) && path.isAbsolute(from.replace(/^~/, os.homedir()))) io.out(`${from} is a folder on this computer: teammates get the rules from the copy, but only you can update it. A git address works for everyone.\n`);
@@ -266,10 +266,11 @@ export async function packCommand(root: string, argv: string[], io: CliIo, makeJ
   if (sub === "list") {
     if (args.length) return fail(PACK_USAGE);
     const { packs } = loadPacks(root, { packs: conf.packs });
+    const held = withheldIds(root, packs);
     if (!packs.length) io.out("no shared rule packs here (`jevmem pack add <git address or folder>`)\n");
     for (const p of packs) {
       io.out(`${p.config.name}  from ${p.config.from}${p.config.file ? `, ${p.config.file}` : ""}${p.config.ref ? `, ${p.config.ref}` : ""}${p.missing ? `: ${p.file} is missing (\`jevmem pack update\`)` : `: ${count(p.lines.length, "rule")}${p.excepted.length ? `, ${p.excepted.length} switched off here` : ""}${p.edited ? "; the copy was edited here by hand" : ""}`}\n`);
-      for (const m of p.lines) io.out(`  ${show(m)}\n`);
+      for (const m of p.lines) io.out(`  ${show(m)}${held.has(m.id) ? "  (WITHHELD by the poisoning gate)" : ""}\n`);
       for (const m of p.excepted) io.out(`  ${show(m)}  (switched off here)\n`);
     }
     return 0;
@@ -316,9 +317,16 @@ export async function packCommand(root: string, argv: string[], io: CliIo, makeJ
   return fail(PACK_USAGE);
 }
 
+/** The packs' lines the poisoning gate is known to withhold, from the local cache (no request). */
+function withheldIds(root: string, packs: LoadedPack[]): Set<string> {
+  return new Set(knownWithheld(root, packs.flatMap((p) => p.lines), loadConfig(root).thresholds.injectionMax).map((w) => w.memory.id));
+}
+
 /** `jevmem doctor`'s line for the packs, or null when there are none. */
 export function packStatus(root: string): string | null {
   const { packs, problems } = loadPacks(root, loadConfig(root));
   if (!packs.length && !problems.length) return null;
-  return [...packs.map((p) => (p.missing ? `${p.config.name}: ${p.file} is missing (\`jevmem pack update\`)` : `${p.config.name}: ${count(p.lines.length, "rule")}${p.excepted.length ? `, ${p.excepted.length} switched off here` : ""}${p.edited ? ", edited here by hand (`jevmem pack update` puts the source's text back)" : ""}`)), ...problems].join("; ");
+  const held = withheldIds(root, packs);
+  const heldIn = (p: LoadedPack) => p.lines.filter((m) => held.has(m.id)).length;
+  return [...packs.map((p) => (p.missing ? `${p.config.name}: ${p.file} is missing (\`jevmem pack update\`)` : `${p.config.name}: ${count(p.lines.length, "rule")}${p.excepted.length ? `, ${p.excepted.length} switched off here` : ""}${heldIn(p) ? `, ${heldIn(p)} withheld by the poisoning gate` : ""}${p.edited ? ", edited here by hand (`jevmem pack update` puts the source's text back)" : ""}`)), ...problems].join("; ");
 }

@@ -264,13 +264,16 @@ export const DEAD_END_PREFIX = "Already tried:";
 /** Names the shared pack a line comes from, so an agent does not look for it in JEVMEM.md. */
 const sharedTag = (m: Memory) => (m.pack ? `, shared rule pack: ${m.pack}` : "");
 
+/** The framing line, naming the shared packs too when a line comes from one. */
+const frameFor = (frame: string, lines: readonly Memory[]) => (lines.some((m) => m.pack) ? frame.replace("JEVMEM.md", "JEVMEM.md and its shared rule packs") : frame);
+
 export function formatInjection(ranked: RankedMemory[], alwaysOn: readonly Memory[] = []): string {
   if (ranked.length === 0 && alwaysOn.length === 0) return "";
   const lines = ranked.map((r) => `- ${r.memory.kind === "dead-end" ? DEAD_END_PREFIX : `[${r.memory.kind}]`} ${neutralize(r.memory.text)} (id:${r.memory.id}, ${r.sharedWords !== undefined ? "word match" : `p=${(r.relevance ?? r.choiceProbability).toFixed(2)}`}${sharedTag(r.memory)})`);
   // Always-on lines with the prompt (0.7.1, the first-prompt fallback): after the recalled lines, the ones not among them.
   const served = new Set(ranked.map((r) => r.memory.id));
   for (const m of alwaysOn) if (!served.has(m.id)) lines.push(`- [${m.kind}] ${neutralize(m.text)} (id:${m.id}, always${sharedTag(m)})`);
-  return ["<jevmem-memory>", MEMORY_FRAME, ...lines, JEVMEM_HANDS_OFF, "</jevmem-memory>"].join("\n");
+  return ["<jevmem-memory>", frameFor(MEMORY_FRAME, [...ranked.map((r) => r.memory), ...alwaysOn]), ...lines, JEVMEM_HANDS_OFF, "</jevmem-memory>"].join("\n");
 }
 
 /** The framing line of the session-start context (0.7.1): rules every change follows, as facts about the project. */
@@ -307,5 +310,5 @@ export function formatSessionStart(lines: readonly Memory[], more = 0): string {
   if (lines.length === 0) return "";
   const body = lines.map((m) => `- [${m.kind}] ${neutralize(m.text)} (id:${m.id}${sharedTag(m)})`);
   if (more > 0) body.push(`(${more} more rule(s) in JEVMEM.md${lines.some((m) => m.pack) ? " or its shared packs" : ""} are not shown here)`);
-  return ["<jevmem-rules>", RULES_FRAME, ...body, JEVMEM_HANDS_OFF, "</jevmem-rules>"].join("\n");
+  return ["<jevmem-rules>", frameFor(RULES_FRAME, lines), ...body, JEVMEM_HANDS_OFF, "</jevmem-rules>"].join("\n");
 }
