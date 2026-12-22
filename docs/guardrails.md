@@ -281,6 +281,7 @@ In `jevmem.config.json` (these are the defaults):
 - `jevmem guard allow <code>` (0.7.9) lets a call the guard stopped in Cursor or Codex through, once, within 10 minutes; it needs a terminal and asks first ([Cursor and Codex](#cursor-and-codex-079)).
 - `jevmem guard files [on|off]` (0.7.9) says whether the guard checks the instruction files' rules here and how many it found, or turns that on or off (`off` needs a terminal).
 - `jevmem guard log [-n 20]` lists the hook's most recent asks, denials and warnings in this project, newest first: the time, the tool, a short scrubbed summary of the command or edit, and each rule with Jev's score (marked when it came from an unverified line), or the tamper check's reason.
+- `jevmem check` checks what a branch or pull request changes against the same rules, whoever wrote it, on your machine or in CI ([a check on pull requests](pr-check.md)).
 - `jevmem stats` counts the calls the guard checked: how many took the fast path (no candidate rule, nothing sent), were answered from the cache or were sent to Jev, and how many were asked (tamper asks among them), denied or warned.
 - `jevmem doctor` shows the mode and how many rules are enforced, and which jevmem each hook runs. A jevmem from before the guard makes the plugin skip its `PreToolUse` hook, and under a `PreToolUse` hook from `jevmem init` it would read every Bash, Edit and Write call as a finished turn; doctor says so.
 
