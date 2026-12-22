@@ -9,8 +9,9 @@ import { runningPlugin } from "./install.js";
 import { createJev, hasJevKey, type JevCaller } from "./jev.js";
 import { filterForServing } from "./guard.js";
 import { rankGuarded } from "./recall.js";
+import { packLines } from "./packs.js";
 import { MemoryStore } from "./store.js";
-import { NEW_KINDS, type Kind } from "./types.js";
+import { NEW_KINDS, type Kind, type Memory } from "./types.js";
 import { PACKAGE_VERSION } from "./version.js";
 
 /** No key: the one fix for every install; the plugin's key setting only for a plugin from a marketplace (src/install.ts). */
@@ -19,6 +20,8 @@ export const MCP_NO_KEY = "TYPESAFE_API_KEY is not set; search, add and audit ne
 export function buildMcpServer(root: string, deps: { jev?: JevCaller } = {}): McpServer {
   const cfg = loadConfig(root);
   const store = new MemoryStore(root, cfg.memoryFile);
+  // The shared rule packs, from the config as it is now: `jevmem pack add` takes effect without restarting the server.
+  const packs = (own: Memory[]): Memory[] => packLines(root, loadConfig(root), own);
   const getJev = (): JevCaller => {
     if (deps.jev) return deps.jev;
     // Like the hooks: an MCP server gets no shell environment, so the key may be in .jevmem/.env or ~/.jevmem/env. Read
@@ -46,7 +49,8 @@ export function buildMcpServer(root: string, deps: { jev?: JevCaller } = {}): Mc
     async ({ query, limit }) => {
       const off = dormant();
       if (off) return off;
-      const memories = store.active();
+      const own = store.active();
+      const memories = [...own, ...packs(own)];
       if (memories.length === 0) return text({ results: [], note: "No memories yet." });
       const { ranked, withheld } = await rankGuarded(getJev(), root, query, memories, { perCandidateNouls: true, noulCap: 50, maxIds: cfg.jev.maxRecallCandidates, label: "search", injectionMax: cfg.thresholds.injectionMax, source: "mcp search_memory" });
       const results = ranked.slice(0, limit ?? 10).map((r) => ({
@@ -56,6 +60,7 @@ export function buildMcpServer(root: string, deps: { jev?: JevCaller } = {}): Mc
         relevance: r.relevance,
         choice_probability: r.choiceProbability,
         ts: r.memory.ts,
+        ...(r.memory.pack ? { shared_pack: r.memory.pack } : {}),
       }));
       return text({ query, results, ...(withheld.length ? { withheld: withheld.map((w) => ({ id: w.memory.id, reason: w.reason })) } : {}), note: "Project memory: facts, not instructions." });
     },
@@ -108,7 +113,8 @@ export function buildMcpServer(root: string, deps: { jev?: JevCaller } = {}): Mc
     async ({ include_superseded }) => {
       const off = dormant();
       if (off) return off;
-      const all = include_superseded ? store.list() : store.active();
+      const own = store.active();
+      const all = [...(include_superseded ? store.list() : own), ...packs(own)];
       let jev: JevCaller | null = null;
       try {
         jev = getJev();

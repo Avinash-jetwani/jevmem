@@ -55,6 +55,12 @@ describe("network calls in src/", () => {
     expect(llm).toContain('env.ANTHROPIC_BASE_URL ?? "https://api.anthropic.com"');
   });
 
+  it("git contacts another machine only in `jevmem pack add` and `update` (src/packcli.ts), which no hook imports", () => {
+    const remote = sources().filter((f) => /\bgit\(\s*\[\s*"(?:fetch|clone|pull|push|ls-remote)"/.test(read(f)) || /spawnSync\("git",\s*\["(?:fetch|clone|pull|push|ls-remote)"/.test(read(f)));
+    expect(remote).toEqual(["src/packcli.ts"]);
+    expect(sources().filter((f) => imports(read(f)).includes("./packcli.js"))).toEqual(["src/cli-main.ts"]);
+  });
+
   it("the MCP server uses the stdio transport only, and the TypeSafe SDK names one host, api.typesafe.ai", () => {
     const mcp = sources().flatMap((f) => imports(read(f)).filter((m) => m.startsWith("@modelcontextprotocol/sdk")));
     expect([...new Set(mcp)].sort()).toEqual(["@modelcontextprotocol/sdk/server/mcp.js", "@modelcontextprotocol/sdk/server/stdio.js"]);
@@ -67,9 +73,9 @@ describe("network calls in src/", () => {
     expect(Object.keys(JSON.parse(read("package.json")).dependencies).sort()).toEqual(["@modelcontextprotocol/sdk", "@typesafe-ai/sdk", "zod"]);
   });
 
-  it("every Jev request goes through the one TypeSafe client; the request sites are decide, recall, the poisoning gate, audit, the daemon's warm-up, the guard, the line's sentences, setup's key check (0.7.2), the instruction files' rule question (0.7.9) and `jevmem check`", () => {
+  it("every Jev request goes through the one TypeSafe client; the request sites are decide, recall, the poisoning gate, audit, the daemon's warm-up, the guard, the line's sentences, setup's key check (0.7.2), the instruction files' rule question (0.7.9), jevmem lint --jev and jevmem check", () => {
     const sites = sources().filter((f) => /\bjev\.call\(/.test(read(f)));
-    expect(sites).toEqual(["src/audit.ts", "src/check.ts", "src/daemon.ts", "src/decide.ts", "src/filerules.ts", "src/guard.ts", "src/guardrail.ts", "src/pick.ts", "src/recall.ts", "src/setup.ts"]);
+    expect(sites).toEqual(["src/audit.ts", "src/check.ts", "src/daemon.ts", "src/decide.ts", "src/filerules.ts", "src/guard.ts", "src/guardrail.ts", "src/lint.ts", "src/pick.ts", "src/recall.ts", "src/setup.ts"]);
     expect(sources().filter((f) => /new TypeSafeClient\(/.test(read(f)))).toEqual(["src/jev.ts"]);
   });
 

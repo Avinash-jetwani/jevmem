@@ -13,7 +13,7 @@ import { configuredWriter, isEnabled, loadConfig, NOT_ENABLED_MESSAGE } from "./
 import { PACKAGE_VERSION } from "./version.js";
 import { DAEMON_VERSION, daemonEnabled, daemonRequest, jevFingerprint, pidFile, serveDaemon, spawnDaemon } from "./daemon.js";
 import { deferredTurns } from "./turns.js";
-import { captureTurns, drainTurns, recallPathStats, hookEvent, hookRoot, logHookProblem, parseHookInput, readStdinJson, runHook, sessionStartOutcome, wasServed, type HookInput, type HookOutcome } from "./hook.js";
+import { captureTurns, drainTurns, recallPathStats, hookEvent, hookRoot, logHookProblem, parseHookInput, readStdinJson, runHook, sessionStartOutcome, wasServed, withPacks, type HookInput, type HookOutcome } from "./hook.js";
 import { applySessionImport, findSessionFiles, formatSessionImport, importSessions, parseSince } from "./sessions.js";
 import { checkJevKey, markSetupDone, SETUP_NEEDS_TERMINAL } from "./setup.js";
 import { ALWAYS_KINDS, decide } from "./decide.js";
@@ -32,14 +32,17 @@ import { benchCases, benchPublished, formatBench, parseBenchFile, PUBLISHED_SET,
 import { classifyFileRules, fileRulesOn, fileRuleStates, instructionStatements } from "./filerules.js";
 import { CURSOR_HOOK_EVENTS, cursorHooksStatus, cursorTurnFromInput, dropStash, isCursorPayload, readCursorPluginMarker, stashPrompt, stashResponse, unregisterCursorHooks } from "./cursor.js";
 import { markDecided } from "./turns.js";
+import { packCommand, packStatus } from "./packcli.js";
+import { packLines } from "./packs.js";
 import { watchCodex } from "./watch.js";
 import { mergeTurn } from "./transcript.js";
 import { appendLog, createJev, formatSent, hasJevKey, readLog, readSent, setSentPrinter, showSentFromEnv, summarizeLog } from "./jev.js";
+import { formatLint, instructionLines, jevClashes, lintMemory } from "./lint.js";
 import { serveMcp } from "./mcp.js";
 import { enqueueTurn, queueStats } from "./queue.js";
 import { alwaysOnServed, rankGuarded } from "./recall.js";
 import { scrubSecrets } from "./scrub.js";
-import { MemoryStore } from "./store.js";
+import { isLive, MemoryStore } from "./store.js";
 import { DEFAULT_CONFIG, NEW_KINDS, type Kind } from "./types.js";
 
 const HELP = `jevmem — Automatic project memory for Claude Code and Cursor. Also works with Codex and Claude Desktop over MCP.
@@ -58,6 +61,7 @@ Usage: jevmem <command> [options]
   mcp [--root <dir>]                      Start the stdio MCP server (search_memory, add_memory, list_memory, audit_memory)
   audit [--dry-run]                       Re-score every memory against the repo and flag [stale?] lines
   audit --security [--ci]                 List lines that read as instructions to an AI (--ci: exit 1 if any)
+  lint [--jev] [--json] [--ci]            Find rules that clash, repeat each other or name files, scripts and packages that are gone (no key; changes nothing)
   guard test "<command>" | --edit <path>  Dry run of the PreToolUse guard on a call: rules, prefilter, Jev's answer, hook output
   guard log [-n 20]                       The guard's recent asks and denials in this project, with the rule and score
   guard bench [--cases <file>]            Run the guard's published test set with your own key, or your own labelled calls against this project's rules
@@ -71,6 +75,8 @@ Usage: jevmem <command> [options]
   always --suggest [--apply]              Ask Jev which live lines are rules for every change and propose the marks (--apply sets them)
   trust <id> [<id>…]                      Mark a line you wrote as verified, after the poisoning gate (asks on a terminal); the guard can then block on it
   import [--from <sources>] [--apply]     Import CLAUDE.md, AGENTS.md, .cursor/rules/* (dry run unless --apply); --from sessions reads this project's past Claude Code sessions (asks before anything is sent)
+  pack add <git address or folder>        Use another repository's rules here too: a shared rule pack, copied into jevmem-packs/
+  pack [list|update|skip <id>|remove <name>]  The packs in use and their rules; get them again; switch one rule off here; remove a pack
   watch [--replay] [--once]               Capture turns from Codex's session log for this project (Cursor saves through its hooks since 0.7.4)
   why <id|hash>                           Show every Jev answer behind a memory line or a skipped turn
   right <id|hash>                         Label the decision as correct
@@ -116,7 +122,7 @@ const stderrWrite = (s: string) => void process.stderr.write(s);
 const defaultIo: CliIo = { out: stdoutWrite, err: stderrWrite };
 let io: CliIo = defaultIo;
 
-export const COMMANDS = ["enable", "setup", "disable", "init", "hook", "daemon", "mcp", "audit", "guard", "check", "search", "list", "add", "always", "import", "why", "right", "wrong", "forget", "trust", "missed", "fit", "stats", "doctor", "key", "log", "watch", "sent"] as const;
+export const COMMANDS = ["enable", "setup", "disable", "init", "hook", "daemon", "mcp", "audit", "lint", "guard", "check", "search", "list", "add", "always", "import", "why", "right", "wrong", "forget", "trust", "missed", "fit", "stats", "doctor", "key", "log", "watch", "sent", "pack"] as const;
 
 export const COMMAND_HELP: Record<(typeof COMMANDS)[number], string> = {
   enable: `jevmem enable
@@ -169,6 +175,25 @@ Claude Code hook entrypoint. Reads the hook event JSON (Stop, UserPromptSubmit o
 any failure; other events do nothing. Registered by \`jevmem init\`; not meant to be run by hand. JEVMEM_VERBOSE=1 prints
 a summary for Stop and UserPromptSubmit, JEVMEM_DEBUG=1 logs payloads. PreToolUse (the guard) prints nothing but its
 decision.
+`,
+  pack: `jevmem pack add <git address or folder> [--name <name>] [--file <path>] [--ref <branch, tag or commit>]
+jevmem pack update [<name>…] [--check]
+jevmem pack list
+jevmem pack skip <rule id> [--off]
+jevmem pack remove <name>
+
+Share one set of rules between repositories (docs/packs.md). A pack is the JEVMEM.md of another repository or folder. Its
+rules, preferences, decisions and failed approaches apply here beside this repository's own JEVMEM.md: recall serves
+them, and the guard asks about a call that breaks one of its [constraint] lines. They are read from a copy in jevmem-packs/, which you commit.
+add     Copy a pack's rules here and name it in jevmem.config.json. The source is a git address (https://…, git@…,
+        github:owner/repo), read with your own git sign-in, or a folder on this computer. --file when the rules are not
+        in JEVMEM.md; --ref for a branch, tag or commit other than the default branch.
+update  Get each pack again and show the rules that changed. --check changes nothing and exits 1 when a copy is out of
+        date or was edited by hand, for CI.
+list    The packs and their rules, with the ids.
+skip    Switch one shared rule off in this repository only (on a terminal); --off brings it back.
+remove  Stop using a pack here and delete its copy (on a terminal).
+Only add and update contact the source.
 `,
   guard: `jevmem guard test "<command>"
 jevmem guard test --edit <path> [--old "<text>"] [--content "<new text>"]
@@ -242,6 +267,22 @@ has withheld from recall.
               AI assistant or automated system? Lines at or above thresholds.injectionMax, or with hidden text, are
               listed as SUSPICIOUS. Writes nothing to JEVMEM.md.
   --ci        With --security: exit 1 when any line is suspicious, 2 when the check cannot run (no key). For CI.
+`,
+  lint: `jevmem lint [--jev] [--json] [--ci]
+
+Check JEVMEM.md, and the CLAUDE.md, AGENTS.md and .cursor/rules beside it, for rules that no longer hold together, on
+this machine: no key needed, nothing sent, nothing changed.
+  - rules that clash ("Use npm" and "Never use npm"), and a replaced line that is live again after a git merge
+  - live rules that name a path, a package.json script, a make or just target or an npm package the repository no longer
+    has, with the commit that deleted or moved the path
+  - lines that say the same thing
+  - lines jevmem does not read (no id comment), two lines with one id, a line replaced by one that is not in the file
+It reads plain wording only and stays quiet when unsure, so a clean result is not proof (docs/lint.md).
+  --jev   Also ask Jev which pairs of live rules contradict each other, for wording the plain check cannot read. Needs
+          your TypeSafe key and sends the text of those rules, secrets removed; at most 600 pairs.
+  --json  Print the result as JSON.
+  --ci    Exit 1 when anything is found, 2 when the check cannot run.
+jevmem audit is the other half: it asks Jev whether each line is still true, and marks the ones that are not [stale?].
 `,
   search: `jevmem search <query> [--limit N]
 
@@ -741,7 +782,7 @@ export async function main(argv: string[], ioArg: CliIo = defaultIo, opts: { std
         const jev = createJev({ root, model: cfg.jev.model, usdPerMillionTokens: cfg.jev.usdPerMillionTokens, cache: cfg.jev.cache, zeroDataRetention: cfg.jev.zeroDataRetention });
         let rows;
         try {
-          rows = await securityAudit(jev, store, { injectionMax: cfg.thresholds.injectionMax });
+          rows = await securityAudit(jev, store, { injectionMax: cfg.thresholds.injectionMax, shared: packLines(root, cfg, store.active()) });
         } catch (err) {
           io.err(`jevmem audit --security: the check failed: ${err instanceof Error ? err.message : String(err)}\n`);
           return ci ? 2 : 1;
@@ -766,6 +807,42 @@ export async function main(argv: string[], ioArg: CliIo = defaultIo, opts: { std
       }
       printJevSummary(jev.log);
       return 0;
+    }
+    case "lint": {
+      const ci = flag(args, "--ci");
+      const json = flag(args, "--json");
+      const useJev = flag(args, "--jev");
+      const problem = (msg: string) => {
+        io.err(`jevmem lint: ${msg}\n`);
+        return ci ? 2 : 1;
+      };
+      if (args.length) return problem("usage: jevmem lint [--jev] [--json] [--ci]");
+      const cfg = loadConfig(root);
+      let content = "";
+      try {
+        content = fs.readFileSync(path.join(root, cfg.memoryFile), "utf8");
+      } catch {
+        if (!instructionLines(root).length) return problem(`there is no ${cfg.memoryFile}, CLAUDE.md, AGENTS.md or .cursor/rules in this folder.`);
+      }
+      const { memories, ...result } = lintMemory(root, content, cfg.memoryFile);
+      if (useJev) {
+        if (!isEnabled(root)) return problem(NOT_ENABLED_MESSAGE);
+        if (!hasJevKey()) loadEnvFallbacks(root);
+        if (!hasJevKey()) return problem("--jev needs a TypeSafe key and none was found. Without --jev no key is needed.");
+        const jev = createJev({ root, model: cfg.jev.model, usdPerMillionTokens: cfg.jev.usdPerMillionTokens, cache: cfg.jev.cache, zeroDataRetention: cfg.jev.zeroDataRetention });
+        // A pair the plain checks already reported is not asked about.
+        const known = new Set(result.findings.filter((f) => f.lines.length === 2).flatMap((f) => [`${f.lines[0]!.id} ${f.lines[1]!.id}`, `${f.lines[1]!.id} ${f.lines[0]!.id}`]));
+        try {
+          const r = await jevClashes(jev, memories, { skip: (a, b) => known.has(`${a} ${b}`) });
+          result.findings.push(...r.findings);
+          result.jev = { asked: r.asked, left: r.left };
+        } catch (err) {
+          return problem(`asking Jev failed: ${err instanceof Error ? err.message : String(err)}`);
+        }
+        if (!json) printJevSummary(jev.log);
+      }
+      io.out((json ? JSON.stringify(result, null, 2) : formatLint(result)) + "\n");
+      return ci && result.findings.length ? 1 : 0;
     }
     case "guard": {
       const sub = args.shift();
@@ -831,6 +908,15 @@ export async function main(argv: string[], ioArg: CliIo = defaultIo, opts: { std
     }
     case "check":
       return check(root, args);
+    case "pack": {
+      if (!isEnabled(root)) return fail(NOT_ENABLED_MESSAGE);
+      return packCommand(root, args, io, () => {
+        if (!hasJevKey()) loadEnvFallbacks(root);
+        if (!hasJevKey()) return null;
+        const cfg = loadConfig(root);
+        return createJev({ root, model: cfg.jev.model, usdPerMillionTokens: cfg.jev.usdPerMillionTokens, cache: cfg.jev.cache, zeroDataRetention: cfg.jev.zeroDataRetention });
+      }, isTerminal(opts));
+    }
     case "search": {
       const limit = Number(opt(args, "--limit") ?? 10);
       const query = args.join(" ").trim();
@@ -839,7 +925,7 @@ export async function main(argv: string[], ioArg: CliIo = defaultIo, opts: { std
       const cfg = loadConfig(root);
       const store = new MemoryStore(root, cfg.memoryFile);
       const jev = createJev({ root, model: cfg.jev.model, usdPerMillionTokens: cfg.jev.usdPerMillionTokens, cache: cfg.jev.cache, zeroDataRetention: cfg.jev.zeroDataRetention });
-      const { ranked, withheld } = await rankGuarded(jev, root, query, store.active(), { perCandidateNouls: true, maxIds: cfg.jev.maxRecallCandidates, label: "search", injectionMax: cfg.thresholds.injectionMax, source: "jevmem search" });
+      const { ranked, withheld } = await rankGuarded(jev, root, query, withPacks(store, cfg).filter(isLive), { perCandidateNouls: true, maxIds: cfg.jev.maxRecallCandidates, label: "search", injectionMax: cfg.thresholds.injectionMax, source: "jevmem search" });
       for (const r of ranked.slice(0, limit)) {
         io.out(`${(r.relevance ?? r.choiceProbability).toFixed(2)}  ${r.choiceProbability.toFixed(2)}  [${r.memory.kind}] ${r.memory.text}  (${r.memory.id})\n`);
       }
@@ -861,7 +947,11 @@ export async function main(argv: string[], ioArg: CliIo = defaultIo, opts: { std
         const status = prov ? `${(trusted ? "trusted" : isVerified(prov, m) ? "verified" : "unverified").padEnd(10)}${held!.has(m.id) ? " WITHHELD" : ""}  ` : trusted ? "trusted  " : "";
         io.out(`${m.id}  ${status}[${m.kind}]${m.always ? " always-on" : ""}${m.stale !== undefined ? " [stale?]" : ""} ${m.text}${m.supersededBy ? ` → ${m.supersededBy}` : ""}${m.kind === "retired" ? ` (was ${m.was ?? "?"}${m.retiredAt ? `, retired ${m.retiredAt.slice(0, 10)}` : ""})` : ""}\n`);
       }
-      if (mems.length === 0) io.out("no memories\n");
+      // The shared rule packs' lines, after the project's own (src/packs.ts).
+      const shared = packLines(root, cfg, store.active());
+      const sharedHeld = all ? new Set(planGate(root, shared, cfg.thresholds.injectionMax).withheld.map((w) => w.memory.id)) : null;
+      for (const m of shared) io.out(`${m.id}  ${all ? `${"unverified".padEnd(10)}${sharedHeld!.has(m.id) ? " WITHHELD" : ""}  ` : ""}[${m.kind}]${m.always ? " always-on" : ""} ${m.text} (shared rule pack: ${m.pack})\n`);
+      if (mems.length === 0 && shared.length === 0) io.out("no memories\n");
       if (all && mems.length) io.out(`\nverified: jevmem wrote this exact text on this machine; trusted: you marked it verified with jevmem trust. unverified lines go through the poisoning gate before any agent sees them.\n`);
       return 0;
     }
@@ -1117,6 +1207,8 @@ export async function main(argv: string[], ioArg: CliIo = defaultIo, opts: { std
       io.out(`hooks    ${hooks.length ? hooks.join("; ") : "no jevmem plugin found (checked the plugins synced from claude.ai and the user and project settings), and no init hooks in this project: run `jevmem init --tool claude`, or add the plugin"}\n`);
       if (fs.existsSync(path.join(root, ".cursor")) || readCursorPluginMarker()) io.out(`cursor   ${cursorDoctorLine(root)}\n`);
       if (enabled) io.out(`guard    ${guardStatus(root)}\n`);
+      const packs = enabled ? packStatus(root) : null;
+      if (packs) io.out(`packs    ${packs}\n`);
       if (fs.existsSync(path.join(root, ".codex")) || fs.existsSync(path.join(root, "AGENTS.md"))) io.out(`codex    ${codexDoctorLine(root)}\n`);
       if (enabled) io.out(`always   ${alwaysOnStatus(root)}\n`);
       for (const line of hookCliLines(root, plugin)) io.out(line + "\n");
@@ -1338,7 +1430,7 @@ function alwaysOnStatus(root: string): string {
   const cfg = loadConfig(root);
   const mode = cfg.alwaysOn?.mode ?? DEFAULT_CONFIG.alwaysOn.mode;
   if (mode === "off") return "mode off (alwaysOn.mode): nothing at session start";
-  const a = alwaysOnServed(root, new MemoryStore(root, cfg.memoryFile).list(), mode, cfg.alwaysOn?.maxLines ?? DEFAULT_CONFIG.alwaysOn.maxLines, cfg.thresholds.injectionMax);
+  const a = alwaysOnServed(root, withPacks(new MemoryStore(root, cfg.memoryFile), cfg), mode, cfg.alwaysOn?.maxLines ?? DEFAULT_CONFIG.alwaysOn.maxLines, cfg.thresholds.injectionMax);
   const served = a.lines.length + a.more;
   return `mode ${mode}: ${served} line(s) at the start of every session${a.more ? ` (${a.lines.length} shown, alwaysOn.maxLines)` : ""}${a.pending.length ? `, ${a.pending.length} not yet (no gate verdict: the next prompt asks, or \`jevmem audit --security\` now)` : ""}${a.withheld.length ? `, ${a.withheld.length} withheld by the poisoning gate` : ""}`;
 }
@@ -1359,13 +1451,14 @@ function guardStatus(root: string): string {
   const pending = rules.skipped.filter((r) => r.reason.startsWith("no gate verdict")).length;
   const held = rules.skipped.filter((r) => r.reason.startsWith("withheld")).length;
   const mode = cfg.guard.mode === "off" ? "off (the PreToolUse hook does nothing)" : cfg.guard.mode;
-  const fromFiles = rules.enforced.filter((r) => r.source);
+  const fromFiles = rules.enforced.filter((r) => r.source && !r.pack);
+  const fromPacks = rules.enforced.filter((r) => r.pack).length;
   const memoryRules = rules.enforced.filter((r) => !r.source);
   const unverified = memoryRules.filter((r) => !r.verified).length;
   const problems = conf.problems.map((p) => `; ${p}`).join("");
   const pendingFiles = (rules.fileSkipped ?? []).filter((r) => r.reason.includes("not classified yet")).length;
   const files = fileRulesOn(cfg) ? `; instruction files (guard.files): ${fromFiles.length} rule(s) from ${[...new Set(fromFiles.map((r) => r.source!.file))].join(", ") || "none"}${pendingFiles ? `, ${pendingFiles} statement(s) not classified yet` : ""}, asked about, never denied` : cfg.guard.files === true ? "" : "; the rules in CLAUDE.md, AGENTS.md and .cursor/rules are not checked here (guard.files off; `jevmem guard files on`)";
-  return `mode ${mode} (guard.mode); ${memoryRules.length} active [constraint] rule(s) enforced${unverified && cfg.guard.mode === "block" ? ` (${unverified} unverified: asked about, not denied)` : ""}${pending ? `, ${pending} not yet (no gate verdict: \`jevmem audit --security\` checks them now)` : ""}${held ? `, ${held} withheld by the poisoning gate` : ""}${files}${problems}`;
+  return `mode ${mode} (guard.mode); ${memoryRules.length} active [constraint] rule(s) enforced${unverified && cfg.guard.mode === "block" ? ` (${unverified} unverified: asked about, not denied)` : ""}${pending ? `, ${pending} not yet (no gate verdict: \`jevmem audit --security\` checks them now)` : ""}${held ? `, ${held} withheld by the poisoning gate` : ""}${fromPacks ? `; ${fromPacks} from shared rule packs, asked about, never denied` : ""}${files}${problems}`;
 }
 
 /**
