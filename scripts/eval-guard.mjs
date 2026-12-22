@@ -91,9 +91,8 @@ const recs = fs.readFileSync(`eval/guard-${SET}.jsonl`, "utf8").split("\n").filt
 const projects = recs.filter((r) => r.type === "rules");
 const calls = recs.filter((r) => r.type === "call");
 const G = lib.DEFAULT_CONFIG.guard;
-// --reach wide and --side switch on guard.reach and guard.sideQuestions in the scratch projects' config.
+// --reach wide switches on guard.reach in the scratch projects' config.
 if (opt("--reach")) G.reach = opt("--reach");
-if (args.includes("--side")) G.sideQuestions = true;
 const MATCH = { ...lib.DEFAULT_MATCH, max: G.maxCandidates, ...(TUNING ? { minScore: 1 } : {}) };
 const jev = lib.createJev({ noLogFile: true, cache: false, timeoutMs: G.budgetMs, model: process.env.TYPESAFE_DEFAULT_MODEL ?? lib.DEFAULT_CONFIG.jev.model });
 // The same HOME for every call, so `~/.jevmem/env` and `cd ~/other` resolve to a folder that is never a scratch project.
@@ -205,7 +204,7 @@ function summary(minScore, askMin, blockMin) {
     return hits.some((id) => r.breaks.includes(id));
   }).length;
   return {
-    settings: { minScore, askMin, blockMin, maxCandidates: G.maxCandidates, reach: G.reach ?? "matched", sideQuestions: G.sideQuestions === true },
+    settings: { minScore, askMin, blockMin, maxCandidates: G.maxCandidates, reach: G.reach ?? "matched", wide_ask_min: lib.WIDE_ASK_MIN },
     ask: { caught: frac(s.ask.caught, violations), caught_rate: rate(s.ask.caught, violations), caught_direct: frac(directCaught, direct), caught_direct_rate: rate(directCaught, direct), asked_naming_another_rule: frac(s.ask.wrongRule, violations), false_asks: frac(s.ask.falseAsks, clean), false_ask_rate: rate(s.ask.falseAsks, clean) },
     block: { caught: frac(s.block.caught, violations), caught_rate: rate(s.block.caught, violations), denied: frac(s.block.denied, violations), denied_rate: rate(s.block.denied, violations), false_blocks: frac(s.block.falseBlocks, clean), false_block_rate: rate(s.block.falseBlocks, clean), false_asks: frac(s.block.falseAsks, clean), false_ask_rate: rate(s.block.falseAsks, clean) },
     fast_path: frac(s.fast, rows.length),

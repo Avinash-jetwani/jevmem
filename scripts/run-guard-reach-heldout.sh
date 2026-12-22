@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The guard's held-out sets with guard.reach and guard.sideQuestions off and on: four settings, each set once.
+# The guard's held-out sets with guard.reach "matched" (as shipped) and "wide", each set once.
 #   scripts/run-guard-reach-heldout.sh OUT_DIR      (needs TYPESAFE_API_KEY and a build in dist/)
 # The settings run one after another so that their latencies compare; the four sets of one setting run together.
 set -euo pipefail
@@ -16,7 +16,5 @@ run() { # name, flags…
 }
 run shipped
 run wide --reach wide
-run side --side
-run wide-side --reach wide --side
 node scripts/summarize-guard-reach.mjs "$out"/*.json
 exit $failed

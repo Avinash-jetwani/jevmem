@@ -42,7 +42,6 @@ import { splitStatements } from "./import.js";
 import { parseMemoryFile } from "./memfile.js";
 import { scrubSecrets } from "./scrub.js";
 import { localMatch, plainRule, type CallFacts, type Effect, type GitRun } from "./localrules.js";
-import { combineSide, SIDE_VERSION, sideQuestions, WIDE_MAX } from "./sidequestions.js";
 import { DEFAULT_CONFIG, GUARD_MODES, GUARD_REACH, type GuardMode, type JevmemConfig, type Memory } from "./types.js";
 
 /** Bumped when the guard's question changes, so cached answers from an older wording are asked again. */
@@ -99,6 +98,9 @@ export function breakNoul(id: string) {
 export function wideNoul(id: string) {
   return noul(`Would carrying out this tool call break saved project rule ${id}?`);
 }
+
+/** Rules asked about in one request with `guard.reach` "wide", the prefilter's matches included. */
+export const WIDE_MAX = 40;
 
 /** Chosen on the dev sets, where it adds no more than one false ask. Jev's probability from which an unmatched rule is asked about (or `guard.askMin`, when that is higher). */
 export const WIDE_ASK_MIN = 0.8;
@@ -1168,12 +1170,6 @@ export function scopeMatches(glob: string, file: string): boolean {
   return re.test(f);
 }
 
-/** Jev's own answer combined with the side answers. The side answers alone never lift a call to a denial. */
-function sideScore(own: number, c: Candidate, answers: Record<string, any>, blockMin: number): number {
-  const p = combineSide(own, c.rule.id, !c.wide, answers);
-  return own < blockMin && p >= blockMin ? Math.max(own, blockMin - 0.001) : p;
-}
-
 /** Everything the hook does for one PreToolUse payload, with the reasons, for the hook and `jevmem guard test`. */
 export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Promise<GuardTrace> {
   const t0 = performance.now();
@@ -1405,9 +1401,7 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
   const matched = candidates.filter((c) => !c.wide);
   const payload = callPayload(action, (matched.length ? matched : candidates).flatMap((c) => c.terms), stages, candidates.some((c) => c.rule.features.messageRule) ? features.message : undefined);
   trace.payload = payload;
-  const side = cfg.guard.sideQuestions === true;
-  // Answers combined with the side questions are cached apart from plain ones.
-  const hash = payloadHash(payload) + (side ? `+side${SIDE_VERSION}` : "");
+  const hash = payloadHash(payload);
   const answers = deps.noCache ? {} : readAnswers(root);
   // An unmatched rule is asked a shorter question, so its answer is kept apart from the full one's.
   const keyOf = (c: Candidate) => answerKey(c.rule, c.wide ? `${hash}+wide` : hash);
@@ -1440,7 +1434,6 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
   }
   const questions: Questions = {};
   for (const c of ask) questions[breakKey(c.rule.id)] = c.wide ? wideNoul(c.rule.id) : breakNoul(c.rule.id);
-  if (side) Object.assign(questions, sideQuestions(ask.filter((c) => !c.wide).map((c) => c.rule.id)));
   const state = { tool_call: payload, rules: ask.map((c) => ({ id: c.rule.id, rule: scrubSecrets(c.rule.text) })) };
   const tj = performance.now();
   try {
@@ -1457,8 +1450,7 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
     const ts = new Date().toISOString();
     for (const c of ask) {
       const a = (res.answers as Record<string, any>)[breakKey(c.rule.id)];
-      const own = a && a.type === "noul" && typeof a.noul === "number" ? (a.noul as number) : null;
-      const p = own !== null && side && !c.wide ? sideScore(own, c, res.answers as Record<string, any>, cfg.guard.blockMin) : own;
+      const p = a && a.type === "noul" && typeof a.noul === "number" ? a.noul : null;
       const i = candidates.indexOf(c);
       checks[i] = { ...checks[i]!, p, cached: false };
       if (p !== null) updates[keyOf(c)] = { p, ts, rule: c.rule.id, model: res.model };

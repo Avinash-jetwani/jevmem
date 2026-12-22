@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The guard on the rules in instruction files (0.7.9), on eval/guard-files-<set>.jsonl, with the real Jev.
 //
-//   node scripts/eval-guard-files.mjs [path/to/dist/index.js] --set dev|heldout|heldout-v2 [--reach wide] [--side] [--out results/guard-files-<set>-<date>.json]
+//   node scripts/eval-guard-files.mjs [path/to/dist/index.js] --set dev|heldout|heldout-v2 [--reach wide] [--out results/guard-files-<set>-<date>.json]
 //
 // For each project of the set: a scratch git repository with the project's instruction files, `jevmem init` (so
 // guard.files is on, as in a new project), and its `jevmem` lines as verified [constraint] lines of JEVMEM.md.
@@ -43,9 +43,8 @@ const put = (root, f, text) => {
 };
 const USD_PER_M = 0.042;
 const recs = fs.readFileSync(`eval/guard-files-${SET}.jsonl`, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
-// --reach wide and --side switch on guard.reach and guard.sideQuestions in the scratch projects' config.
+// --reach wide switches on guard.reach in the scratch projects' config.
 if (opt("--reach")) lib.DEFAULT_CONFIG.guard.reach = opt("--reach");
-if (args.includes("--side")) lib.DEFAULT_CONFIG.guard.sideQuestions = true;
 const projects = recs.filter((r) => r.type === "project");
 const calls = recs.filter((r) => r.type === "call");
 const model = process.env.TYPESAFE_DEFAULT_MODEL ?? lib.DEFAULT_CONFIG.jev.model;
@@ -189,7 +188,7 @@ const result = {
   model,
   dist: DIST,
   method: "scripts/eval-guard-files.mjs: the rule question (A) and decide's constraint kind (B) scored against the statement labels; then each call through evaluateGuard with (A)'s rules at FILE_RULE_MIN, the shipped guard settings and no answer cache; scored against the call labels, no LLM judge",
-  settings: { file_rule_min: lib.FILE_RULE_MIN, guard: lib.DEFAULT_CONFIG.guard },
+  settings: { file_rule_min: lib.FILE_RULE_MIN, guard: lib.DEFAULT_CONFIG.guard, wide_ask_min: lib.WIDE_ASK_MIN },
   statements: { n: statementRows.length, rules_labelled: statementRows.filter((r) => r.rule).length, rule_question: ruleQuestion, decide_constraint_kind: decideKind, decide_saved_any_kind: decideAny },
   classify: { per_project: Object.fromEntries([...scratch].map(([k, v]) => [k, { statements: v.statements, ms: v.msA, input_tokens: v.tokensA, usd: Number(((v.tokensA * USD_PER_M) / 1e6).toFixed(6)) }])), input_tokens: classifyTokens, usd: Number(((classifyTokens * USD_PER_M) / 1e6).toFixed(6)), decide_input_tokens: decideTokens },
   jev: (() => {

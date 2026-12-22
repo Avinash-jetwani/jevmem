@@ -227,12 +227,10 @@ export interface GuardConfig {
   local?: "auto" | "off";
   /**
    * Which rules reach Jev. `matched` (the default): only those the prefilter matched to the call, at most
-   * `maxCandidates`. `wide`: every rule in scope, in one request (src/sidequestions.ts, WIDE_MAX), except on a
+   * `maxCandidates`. `wide`: every rule in scope, in one request (at most WIDE_MAX, src/guardrail.ts), except on a
    * command line of plain readers, so a call that breaks a rule without sharing a word with it is asked about too.
    */
   reach?: GuardReach;
-  /** Ask a few extra yes/no questions in the same request and combine the answers (src/sidequestions.ts). Off by default. */
-  sideQuestions?: boolean;
 }
 
 export interface BorderlineRule {

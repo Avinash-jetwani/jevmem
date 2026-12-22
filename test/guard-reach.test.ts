@@ -1,15 +1,11 @@
-/**
- * `guard.reach` "wide" (every rule in scope is asked about) and `guard.sideQuestions` (extra yes/no questions in the
- * same request, combined by a fitted model): both off by default. src/guardrail.ts, src/sidequestions.ts.
- */
+/** `guard.reach` "wide": every rule in scope is asked about. Off by default. src/guardrail.ts. */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { breakNoul, evaluateGuard, formatGuardTrace, plainRead, WIDE_ASK_MIN, wideNoul, readGuardConfig, type GuardInput } from "../src/guardrail.js";
+import { breakNoul, evaluateGuard, formatGuardTrace, plainRead, WIDE_ASK_MIN, WIDE_MAX, wideNoul, readGuardConfig, type GuardInput } from "../src/guardrail.js";
 import { init } from "../src/init.js";
 import { recordProvenance } from "../src/provenance.js";
-import { CALL_SIDE, callSideKey, combineSide, IDENTITY_MODEL, RULE_SIDE, ruleSideKey, SIDE_MODEL, sideQuestions, WIDE_MAX, type SideModel } from "../src/sidequestions.js";
 import { MemoryStore } from "../src/store.js";
 import { DEFAULT_CONFIG, type GuardConfig } from "../src/types.js";
 import { mockJev } from "./helpers.js";
@@ -40,7 +36,6 @@ const CALL = 'sqlite3 tides.db "delete from entries where id = 4"';
 describe("guard.reach", () => {
   it("is matched by default, with no key in a new project's config: a call that matches no rule is not sent", async () => {
     expect(DEFAULT_CONFIG.guard.reach).toBeUndefined();
-    expect(DEFAULT_CONFIG.guard.sideQuestions).toBeUndefined();
     const { root, ids } = project([HARBOR]);
     const jev = breaking(ids[0]!, 0.9);
     const t = await evaluateGuard(bash(root, CALL), { jev });
@@ -127,46 +122,5 @@ describe("plainRead", () => {
   it("is true only for readers that write to no file and run nothing", () => {
     for (const c of ["ls", "cat a | grep b | wc -l", "git status && git diff HEAD~1", "rg x 2>/dev/null", "grep x a 2>&1", "git log --oneline"]) expect(plainRead(c), c).toBe(true);
     for (const c of ["", "cat a > b", "echo x >> y", "git push", "git diff --output=x", "ls | xargs rm", "cat a | tee b", "source ./x.sh", "npm test", "find . -delete", "cat $(rm x)", "bash -c 'rm x'", "git -C ../x commit -m y"]) expect(plainRead(c), c).toBe(false);
-  });
-});
-
-describe("side questions", () => {
-  const model: SideModel = { bias: -1, breaks: 1, matched: 0.5, call: { preview: -4 }, rule: { target: 2 } };
-
-  it("asks only the questions with a weight: call-level ones once, rule-level ones per rule", () => {
-    expect(sideQuestions(["aa", "bb"], model)).toEqual({
-      side_preview: { type: "noul", instructions: CALL_SIDE.preview },
-      side_target_aa: { type: "noul", instructions: RULE_SIDE.target("aa") },
-      side_target_bb: { type: "noul", instructions: RULE_SIDE.target("bb") },
-    });
-    expect(sideQuestions(["aa"], IDENTITY_MODEL)).toEqual({});
-  });
-
-  it("combines them on the logit scale; the identity model leaves the answer as it is; a missing answer too", () => {
-    const answers = (preview: number, target: number) => ({ [callSideKey("preview")]: { type: "noul", noul: preview }, [ruleSideKey("target", "aa")]: { type: "noul", noul: target } });
-    expect(combineSide(0.5, "aa", true, answers(0, 1), model)).toBeCloseTo(1 / (1 + Math.exp(-1.5)), 10);
-    expect(combineSide(0.9, "aa", true, answers(1, 1), model)).toBeLessThan(0.5);
-    expect(combineSide(0.73, "aa", false, {}, IDENTITY_MODEL)).toBeCloseTo(0.73, 10);
-    expect(combineSide(0.73, "aa", true, { [callSideKey("preview")]: { type: "noul", noul: 0 } }, model)).toBe(0.73);
-  });
-
-  it("the fitted model names only known questions", () => {
-    for (const k of Object.keys(SIDE_MODEL.call)) expect(Object.keys(CALL_SIDE)).toContain(k);
-    for (const k of Object.keys(SIDE_MODEL.rule)) expect(Object.keys(RULE_SIDE)).toContain(k);
-  });
-
-  it("off by default: the request holds the guard's own question alone; on, its answers are cached apart", async () => {
-    const { root, ids } = project([LINT]);
-    const off = breaking(ids[0]!, 0.3);
-    await evaluateGuard(bash(root, "git add .env"), { jev: off });
-    expect(Object.keys(off.calls[0]!.questions)).toEqual([`breaks_${ids[0]}`]);
-    const file = path.join(root, "jevmem.config.json");
-    const cfg = JSON.parse(fs.readFileSync(file, "utf8"));
-    cfg.guard.sideQuestions = true;
-    fs.writeFileSync(file, JSON.stringify(cfg));
-    const on = breaking(ids[0]!, 0.3);
-    await evaluateGuard(bash(root, "git add .env"), { jev: on });
-    expect(on.calls).toHaveLength(1);
-    expect(Object.keys(on.calls[0]!.questions)).toEqual([`breaks_${ids[0]}`, ...Object.keys(sideQuestions([ids[0]!]))]);
   });
 });

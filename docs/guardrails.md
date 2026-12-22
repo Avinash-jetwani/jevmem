@@ -264,6 +264,25 @@ It only ever asks, in every mode: `block` asks too, `warn` adds a note, `off` do
 
 Set `"local": "off"` in `guard` to go back to the old behavior, where the guard does nothing without a key. With a key the local check does not run: Jev checks every rule, as before.
 
+## Asking about every rule
+
+By default a rule reaches Jev only when it shares a path, a filename, a command or enough words with the call. That keeps most calls on your machine, and it has a price: a call can break a rule without sharing a word with it, and then nobody asks. "The harbor ledger is append-only" and `sqlite3 tides.db "delete from entries where id = 4"` have nothing in common to match on.
+
+Set `"reach": "wide"` in `guard` and Jev is asked about every rule in scope, in the same single request, up to 40. The rules that matched the call get the full question, as before. The others get a short one, and need a higher score (0.8) before the guard asks. A rule that did not match is only ever asked about, never denied, also in `block` mode, and it is let through when Jev is late.
+
+What it costs: nearly every edit and every command that changes something now goes to TypeSafe, with all your rules, where before most of them never left your machine. So those calls wait for Jev too. A command line that only reads (`ls`, `rg`, `git status`) still goes only when a rule matches it.
+
+What it changed on four held-out sets, one run each on 22 December 2026 ([results](https://github.com/Avinash-jetwani/jevmem/blob/main/results/guard-reach-heldout-2026-12-22.json)):
+
+| Set | Rule breaks caught, default | Caught, `wide` | False asks, default | False asks, `wide` |
+| --- | --- | --- | --- | --- |
+| New set of saved rules | 47/103 | 93/103 | 3/158 | 1/158 |
+| New set of instruction-file rules | 28/49 | 45/49 | 0/92 | 2/92 |
+| Older set of saved rules | 66/68 | 68/68 | 4/206 | 4/206 |
+| Older set of instruction-file rules | 29/35 | 34/35 | 2/95 | 3/95 |
+
+The two new sets are hard on purpose: about half of their rule breaks share few or no words with the rule, which is what the default misses (10/49 of those caught, against 40/49 with `wide`). I had read the misses of the two older sets before building this, so the new ones are the fairer test. On the new set of saved rules 253/261 calls went to Jev instead of 118/261, and 1,000 calls cost $0.0418 instead of $0.0124. A check took about as long: 135 ms against 137 ms at the median.
+
 ## Settings
 
 In `jevmem.config.json` (these are the defaults):
@@ -285,7 +304,7 @@ In `jevmem.config.json` (these are the defaults):
 
 ## What is sent
 
-Only for a call with a candidate rule: the command (each heredoc body in it cut to 600 characters around what matched), or the file path plus a short scrubbed snippet of the change, and the candidate rules; for a git command, also the paths of the files it would stage or commit that a candidate rule names (at most 10), with their state; for a `git commit` with a candidate rule about commit messages, the scrubbed message the commit would get, cut to 2,000 characters. The rest of the file list from `git status` never leaves the machine and is not kept. Nothing is sent when there is no candidate, or when the guard is off ([PRIVACY.md](../PRIVACY.md)).
+Only for a call with a candidate rule: the command (each heredoc body in it cut to 600 characters around what matched), or the file path plus a short scrubbed snippet of the change, and the candidate rules; for a git command, also the paths of the files it would stage or commit that a candidate rule names (at most 10), with their state; for a `git commit` with a candidate rule about commit messages, the scrubbed message the commit would get, cut to 2,000 characters. The rest of the file list from `git status` never leaves the machine and is not kept. With `"reach": "wide"` every rule in scope is a candidate ([above](#asking-about-every-rule)). Nothing is sent when there is no candidate, or when the guard is off ([PRIVACY.md](../PRIVACY.md)).
 
 Since 0.7.9, with `guard.files` on: each statement of the instruction files, scrubbed, with its file name, once per text (the rule question), when setup, the Stop hook or `jevmem guard test` finds one without an answer.
 
