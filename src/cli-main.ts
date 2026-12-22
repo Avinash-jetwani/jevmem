@@ -237,7 +237,7 @@ this machine: no key needed, nothing sent, nothing changed.
   - lines jevmem does not read (no id comment), two lines with one id, a line replaced by one that is not in the file
 It reads plain wording only and stays quiet when unsure, so a clean result is not proof (docs/lint.md).
   --jev   Also ask Jev which pairs of live rules contradict each other, for wording the plain check cannot read. Needs
-          your TypeSafe key and sends the text of those lines, secrets removed; at most 600 pairs.
+          your TypeSafe key and sends the text of those rules, secrets removed; at most 600 pairs.
   --json  Print the result as JSON.
   --ci    Exit 1 when anything is found, 2 when the check cannot run.
 jevmem audit is the other half: it asks Jev whether each line is still true, and marks the ones that are not [stale?].

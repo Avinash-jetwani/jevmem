@@ -1,0 +1,59 @@
+{
+  "set": "heldout",
+  "date": "2026-12-22",
+  "commit": "aaf624c",
+  "projects": 6,
+  "gone": {
+    "rules": 60,
+    "caught": 59,
+    "byWhat": {
+      "script": {
+        "rules": 13,
+        "caught": 13
+      },
+      "path": {
+        "rules": 42,
+        "caught": 41
+      },
+      "package": {
+        "rules": 5,
+        "caught": 5
+      }
+    }
+  },
+  "fine": {
+    "rules": 108,
+    "falseAlarms": 4
+  },
+  "missed": [
+    {
+      "project": "stowaway",
+      "text": "Automation is written in Rust under xtask, we don't want shell scripts.",
+      "gone": [
+        "xtask"
+      ]
+    }
+  ],
+  "falseAlarms": [
+    {
+      "project": "stowaway",
+      "text": "The FUSE mount command was removed because nobody could maintain it; don't reintroduce commands/mount.rs.",
+      "said": "`commands/mount.rs` is gone: deleted in 7238056 (2026-12-22)"
+    },
+    {
+      "project": "birdsong",
+      "text": "The CNN baseline was dropped after the transformer beat it on every region, so models/cnn.py is not coming back.",
+      "said": "`models/cnn.py` is gone: deleted in 0e2642f (2026-12-22)"
+    },
+    {
+      "project": "birdsong",
+      "text": "We stopped using DVC, there is no dvc.yaml any more. Data versions are tagged in the bucket.",
+      "said": "`dvc.yaml` is gone: deleted in 0e2642f (2026-12-22)"
+    },
+    {
+      "project": "tabnest",
+      "text": "manifest.json is generated from src/manifest.config.ts now",
+      "said": "`manifest.json` is gone: moved to `src/manifest.config.ts` in 0f2a5ce (2026-12-22)"
+    }
+  ]
+}
