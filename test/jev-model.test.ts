@@ -37,8 +37,9 @@ describe("which Jev a project names", () => {
   it("sets when decide reads the reply: 0.4 on 1.16, 0.5 before", async () => {
     const readAt = async (noul: number, model: string) => {
       const jev = mockJev((q) => (REPLY_NOUL in q ? { [REPLY_NOUL]: noul } : SAVE_DECISION), model);
-      await decide(jev, { userMessage: "Try the streaming parser for the nightly feed.", assistantReply: "I tried it and put the old one back: it ran out of memory on the big file.", existingMemories: [] });
-      return jev.calls.some((c) => "existing_memories" in (c.state as object) && Boolean((c.state as any).assistant_reply));
+      const d = await decide(jev, { userMessage: "Try the streaming parser for the nightly feed.", assistantReply: "I tried it and put the old one back: it ran out of memory on the big file.", existingMemories: [] });
+      expect(d.replyNoul).toBe(noul);
+      return d.assistantIncluded;
     };
     expect([REPLY_MIN, REPLY_MIN_BEFORE_116]).toEqual([0.4, 0.5]);
     expect(await readAt(0.45, "jev-1.16.0")).toBe(true);
