@@ -122,11 +122,11 @@ describe("the Stop hook with background subagents", () => {
     expect(deferredTurns(root)).toHaveLength(1);
     const b = await runHook(stopAt(root, s, 1), { jev, env });
     expect(b.action).toBe("saved");
-    // One decide request, then the pick of the saved line's sentences (src/pick.ts). The reply question (0.6.6) is
-    // asked on a request to try or change something, which this turn is not.
+    // One decide request, then the pick of the saved line's sentences (src/pick.ts). The reply question is
+    // a small request beside it, asked from Jev 1.16 on whenever the reply is long enough to name a cause.
     const decides = () => jev.calls.filter((c) => c.opts.label === "decide" && !(REPLY_NOUL in c.questions));
     expect(decides()).toHaveLength(1);
-    expect(jev.calls.map((c) => c.opts.label)).toEqual(["decide", "line"]);
+    expect(jev.calls.map((c) => c.opts.label)).toEqual(["decide", "decide", "line"]);
     const state: any = decides()[0]!.state;
     expect(state.user_message).toBe(s.prompts[0]);
     expect(JSON.stringify(state)).not.toContain("task-notification");

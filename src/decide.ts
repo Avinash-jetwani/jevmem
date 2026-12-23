@@ -1,7 +1,7 @@
 import type { JevCaller } from "./jev.js";
 import { beforeJev116 } from "./model.js";
 import { combine, defaultWeights, evaluatePolicy, mergeWeights, resolveKind, supersedeTarget, type PolicyInput, type Weights } from "./combine.js";
-import { ALWAYS_NOUL, ATOMIC_NOULS, atomicNoulsFor, buildDecideQuestions, buildReplyQuestions, buildTier1Questions, DUP_NOUL, NEW_REASON_NOUL, REPLY_NOUL, RETEST_CHOICE, RETEST_NOUL, TIER1_INJECTION_NOULS, TIER1_KIND_NOULS, tier1Families, tier1NoulsFor, WORKS_NOW_CHOICE, WORKS_NOW_NOUL, type Family } from "./questions.js";
+import { ALWAYS_NOUL, ATOMIC_NOULS, atomicNoulsFor, buildDecideQuestions, buildReplyQuestions, REPLY_CAUSE_NOUL, buildNoReasonQuestions, NO_REASON_CHOICE, buildTier1Questions, DUP_NOUL, NEW_REASON_NOUL, REPLY_NOUL, RETEST_CHOICE, RETEST_NOUL, TIER1_INJECTION_NOULS, TIER1_KIND_NOULS, tier1Families, tier1NoulsFor, WORKS_NOW_CHOICE, WORKS_NOW_NOUL, type Family } from "./questions.js";
 import { scrubSecrets } from "./scrub.js";
 import { mergeTurn } from "./transcript.js";
 import { DEFAULT_CONFIG, type BorderlineRule, type Importance, type Kind, type Memory, type Thresholds, type TiersConfig } from "./types.js";
@@ -209,6 +209,10 @@ export const REPLY_CHARS = 2000;
  */
 export const REPLY_MIN = 0.4;
 export const REPLY_MIN_BEFORE_116 = 0.5;
+/** The noul at or above which a reply that names the cause of a problem is read (Jev 1.16 and later). */
+export const REPLY_CAUSE_MIN = 0.7;
+/** A shorter reply ("Done.", "Noted, I'll do that.") names no cause and reports no attempt, so nothing is asked about it. */
+export const REPLY_ASK_CHARS = 80;
 
 const QUESTION_START = /^(why|how|what|where|which|when|who|whose|whom|can|could|would|should|does|do|is|are|did|was|were|will|explain|tell me|help me|show me|any idea|anyone know|find out|investigate|debug|diagnose|look into|check why|figure out)\b/i;
 
@@ -409,17 +413,26 @@ export function buildDecideState(input: DecideInput, opts: Pick<DecideOptions, "
 export async function decide(jev: JevCaller, input: DecideInput, opts: DecideOptions = {}): Promise<Decision> {
   const maxIds = opts.maxIds ?? DEFAULT_CONFIG.jev.maxIdsPerCall;
   const plain = buildDecideState(input, { ...opts, maxIds });
-  const ask = (opts.askAboutReply ?? true) && !plain.assistantIncluded && plain.parts.assistant.trim().length > 0 && askAboutReply(plain.state.user_message);
+  const ask = (opts.askAboutReply ?? true) && !plain.assistantIncluded && plain.parts.assistant.trim().length > 0 && askAboutReply(plain.state.user_message, plain.parts.assistant, jev.model);
   if (!ask) return decideOnce(jev, input, opts, false);
   const reply = scrubSecrets(plain.parts.assistant).slice(0, REPLY_CHARS);
   const [first, asked] = await Promise.all([
     decideOnce(jev, input, opts, false),
-    jev.call({ user_message: plain.state.user_message, assistant_reply: reply }, buildReplyQuestions(), { label: "decide", tier: 1, timeoutMs: opts.timeoutMs }),
+    jev.call({ user_message: plain.state.user_message, assistant_reply: reply }, buildReplyQuestions(jev.model), { label: "decide", tier: 1, timeoutMs: opts.timeoutMs }),
   ]);
   const replyNoul = (asked.answers as any)[REPLY_NOUL]?.noul ?? 0;
+  const causeNoul = (asked.answers as any)[REPLY_CAUSE_NOUL]?.noul ?? 0;
   const extra = { inputTokens: asked.usage.input_tokens, outputTokens: asked.usage.output_tokens };
   const own = first.save && first.kind === "dead-end";
-  const chosen = replyNoul >= (beforeJev116(jev.model) ? REPLY_MIN_BEFORE_116 : REPLY_MIN) && !own ? await decideOnce(jev, input, opts, true) : first;
+  const attempt = replyNoul >= (beforeJev116(jev.model) ? REPLY_MIN_BEFORE_116 : REPLY_MIN);
+  const withReply = (attempt || causeNoul >= REPLY_CAUSE_MIN) && !own ? await decideOnce(jev, input, opts, true, !attempt && !first.contradiction) : first;
+  // One line is saved per turn. A choice or a rule the user states comes before the cause the reply adds to it: "both"
+  // is Jev's answer when each side states something of its own.
+  const userStates = !attempt && first.save && ["decision", "constraint", "preference"].includes(first.kind) && withReply.source === "both";
+  // Reading the reply never loses a bug the user reported, nor, when it was read for a cause, anything the user's message
+  // gave. What the reply shows to be nothing new (a listed line said again, a dead end that failed again) is still skipped.
+  const lost = !beforeJev116(jev.model) && first.save && !withReply.save && !withReply.duplicateOf && !withReply.retest?.same && (first.kind === "bug" || !attempt);
+  const chosen = userStates || lost ? first : withReply;
   const read = chosen !== first;
   const both = read ? { inputTokens: first.usage.inputTokens + chosen.usage.inputTokens, outputTokens: first.usage.outputTokens + chosen.usage.outputTokens } : first.usage;
   return {
@@ -427,7 +440,7 @@ export async function decide(jev: JevCaller, input: DecideInput, opts: DecideOpt
     replyNoul,
     usage: { inputTokens: both.inputTokens + extra.inputTokens, outputTokens: both.outputTokens + extra.outputTokens },
     cacheHit: chosen.cacheHit && Boolean((asked as { cacheHit?: boolean }).cacheHit),
-    reason: `${chosen.reason} [reply question: ${replyNoul.toFixed(2)}${read ? ", the reply read" : own ? ", a dead end from the user's message kept" : ", the reply not read"}]`,
+    reason: `${chosen.reason} [reply question: ${replyNoul.toFixed(2)}${beforeJev116(jev.model) ? "" : `, cause ${causeNoul.toFixed(2)}`}${read ? ", the reply read" : own ? ", a dead end from the user's message kept" : ", the reply not read"}]`,
   };
 }
 
@@ -451,11 +464,11 @@ export function looksLikeRequest(user: string): boolean {
 }
 
 /** Whether the reply question is asked for this turn, given the user's message (the state not holding the reply). */
-export function askAboutReply(userMessage: string): boolean {
-  return looksLikeRequest(userMessage);
+export function askAboutReply(userMessage: string, reply = "", model?: string): boolean {
+  return looksLikeRequest(userMessage) || (!beforeJev116(model) && reply.trim().length >= REPLY_ASK_CHARS);
 }
 
-async function decideOnce(jev: JevCaller, input: DecideInput, opts: DecideOptions, replyRead: boolean): Promise<Decision> {
+async function decideOnce(jev: JevCaller, input: DecideInput, opts: DecideOptions, replyRead: boolean, replyForCause = false): Promise<Decision> {
   const thresholds: Thresholds = { ...DEFAULT_CONFIG.thresholds, ...opts.thresholds };
   const tiers: TiersConfig = { ...DEFAULT_CONFIG.tiers, ...opts.tiers, borderline: { ...DEFAULT_CONFIG.tiers.borderline, ...opts.tiers?.borderline } };
   const tier1Thresholds: Thresholds = { ...thresholds, ...tiers.tier1Thresholds };
@@ -483,15 +496,25 @@ async function decideOnce(jev: JevCaller, input: DecideInput, opts: DecideOption
     tier2 = answersToTier(2, res, tier2Names, combine(nouls, weights), thresholds, candidates, jev.model);
   }
 
-  const final = tier2 ?? tier1!;
+  const answered = tier2 ?? tier1!;
+  // A reply read only for the cause it names cannot cross out a listed decision, rule or fact: only the user's words do.
+  const final = replyForCause ? { ...answered, families: { ...answered.families, contradiction: 0 } } : answered;
   const t = final.tier === 2 ? thresholds : tier1Thresholds;
   const source = (assistantIncluded ? final.source : "user_message") as Decision["source"];
   const worksNowId = final.worksNow?.id ?? undefined;
   const retest = final.retest;
   const policyIn: PolicyInput = { kindChoice: final.kind, importanceScore: final.importanceScore, model: jev.model, families: final.families, touchesMemoryId: final.touchesMemoryId, touchesKind: candidates.find((m) => m.id === final.touchesMemoryId)?.kind, source, worksNowId, retestId: retest?.id ?? undefined, retestSame: retest?.same, duplicateNoul: final.duplicate?.noul, duplicateId: final.duplicate?.id ?? undefined };
-  const { kind, note } = resolveKind(final.kind, final.kindProbabilities, final.families, supersedeTarget(policyIn, t) !== null, t, Boolean(worksNowId));
+  // Jev calls it a dead end and says it gives no reason: ask what it is instead, before it is thrown away.
+  let noReason: { what: string; source: string } | undefined;
+  let followUp = { inputTokens: 0, outputTokens: 0 };
+  if (!beforeJev116(jev.model) && final.kind === "dead-end" && (final.families["dead-end"] ?? 0) < t.deadEndMin && !worksNowId && !retest?.id && supersedeTarget(policyIn, t) === null && evaluatePolicy({ ...policyIn, kindChoice: "bug" }, t).save) {
+    const asked = await jev.call({ user_message: state.user_message, ...(assistantIncluded ? { assistant_reply: state.assistant_reply } : {}) }, buildNoReasonQuestions(), { label: "decide", tier: 1, timeoutMs: opts.timeoutMs });
+    noReason = { what: String((asked.answers as any)[NO_REASON_CHOICE]?.choice ?? "old_try"), source };
+    followUp = { inputTokens: asked.usage.input_tokens, outputTokens: asked.usage.output_tokens };
+  }
+  const { kind, note } = resolveKind(final.kind, final.kindProbabilities, final.families, supersedeTarget(policyIn, t) !== null, t, Boolean(worksNowId), noReason);
   const policy = evaluatePolicy({ ...policyIn, kindChoice: kind }, t);
-  const usage = { inputTokens: (tier1?.usage.inputTokens ?? 0) + (tier2?.usage.inputTokens ?? 0), outputTokens: (tier1?.usage.outputTokens ?? 0) + (tier2?.usage.outputTokens ?? 0) };
+  const usage = { inputTokens: (tier1?.usage.inputTokens ?? 0) + (tier2?.usage.inputTokens ?? 0) + followUp.inputTokens, outputTokens: (tier1?.usage.outputTokens ?? 0) + (tier2?.usage.outputTokens ?? 0) + followUp.outputTokens };
   return {
     save: policy.save,
     kind: kind as Kind | "none",

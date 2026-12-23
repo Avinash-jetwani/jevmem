@@ -90,8 +90,40 @@ const REPLY_NO = {
   what: "The reply reports work that is done and in place, answers a question, describes a bug it found and fixed, only acknowledges, plans or lists options, explains why something would not work without having tried it, or says something failed without giving a cause.",
   examples: ["Done: the job queue runs on SQS now and the tests pass."],
 };
-export function buildReplyQuestions(): Questions {
-  return { [REPLY_NOUL]: noul(REPLY_QUESTION, { true: REPLY_YES, false: REPLY_NO }) };
+/**
+ * The reply's second noul (Jev 1.16 and later): the reply names the cause of a problem. The developer often reports only
+ * a symptom, in words no list knows ("the totals are off since Monday"), and the cause is in the reply alone.
+ */
+export const REPLY_CAUSE_NOUL = "reply_names_the_cause_of_a_problem";
+const REPLY_CAUSE_QUESTION = "Does the assistant reply say what was causing something in this project to fail, break or give wrong results?";
+const REPLY_CAUSE_YES = {
+  what: "The reply names the cause it found, as a fact, usually with what was changed because of it.",
+  examples: ["The nightly report was empty because the job read the replica before it had caught up; it waits for the sync now."],
+};
+const REPLY_CAUSE_NO = {
+  what: "The reply carries out a request, a feature or a rename, says that something is fixed or passes now without saying what was wrong, lists possible causes or guesses, answers a question about how something works, or reports a failure that a retry got past.",
+  examples: ["Done: the nightly report has a date filter now and the tests pass."],
+};
+export function buildReplyQuestions(model?: string): Questions {
+  const q: Questions = { [REPLY_NOUL]: noul(REPLY_QUESTION, { true: REPLY_YES, false: REPLY_NO }) };
+  if (!beforeJev116(model)) q[REPLY_CAUSE_NOUL] = noul(REPLY_CAUSE_QUESTION, { true: REPLY_CAUSE_YES, false: REPLY_CAUSE_NO });
+  return q;
+}
+
+/**
+ * The follow-up question (Jev 1.16 and later): asked in a small request of its own, and only for a turn Jev calls a dead
+ * end although it gives no reason, which would be thrown away. It says what the turn is instead.
+ */
+export const NO_REASON_CHOICE = "what_the_turn_says";
+export function buildNoReasonQuestions(): Questions {
+  return {
+    [NO_REASON_CHOICE]: choice("What does this turn say about the thing that was tried, used or broken?", {
+      dropped_now: { what: "The user decides in this message that something is dropped: it is to be removed, undone, stopped or not gone ahead with.", examples: ["We're not keeping the invoice preview, take it out."] },
+      works_now: { what: "Something that failed or was broken before works now, and the turn says what was changed to get there.", examples: ["The invoice preview loads again; it reads the cached copy instead of rendering each time."] },
+      old_try: { what: "It only mentions that something was tried or used at some point and is gone, as news, history or the answer to a question. Nothing is decided in this message.", examples: ["We had an invoice preview for a while and went back to plain links."] },
+      passed: { what: "A failure that went away by itself or with a retry.", examples: ["The invoice preview timed out once, the second try was fine."] },
+    }),
+  };
 }
 
 export interface AtomicNoul {

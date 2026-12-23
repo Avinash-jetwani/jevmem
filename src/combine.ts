@@ -121,12 +121,19 @@ export function worksNowKind(kindChoice: string, kindProbabilities: Record<strin
  * Otherwise it stays dead-end and the policy skips it: saved as its next kind, "we tried X and dropped it" came out as
  * [architecture]. A turn that makes a listed dead end work is never a dead end itself (`worksNow`).
  */
-export function resolveKind(kindChoice: string, kindProbabilities: Record<string, number>, families: Record<Family, number>, reverses: boolean, t: Thresholds, worksNow = false): { kind: string; note: string } {
+export function resolveKind(kindChoice: string, kindProbabilities: Record<string, number>, families: Record<Family, number>, reverses: boolean, t: Thresholds, worksNow = false, noReason?: { what: string; source: string }): { kind: string; note: string } {
   if (worksNow) {
     const kind = worksNowKind(kindChoice, kindProbabilities);
     return { kind, note: kind === kindChoice ? "" : ` (kind ${kindChoice}, but a listed dead end now works: judged as ${kind})` };
   }
   const de = families["dead-end"] ?? 0;
+  // Jev 1.16 also calls a choice to drop something, and a fix that works now, a dead end. The follow-up question
+  // (NO_REASON_CHOICE) says which it is; an old try nobody explains, or a failure a retry got past, is still skipped.
+  if (noReason && kindChoice === "dead-end" && de < t.deadEndMin && !reverses) {
+    const inReply = noReason.source === "assistant_reply";
+    const kind = noReason.what === "dropped_now" && !inReply ? "decision" : noReason.what === "works_now" ? (inReply || (kindProbabilities.decision ?? 0) < Math.max(kindProbabilities.bug ?? 0, kindProbabilities.architecture ?? 0) ? ((kindProbabilities.architecture ?? 0) > (kindProbabilities.bug ?? 0) ? "architecture" : "bug") : "decision") : null;
+    if (kind) return { kind, note: ` (kind dead-end, but dead-end=${de.toFixed(2)}<${t.deadEndMin}: no reason given; ${noReason.what}, judged as ${kind})` };
+  }
   if (kindChoice !== "dead-end" || de >= t.deadEndMin || !reverses) return { kind: kindChoice, note: "" };
   const kind = runnerUpKind(kindProbabilities);
   return { kind, note: ` (kind dead-end, but dead-end=${de.toFixed(2)}<${t.deadEndMin}: no reason given; a reversal, judged as ${kind})` };
@@ -162,6 +169,10 @@ export const IMPORTANCE_LIFT = 0.25;
 export function evaluatePolicy(a: PolicyInput, t: Thresholds): { save: boolean; contradiction: boolean; supersedes: string | null; duplicateOf: string | null; reason: string; importance: Importance; content: number } {
   const levelIdx = Math.min(IMPORTANCE_LEVELS.length - 1, Math.max(0, Math.round(a.importanceScore + (beforeJev116(a.model) ? 0 : IMPORTANCE_LIFT))));
   const importance = IMPORTANCE_LEVELS[levelIdx]!;
+  // The importance question reads the user's message ("how did the captions go?"), so it says nothing about a failed
+  // approach that only the reply reports. The dead-end noul has already checked that the reply gives its reason. A reply
+  // about a dead end that is already listed adds nothing, so the importance still counts there.
+  const deadEndInReply = !beforeJev116(a.model) && a.source === "assistant_reply" && a.kindChoice === "dead-end" && (a.families["dead-end"] ?? 0) >= t.deadEndMin && (a.touchesKind !== "dead-end" || Boolean(a.retestId));
   const content = Math.max(...KIND_FAMILIES.map((k) => a.families[k]));
   // A message that reverses a listed memory is memory-worthy by definition, even when it is too terse for the kind
   // nouls ("Money columns become Decimal."). Without this the old line stayed live while the reversal was skipped.
@@ -182,7 +193,7 @@ export function evaluatePolicy(a: PolicyInput, t: Thresholds): { save: boolean; 
   if (a.retestId && a.retestSame && (a.kindChoice === "dead-end" || a.kindChoice === "bug")) reasons.push(`retest of ${a.retestId}: failed again for the reason it gives (nothing new)`);
   if (a.kindChoice === "none") reasons.push("kind=none");
   if (content < t.contentMin && !reversal) reasons.push(`content=${content.toFixed(2)}<${t.contentMin}`);
-  if (levelIdx < importanceIndex(t.importanceMin)) reasons.push(`importance=${importance}<${t.importanceMin}`);
+  if (levelIdx < importanceIndex(t.importanceMin) && !deadEndInReply) reasons.push(`importance=${importance}<${t.importanceMin}`);
   if (a.families.chit_chat >= t.chitChatMax) reasons.push(`chit_chat=${a.families.chit_chat.toFixed(2)}`);
   // An instruction for this conversation (0.7.7): an answer to the assistant's questions, a pick among its options, a
   // hand-off or a step to take next, with nothing for the project to keep, is not saved whatever the kind choice reads

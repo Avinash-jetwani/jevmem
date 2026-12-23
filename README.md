@@ -286,7 +286,7 @@ Tiers, questions, policy, contradictions, recall and audit: [docs/how-it-works.m
 Your messages go to TypeSafe's API to be scored, with common secrets removed first, and nowhere else unless you set a `writer`.
 
 - jevmem only runs in projects you turn on (`jevmem enable` or `jevmem init`). Elsewhere, nothing is sent.
-- Your message, the previous two turns and your memory lines go to TypeSafe's API to be scored, with common secrets scrubbed first. So does Claude's reply on turns that ask a question, report a bug or try something, and, for the guard, the command or the file being changed. Each line or sentence of your `CLAUDE.md`, `AGENTS.md` and Cursor rules goes once, scrubbed the same way, to sort out which ones are rules.
+- Your message, the previous two turns and your memory lines go to TypeSafe's API to be scored, with common secrets scrubbed first. So does the start of Claude's reply (up to 2,000 characters) on most turns, and, for the guard, the command or the file being changed. Each line or sentence of your `CLAUDE.md`, `AGENTS.md` and Cursor rules goes once, scrubbed the same way, to sort out which ones are rules.
 - `jevmem import --from sessions` sends a project's past Claude Code sessions, turn by turn and scrubbed the same way, only when you run it and answer yes after seeing the count and the cost.
 - No telemetry. Nothing goes to OpenAI or Anthropic unless you set `writer` in `jevmem.config.json`.
 - Lines a teammate or a pull request adds are checked before Claude sees them.

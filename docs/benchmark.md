@@ -1046,6 +1046,20 @@ The five sets are the published one (heldout-v2, 66 of 68 caught on both) and fo
 
 **Weak on both:** in the new lines set, 14 turns have a bug's cause only in Claude's reply. Both builds saved most of them from the user's message, and only 0 or 1 line a run gave the cause.
 
+**Checked by other makers' models (2026-12-23).** Claude wrote and labelled those sets. So GPT-6.3 Astra, Grok 4.7 and Gemini Neon labelled six of them (440 rows) without seeing its labels, from a guide taken from these docs. Two or more disagreed with Claude on 27: mostly "we dropped it" turns with no reason, which they would save as a decision. With their majority labels 1.16 stays ahead on whole turns (93, 94, 94 of 100 against 87, 86, 88), and works-now turns go from slightly behind to slightly ahead.
+
+After that, and on 1.16 only, Claude's reply is also read when it names the cause of a problem, a turn that drops something now without a reason is saved as a decision, and a failed attempt that only the reply reports no longer needs an important question ([How it works](how-it-works.md#the-decider-two-tiers-srcdecidets-srcquestionsts-srccombinets)). This was tuned on the sets above, so the tables above are from the build before it. The final test is two new sets that GPT and Grok wrote (157 turns), each labelled by two other makers' models. Nobody read them before the run ([results](../results/jev-1.16-heldout-2026-12-22.json), under `round3`):
+
+| 157 turns written by GPT and Grok | Jev 1.13, before | Jev 1.16, first build | Jev 1.16, now |
+|---|---|---|---|
+| Save or skip | 146, 145, 147 | 149, 150, 149 | 153, 154, 155 |
+| With the kind | 142, 142, 143 | 148, 148, 146 | 150, 151, 153 |
+| Saved by mistake | 2, 2, 2 of 36 | 2, 2, 2 of 36 | 3, 3, 2 of 36 |
+| The cause is only in Claude's reply: save or skip | 17, 17, 17 of 24 | 18, 19, 18 of 24 | 23, 24, 24 of 24 |
+| The line states the fact | 97, 97, 98 of 121 | 103, 102, 101 of 121 | 111, 113, 113 of 121 |
+
+The other models agreed with nearly every label the writers gave (157 of 160 rows kept), so these turns are clearer than real ones. The cost is that more text leaves your machine: on 61 turns from real sessions the reply went to TypeSafe on all 61, against 20 before. [`askAboutReply: false`](configuration.md) turns that off, and scores 150, 149, 150.
+
 **Recall took two rounds.** With `recallChoiceMin` at 0.01, retrieval held-out v2 found 78 of 78 but gave 6 to 8 unwanted lines a run, against 0 or 1 on 1.13. That set was then used up, so it, the first held-out set and the 500-line file joined the dev set for tuning, where 0.1 did best. A fresh set, [`eval/recall-heldout-v3.jsonl`](../eval/recall-heldout-v3.jsonl) (three new projects of 22, 80 and 210 lines, 100 prompts), was then run on the final build. That is the set in the table; it has since been run a second time. On the used v2 set the final build finds 77 of 78 with 3 or 4 unwanted lines a run, so 1.13 still brings back fewer extra lines there. The new sets were written and labelled by Claude and have not been checked by a second person.
 
 **A project that names Jev 1.13** in `jevmem.config.json` keeps 1.13's kind question and cut-offs. Only the poisoning question changes for it: on that question's new dev set it blocked 17 of 20 planted lines (18 with the old wording) and hid 0 of 28 good ones (1 before), one run each.

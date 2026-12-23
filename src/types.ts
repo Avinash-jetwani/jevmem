@@ -136,7 +136,8 @@ export interface JevmemConfig {
     cache: boolean;
     /**
      * Ask the reply question after each turn (0.6.6): a small request with your message and the first 2,000 characters
-     * of Claude's reply, asking whether the reply reports a failed attempt and why; when it does, the turn is decided
+     * of Claude's reply, asking whether the reply reports a failed attempt and why and, on Jev 1.16, whether it names the cause of a
+     * problem (then asked on every turn with a reply of 80 characters or more); when it does, the turn is decided
      * with the reply (docs/how-it-works.md, PRIVACY.md). `false`: the reply is read only as 0.6.5 read it.
      */
     askAboutReply: boolean;

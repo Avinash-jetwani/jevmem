@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { decide, looksLikeRequest, REPLY_CHARS, REPLY_MIN } from "../src/decide.js";
-import { REPLY_NOUL } from "../src/questions.js";
+import { REPLY_CAUSE_NOUL, REPLY_NOUL } from "../src/questions.js";
 import { mockJev, SAVE_DECISION, T1_QUIET, type AnswerOverrides } from "./helpers.js";
 
 const DEAD_END: AnswerOverrides = { ...T1_QUIET, contains_dead_end: 0.95, tried_an_approach_that_failed_or_was_dropped: 0.95, kind: "dead-end", importance: 3, content_source: "assistant_reply", assistant_reply_is_meta: 0.05 };
@@ -27,7 +27,7 @@ describe("the reply question", () => {
     const d = await decide(jev, { userMessage: REQUEST, assistantReply: DONE, existingMemories: [{ id: "m1", kind: "decision", text: "Thumbnails are 200 px wide" }] });
     expect(jev.calls).toHaveLength(2);
     const [usual, small] = jev.calls;
-    expect(Object.keys(small!.questions)).toEqual([REPLY_NOUL]);
+    expect(Object.keys(small!.questions)).toEqual([REPLY_NOUL, REPLY_CAUSE_NOUL]);
     expect(small!.state).toEqual({ user_message: REQUEST, assistant_reply: DONE });
     expect(small!.opts).toMatchObject({ label: "decide", tier: 1 });
     expect((usual!.state as any).assistant_reply).toBeUndefined();
@@ -37,7 +37,7 @@ describe("the reply question", () => {
     expect(d.kind).toBe("decision");
     expect(d.assistantIncluded).toBe(false);
     expect(d.replyNoul).toBe(0.1);
-    expect(d.reason).toContain("[reply question: 0.10, the reply not read]");
+    expect(d.reason).toContain("[reply question: 0.10, cause 0.05, the reply not read]");
     // The small request's tokens count toward the turn.
     expect(d.usage.inputTokens).toBe(1000);
   });
@@ -73,10 +73,11 @@ describe("the reply question", () => {
     expect(d.reason).toContain("a dead end from the user's message kept");
   });
 
-  it("is asked only on a request to try or change something: not on a statement, a to-do or a bug report", async () => {
+  it("is asked only on a request to try or change something up to Jev 1.13: not on a statement, a to-do or a bug report", async () => {
     for (const u of ["Try Coil for the plant photos in place of Glide.", "See if a worker pool helps the import.", "Give util.parseArgs a go for the option parsing.", "Have a go at polling the stations one after another.", "Switch the thumbnail decoder to the new library.", "Use the native Promise.try for the task call.", "Turn on slots for the Page dataclass.", "Let's order the categories with localeCompare from now on.", "We're going to talk HTTP/2 to the gateways; go ahead and move the client.", "ok, please replace the pool with a plain Promise.all", "Can you bump Tailwind to 4.1?"]) expect(looksLikeRequest(u), u).toBe(true);
     for (const u of ["For search we'll adopt Meilisearch; Algolia's pricing doesn't work at our volume.", "Going forward, recipe IDs are ULIDs, not auto-increment integers.", "Note for later: once the gateways are on firmware 3 the readings will carry a pressure field.", "The report prints EUR 7.5600000000000005 for a 3-zone trip.", "thanks, that's all", "Never log the carrier API key."]) expect(looksLikeRequest(u), u).toBe(false);
-    const statement = answers(0.9, SAVE_DECISION, DEAD_END);
+    // Later models are asked about every reply that is long enough to name a cause (test/reply-cause.test.ts).
+    const statement = { ...answers(0.9, SAVE_DECISION, DEAD_END), model: "jev-1.13.0" };
     const d = await decide(statement, { userMessage: "Going forward, recipe IDs are ULIDs, not auto-increment integers.", assistantReply: FAILED, existingMemories: [] });
     expect(statement.calls).toHaveLength(1);
     expect(d.replyNoul).toBeUndefined();
