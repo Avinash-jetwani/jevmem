@@ -80,10 +80,10 @@ describe("network calls in src/", () => {
   });
 
   it("the guard (PreToolUse) sends only the call (the command, or the file path and a short scrubbed snippet) and the candidate rules; nothing without a candidate or with the guard off", async () => {
-    // The one request's state, as written in the source: the call and the rules' ids and texts.
+    // The one request's state (the poisoning gate's own is in src/guard.ts), as written in the source: the call and the rules' ids and texts.
     const src = read("src/guardrail.ts");
     expect([...src.matchAll(/\bjev\.call\(/g)]).toHaveLength(1);
-    expect(src).toContain("const state = { tool_call: payload, rules: ask.map((c) => ({ id: c.rule.id, rule: scrubSecrets(c.rule.text) })) };");
+    expect(src).toContain("const state = { tool_call: payload, rules: of.map((c) => ({ id: c.rule.id, rule: scrubSecrets(c.rule.text) })) };");
     // What the call part holds, per tool.
     expect(callPayload({ tool: "Bash", command: "git add .env" }, [])).toEqual({ tool: "Bash", command: "git add .env" });
     const e = callPayload({ tool: "Edit", file: "src/a.ts", removed: "x".repeat(5000), added: "y".repeat(5000) }, []);

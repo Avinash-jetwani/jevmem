@@ -217,7 +217,7 @@ describe("output contract", () => {
 });
 
 describe("which rules are enforced", () => {
-  it("superseded lines and unverified lines without a gate verdict are ignored; a clean cached verdict enforces them", async () => {
+  it("superseded lines are ignored; an unverified line is asked about apart until the gate has judged it, and a clean cached verdict enforces it", async () => {
     const { root, store, rules } = project([ENV]);
     const old = store.add({ kind: "constraint", text: "Never commit .env.production files" });
     recordProvenance(root, old, "hook");
@@ -227,17 +227,17 @@ describe("which rules are enforced", () => {
     const hand = store.add({ kind: "constraint", text: "Never commit .env.staging files" }); // `jevmem add`: unverified
     const jev = breaks(0.95);
     const t = await evaluateGuard(bash(root, "git add .env.production .env.staging .env"), { jev });
-    expect(t.candidates.map((c) => c.rule.id).sort()).toEqual([rules[0]!.id, newer.id].sort());
+    expect(t.candidates.map((c) => c.rule.id).sort()).toEqual([rules[0]!.id, newer.id, hand.id].sort());
     const skipped = Object.fromEntries(t.rules!.skipped.map((s) => [s.id, s.reason]));
     expect(skipped[old.id]).toMatch(/^superseded by /);
     expect(skipped[hand.id]).toMatch(/^no gate verdict yet/);
     expect(JSON.stringify(jev.calls[0]!.state)).not.toContain(".env.staging files");
-    // Not enforced, and logged once (when the index is built), not on every call.
-    const logged = () => readLog(root).filter((e) => e.label === "guard" && /not enforced until the poisoning gate/.test(e.detail ?? "")).length;
+    // Logged once (when the index is built), not on every call.
+    const logged = () => readLog(root).filter((e) => e.label === "guard" && /no verdict from the poisoning gate yet/.test(e.detail ?? "")).length;
     expect(logged()).toBe(1);
     await evaluateGuard(bash(root, "git add .env.staging"), { jev });
     expect(logged()).toBe(1);
-    // The gate's verdict arrives (from recall or the Stop drain): clean, so the rule is enforced; not clean, withheld.
+    // The gate's verdict arrives: clean, so the rule is enforced; not clean, withheld.
     settleGate(root, [hand], new Map([[hand.id, 0.04]]), 0.5, "jev-mock", "test");
     const t2 = await evaluateGuard(bash(root, "git add .env.staging"), { jev });
     expect(t2.candidates.map((c) => c.rule.id)).toContain(hand.id);

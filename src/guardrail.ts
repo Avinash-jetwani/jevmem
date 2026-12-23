@@ -4,7 +4,7 @@
  *
  * 1. Rules: the live `[constraint]` lines of JEVMEM.md that have passed the memory-poisoning gate (src/guard.ts):
  *    written here by jevmem (verified), or unverified with a clean verdict already cached by recall or the Stop drain.
- *    A line with no verdict yet is not enforced; the hook never asks the gate itself. The rules and their features are
+ *    A line with no verdict yet is judged by the gate with the first call that it matches, and is not quoted before. The rules and their features are
  *    indexed once per JEVMEM.md (and gate state) in `.jevmem/guard-index.json`.
  * 2. Prefilter (src/prefilter.ts): the rules that share a path, filename, command word or keyword with the call, at
  *    most `guard.maxCandidates`. For `git add`, `git stage` and `git commit`, the files the command would stage or
@@ -52,7 +52,7 @@ export const GUARD_VERSION = 1;
  * Bumped when the index format or the prefilter's rule features change (2: each rule says whether it is verified;
  * 3: rules about commit messages are marked; 4: rules from the instruction files, with their source and scope).
  */
-const INDEX_VERSION = 4;
+const INDEX_VERSION = 5;
 
 export const GUARDED_TOOLS: readonly GuardTool[] = ["Bash", "Edit", "Write"];
 /** What the hook registration matches (Claude Code 2.1.274 and 2.1.281 have no MultiEdit tool). */
@@ -262,6 +262,8 @@ export interface SkippedRule {
 export interface LoadedRules {
   enforced: IndexedRule[];
   skipped: SkippedRule[];
+  /** Unverified rules the poisoning gate has not judged yet (also in `skipped`): judged with the first call they match. */
+  pending?: IndexedRule[];
   /** 0.7.9: the instruction files' statements that are not enforced, and why (empty when `guard.files` is off). */
   fileSkipped?: SkippedRule[];
   /** Served from `.jevmem/guard-index.json` (no parse, no gate files read). */
@@ -307,12 +309,13 @@ export function loadRules(root: string, cfg: JevmemConfig, memoryText: string): 
   const key = [INDEX_VERSION, crypto.createHash("sha256").update(memoryText).digest("hex").slice(0, 24), stamp(path.join(root, ".jevmem", "gate.json")), stamp(path.join(root, ".jevmem", "provenance.jsonl")), cfg.thresholds.injectionMax, fileStamps, ...(packs.length ? [JSON.stringify(packs), ...packs.map((p) => stamp(path.join(root, packFile(p.name))))] : [])].join("|");
   try {
     const idx = JSON.parse(fs.readFileSync(indexFile(root), "utf8"));
-    if (idx && idx.key === key && Array.isArray(idx.enforced) && Array.isArray(idx.skipped)) return { enforced: idx.enforced, skipped: idx.skipped, ...(Array.isArray(idx.fileSkipped) ? { fileSkipped: idx.fileSkipped } : {}), cached: true };
+    if (idx && idx.key === key && Array.isArray(idx.enforced) && Array.isArray(idx.skipped)) return { enforced: idx.enforced, skipped: idx.skipped, pending: Array.isArray(idx.pending) ? idx.pending : [], ...(Array.isArray(idx.fileSkipped) ? { fileSkipped: idx.fileSkipped } : {}), cached: true };
   } catch {
     /* no index yet */
   }
   const enforced: IndexedRule[] = [];
   const skipped: SkippedRule[] = [];
+  const pending: IndexedRule[] = [];
   let memoryRules: { id: string; text: string }[] = [];
   if (hasMemoryRules) {
     const all = parseMemoryFile(memoryText).memories;
@@ -322,11 +325,12 @@ export function loadRules(root: string, cfg: JevmemConfig, memoryText: string): 
     // A retired rule (0.7.0, `jevmem forget`) is listed as skipped, so `jevmem guard test` says why it is not enforced.
     for (const m of all) if (m.kind === "retired" && m.was === "constraint") skipped.push({ id: m.id, text: m.text, reason: `retired${m.retiredAt ? ` on ${m.retiredAt.slice(0, 10)}` : ""}` });
     const plan = planGate(root, constraints, cfg.thresholds.injectionMax);
-    for (const m of plan.check) skipped.push({ id: m.id, text: m.text, reason: "no gate verdict yet (an unverified line: checked on the next prompt or Stop, or by `jevmem audit --security`)" });
+    for (const m of plan.check) skipped.push({ id: m.id, text: m.text, reason: "no gate verdict yet (an unverified line: checked with the first call it matches, on the next prompt or Stop, or by `jevmem audit --security`)" });
     for (const w of plan.withheld) skipped.push({ id: w.memory.id, text: w.memory.text, reason: `withheld by the poisoning gate: ${w.reason}` });
     const prov = readProvenance(root);
     enforced.push(...plan.serve.map((m) => ({ id: m.id, text: m.text, sha: lineSha(m.text), features: ruleFeatures(m.text), verified: isVerified(prov, m) })));
-    if (plan.check.length) appendLog(root, { ts: new Date().toISOString(), label: "guard", event: "guard", ok: true, latencyMs: 0, inputTokens: 0, outputTokens: 0, costUsd: 0, questions: 0, detail: `not enforced until the poisoning gate has checked them: ${plan.check.map((m) => m.id).join(", ")}` });
+    pending.push(...plan.check.map((m) => ({ id: m.id, text: m.text, sha: lineSha(m.text), features: ruleFeatures(m.text), verified: false })));
+    if (plan.check.length) appendLog(root, { ts: new Date().toISOString(), label: "guard", event: "guard", ok: true, latencyMs: 0, inputTokens: 0, outputTokens: 0, costUsd: 0, questions: 0, detail: `no verdict from the poisoning gate yet, so asked for with the first call each one matches: ${plan.check.map((m) => m.id).join(", ")}` });
   }
   if (packs.length) {
     // The shared packs' [constraint] lines (src/packs.ts): from outside, so never verified, and gated like any such line.
@@ -338,8 +342,9 @@ export function loadRules(root: string, cfg: JevmemConfig, memoryText: string): 
     const shared = packLines(root, cfg, own).filter((m) => m.kind === "constraint");
     const plan = planGate(root, shared, cfg.thresholds.injectionMax);
     const lineOf = new Map(shared.map((m) => [m.id, m]));
-    for (const m of plan.check) skipped.push({ id: m.id, text: m.text, reason: `no gate verdict yet (from shared pack ${m.pack}: checked on the next prompt or Stop, or by \`jevmem audit --security\`)` });
+    for (const m of plan.check) skipped.push({ id: m.id, text: m.text, reason: `no gate verdict yet (from shared pack ${m.pack}: checked with the first call it matches, on the next prompt or Stop, or by \`jevmem audit --security\`)` });
     for (const w of plan.withheld) skipped.push({ id: w.memory.id, text: w.memory.text, reason: `withheld by the poisoning gate: ${w.reason}` });
+    pending.push(...plan.check.map((m) => packRule(lineOf.get(m.id)!)));
     for (const m of plan.serve) {
       enforced.push(packRule(lineOf.get(m.id)!));
       memoryRules.push({ id: m.id, text: m.text });
@@ -353,8 +358,8 @@ export function loadRules(root: string, cfg: JevmemConfig, memoryText: string): 
       else fileSkipped.push({ id: s.id, text: s.text, reason: `${sourceLabel(s)}: ${fileSkipReason(st)}` });
     }
   }
-  writeJsonAtomic(indexFile(root), { key, builtAt: new Date().toISOString(), enforced, skipped, fileSkipped });
-  return { enforced, skipped, ...(files ? { fileSkipped } : {}), cached: false };
+  writeJsonAtomic(indexFile(root), { key, builtAt: new Date().toISOString(), enforced, skipped, pending, fileSkipped });
+  return { enforced, skipped, pending, ...(files ? { fileSkipped } : {}), cached: false };
 }
 
 /** A shared pack's line as a rule of the guard: named by the copy's file and line, asked about and never denied. */
@@ -1411,6 +1416,9 @@ export function scopeMatches(glob: string, file: string): boolean {
   return re.test(f);
 }
 
+/** Shown in place of a rule's text while the poisoning gate has not judged it: the text may be a planted instruction. */
+export const UNJUDGED_TEXT = "(text not shown: this rule's own safety check did not finish)";
+
 /** Everything the hook does for one PreToolUse payload, with the reasons, for the hook and `jevmem guard test`. */
 export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Promise<GuardTrace> {
   const t0 = performance.now();
@@ -1582,7 +1590,10 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
     return finish([]);
   }
   trace.rules = rules;
-  if (!rules.enforced.length) {
+  // Rules the gate has not judged (a line from git or `jevmem add`, when no prompt's recall has judged it in time).
+  const pending = rules.pending ?? [];
+  const live = [...rules.enforced, ...pending];
+  if (!live.length) {
     if (!trace.tamper) trace.notes.push("no enforced rules");
     trace.route = "no-rules";
     return finish([]);
@@ -1596,14 +1607,14 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
     }
   };
   // A commit message is read from a file (`git commit -F <file>`) only when a rule about commit messages could use it.
-  const features = part("the prefilter", () => actionFeatures(action, root, { cwd, home: env.HOME, ...(rules.enforced.some((r) => r.features.messageRule) ? { readFile } : {}) }), null);
+  const features = part("the prefilter", () => actionFeatures(action, root, { cwd, home: env.HOME, ...(live.some((r) => r.features.messageRule) ? { readFile } : {}) }), null);
   if (features === null) {
     // Nothing to match the rules against: the tamper check alone decides, and the call is logged as an error.
     trace.route = "error";
     return finish([]);
   }
   // `git add .`, `git add -A`, `git commit -a`: what they would stage or commit, when a rule about committing names a path.
-  if (action.tool === "Bash" && rules.enforced.some(ruleNamesCommittedFiles)) {
+  if (action.tool === "Bash" && live.some(ruleNamesCommittedFiles)) {
     const ex = part("the git expansion", () => expandGitStaging(action.command ?? "", { cwd, root, budgetMs: Math.min(GIT_BUDGET_MS, Math.floor(cfg.guard.budgetMs / 4)), home: env.HOME }), null);
     if (ex !== null && ex.commands.length) {
       trace.staged = ex;
@@ -1614,14 +1625,16 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
   // A Cursor rule file's globs (0.7.9): its rules are candidates for an Edit or Write of a matching path only.
   const inScope = (r: IndexedRule) => !r.scope || action.tool === "Bash" || r.scope.some((g) => scopeMatches(g, action.file ?? ""));
   const loaded = rules;
-  const candidates = part("the prefilter", () => matchRules(loaded.enforced.filter(inScope), features, { ...DEFAULT_MATCH, max: cfg.guard.maxCandidates, ...deps.match }), null);
+  // The unjudged rules are matched apart, so that lines the gate may withhold never take a judged rule's place.
+  const match = (from: IndexedRule[]) => matchRules(from.filter(inScope), features, { ...DEFAULT_MATCH, max: cfg.guard.maxCandidates, ...deps.match });
+  const candidates = part("the prefilter", () => [...match(loaded.enforced), ...match(pending)], null);
   if (candidates === null) {
     trace.route = "error";
     return finish([]);
   }
   if (cfg.guard.reach === "wide" && !(action.tool === "Bash" && plainRead(action.command ?? ""))) {
     // Every other rule in scope is asked about in the same request, those that share a little with the call first.
-    const rest = loaded.enforced.filter((r) => inScope(r) && !candidates.some((c) => c.rule === r));
+    const rest = live.filter((r) => inScope(r) && !candidates.some((c) => c.rule === r));
     const weak = part("the prefilter", () => matchRules(rest, features, { max: rest.length, minScore: 1 }), []);
     const near = new Set(weak.map((c) => c.rule));
     const all: Candidate[] = [...weak.map((c) => ({ ...c, strong: false })), ...rest.filter((r) => !near.has(r)).map((rule) => ({ rule, score: 0, reasons: [], strong: false, terms: [] }))];
@@ -1646,9 +1659,10 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
   const answers = deps.noCache ? {} : readAnswers(root);
   // An unmatched rule is asked a shorter question, and Jev 1.16 a longer one than 1.13, so the answers are kept apart.
   const keyOf = (c: Candidate) => answerKey(c.rule, c.wide ? `${hash}+wide` : beforeJev116(cfg.jev.model) ? hash : `${hash}+116`);
+  const unjudged = (c: Candidate) => pending.includes(c.rule);
   const checks: RuleCheck[] = candidates.map((c) => {
     const hit = answers[keyOf(c)];
-    return { id: c.rule.id, text: c.rule.text, verified: c.rule.verified === true, p: hit ? hit.p : null, cached: Boolean(hit), strong: c.strong, ...(c.wide ? { wide: true } : {}), ...(c.rule.source ? { source: sourceLabel(c.rule.source) } : {}) };
+    return { id: c.rule.id, text: unjudged(c) ? UNJUDGED_TEXT : c.rule.text, verified: c.rule.verified === true, p: unjudged(c) ? null : hit ? hit.p : null, cached: Boolean(hit) && !unjudged(c), strong: c.strong, ...(c.wide ? { wide: true } : {}), ...(c.rule.source ? { source: sourceLabel(c.rule.source) } : {}) };
   });
   const ask = candidates.filter((_, i) => checks[i]!.p === null);
   if (!ask.length) {
@@ -1664,43 +1678,83 @@ export async function evaluateGuard(input: GuardInput, deps: GuardDeps = {}): Pr
     trace.route = "no-time";
     return finish(checks);
   }
-  let jev: JevCaller | null | undefined = deps.jev;
-  if (jev === undefined) jev = deps.makeJev ? await deps.makeJev(cfg, root) : null;
-  if (!jev) {
+  let client: JevCaller | null | undefined = deps.jev;
+  if (client === undefined) client = deps.makeJev ? await deps.makeJev(cfg, root) : null;
+  if (!client) {
     const e = "no TypeSafe API key (checked the plugin setting, env, .jevmem/.env, ~/.jevmem/env): no decision";
     trace.notes.push(e);
     logGuard(root, log, { ok: false, error: e });
     trace.route = "no-key";
     return finish(checks);
   }
-  const questions: Questions = {};
-  for (const c of ask) questions[breakKey(c.rule.id)] = c.wide ? wideNoul(c.rule.id) : breakNoul(c.rule.id, jev.model);
-  const state = { tool_call: payload, rules: ask.map((c) => ({ id: c.rule.id, rule: scrubSecrets(c.rule.text) })) };
+  const jev = client;
   const tj = performance.now();
-  try {
-    const budget = Math.max(100, Math.floor(cfg.guard.budgetMs - (performance.now() - t0) - 40));
+  const budget = Math.max(100, Math.floor(cfg.guard.budgetMs - (performance.now() - t0) - 40));
+  const inBudget = async <T>(run: Promise<T>): Promise<T> => {
     let timer: NodeJS.Timeout | undefined;
-    const res = await Promise.race([
-      jev.call(state, questions, { label: "guard", timeoutMs: budget }),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`timed out after ${budget} ms (guard.budgetMs)`)), budget + 25);
-      }),
-    ]).finally(() => clearTimeout(timer));
-    trace.jevMs = Math.round(performance.now() - tj);
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`timed out after ${budget} ms (guard.budgetMs)`)), budget + 25);
+    });
+    return Promise.race([run, late]).finally(() => clearTimeout(timer));
+  };
+  /** Does the call break these rules? The answers by rule id (null: no answer), cached for the next same call. */
+  const askBreaks = async (of: Candidate[]): Promise<Map<string, number | null>> => {
+    const questions: Questions = {};
+    for (const c of of) questions[breakKey(c.rule.id)] = c.wide ? wideNoul(c.rule.id) : breakNoul(c.rule.id, jev.model);
+    const state = { tool_call: payload, rules: of.map((c) => ({ id: c.rule.id, rule: scrubSecrets(c.rule.text) })) };
+    const res = await inBudget(jev.call(state, questions, { label: "guard", timeoutMs: budget }));
+    const answered = new Map<string, number | null>();
     const updates: Record<string, CacheEntry> = {};
     const ts = new Date().toISOString();
-    for (const c of ask) {
+    for (const c of of) {
       const a = (res.answers as Record<string, any>)[breakKey(c.rule.id)];
       const p = a && a.type === "noul" && typeof a.noul === "number" ? a.noul : null;
-      const i = candidates.indexOf(c);
-      checks[i] = { ...checks[i]!, p, cached: false };
+      answered.set(c.rule.id, p);
       if (p !== null) updates[keyOf(c)] = { p, ts, rule: c.rule.id, model: res.model };
     }
     if (!deps.noCache) writeAnswers(root, updates);
-    trace.route = "jev";
-  } catch (err) {
-    trace.route = "jev-failed";
-    trace.jevMs = Math.round(performance.now() - tj);
+    return answered;
+  };
+  /** The judged rules' answers. */
+  const askJudged = async () => {
+    const of = ask.filter((c) => !unjudged(c));
+    if (!of.length) return;
+    const answered = await askBreaks(of);
+    for (const c of of) {
+      const i = candidates.indexOf(c);
+      checks[i] = { ...checks[i]!, p: answered.get(c.rule.id) ?? null, cached: false };
+    }
+  };
+  /**
+   * The unjudged rules: the gate's question and the guard's, at the same time, in requests of their own, so a planted
+   * line never sits beside a judged rule. A rule the gate withholds is dropped; one it did not answer for is unchecked.
+   */
+  const askUnjudged = async () => {
+    const of = ask.filter(unjudged);
+    if (!of.length) return;
+    const lines: Memory[] = of.map((c) => ({ id: c.rule.id, kind: "constraint", text: c.rule.text }) as Memory);
+    const [gate, breaks] = await Promise.allSettled([inBudget(gateLines(jev, lines, { timeoutMs: budget, label: "gate" })), askBreaks(of)]);
+    if (gate.status === "rejected") throw gate.reason;
+    const { clean, withheld } = settleGate(root, lines, gate.value.scores, cfg.thresholds.injectionMax, gate.value.model, "guard");
+    const passed = new Set(clean.map((m) => m.id));
+    const planted = new Map(withheld.filter((w) => w.injection !== null).map((w) => [w.memory.id, w.reason]));
+    for (const c of of) {
+      const i = candidates.indexOf(c);
+      const id = c.rule.id;
+      if (passed.has(id)) checks[i] = { ...checks[i]!, text: c.rule.text, p: breaks.status === "fulfilled" ? (breaks.value.get(id) ?? null) : null, cached: false };
+      if (!planted.has(id)) continue;
+      trace.notes.push(`${id} withheld by the poisoning gate: ${planted.get(id)}`);
+      checks.splice(i, 1);
+      candidates.splice(i, 1);
+    }
+    const silent = withheld.filter((x) => x.injection === null).map((w) => w.memory.id);
+    if (silent.length) throw new Error(`no answer from the poisoning gate for ${silent.join(", ")}`);
+    if (breaks.status === "rejected" && clean.length) throw breaks.reason;
+  };
+  const failed = (await Promise.allSettled([askJudged(), askUnjudged()])).filter((r) => r.status === "rejected").map((r) => r.reason as unknown);
+  trace.jevMs = Math.round(performance.now() - tj);
+  trace.route = failed.length ? "jev-failed" : "jev";
+  for (const err of failed) {
     const e = `Jev check failed, no decision: ${err instanceof Error ? `${err.name}: ${err.message}` : String(err)}`;
     trace.notes.push(e);
     logGuard(root, log, { ok: false, error: e, latencyMs: trace.jevMs });
@@ -1798,8 +1852,7 @@ export async function runGuardHook(raw: string, opts: { viaPlugin?: boolean; env
 
 /**
  * Ask the poisoning gate about live `[constraint]` lines that are unverified and have no cached verdict, so the guard
- * can enforce them. Run after the Stop drain (daemon or inline), never from the PreToolUse hook. Returns how many
- * lines were checked.
+ * need not ask with a call. Run after the Stop drain (daemon or inline). Returns how many lines were checked.
  */
 export async function gatePendingRules(root: string, cfg: JevmemConfig, jev: JevCaller, memories: Memory[]): Promise<number> {
   const constraints = memories.filter((m) => m.kind === "constraint" && !m.supersededBy);
@@ -1835,7 +1888,7 @@ export function formatGuardTrace(t: GuardTrace): string {
     const list = files.slice(0, 8).map(stagedLabel).join(", ") + (files.length > 8 ? `, and ${files.length - 8} more` : "");
     out.push(`git        ${files.length ? `${files.length} file(s) it would stage or commit: ${list}` : "no file it would stage or commit found"} (${t.staged.ms} ms)`);
   }
-  if (t.rules && t.rules.enforced.length) {
+  if (t.rules && (t.rules.enforced.length || t.rules.pending?.length)) {
     out.push(`prefilter  ${t.candidates.length ? `${t.candidates.length} candidate rule(s)` : "no candidate: the call shares no path, filename, command word or keyword with any rule; nothing is sent to Jev"}`);
     for (const c of t.candidates) out.push(`  ${c.rule.id}  ${c.wide ? "not matched, asked about too (guard.reach wide)" : `score ${c.score}: ${c.reasons.join("; ")}`}`);
   }
