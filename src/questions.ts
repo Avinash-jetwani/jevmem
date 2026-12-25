@@ -126,6 +126,27 @@ export function buildNoReasonQuestions(): Questions {
   };
 }
 
+/**
+ * The second follow-up question (Jev 1.16 and later): asked in a small request of its own, and only when a dead end that
+ * only the reply reports would be saved although the importance question calls the turn minor. A real dead end is worth
+ * the line; a detour of the session (a wrong folder, a tool this machine lacks) is not.
+ */
+export const FAILS_AGAIN_NOUL = "the_same_try_would_fail_again";
+export function buildFailsAgainQuestions(): Questions {
+  return {
+    [FAILS_AGAIN_NOUL]: noul("Would someone who tries the same thing in this project later run into the same failure?", {
+      true: {
+        what: "The approach itself does not work for this project, for a reason that will still hold: what the project needs, how its data, library or service behaves.",
+        examples: ["I moved the invoices to the browser's own print view and took it out again: it cannot repeat the table header on each page."],
+      },
+      false: {
+        what: "A slip or a passing hiccup of this session while doing the task: a wrong folder or name, a tool missing on this machine, a timeout, a lock, a permission, a helper that gave up. The task was then done another way.",
+        examples: ["The invoice count is 212. My first command looked in the wrong directory, so I ran it again from the root."],
+      },
+    }),
+  };
+}
+
 export interface AtomicNoul {
   name: string;
   family: Family;

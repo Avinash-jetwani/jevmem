@@ -82,6 +82,8 @@ export interface PolicyInput {
   retestId?: string;
   /** With `retestId`: it failed for the reason the line already gives (the new-reason noul under NEW_REASON_MIN). */
   retestSame?: boolean;
+  /** Jev 1.16 and later: Jev says that the same try would fail again later (asked only when the save depends on it). */
+  failsAgain?: boolean;
   /** The restatement question's answer (0.7.0), and the listed live line `touches_memory_id` picked, when it picked one. */
   duplicateNoul?: number;
   duplicateId?: string;
@@ -170,9 +172,10 @@ export function evaluatePolicy(a: PolicyInput, t: Thresholds): { save: boolean; 
   const levelIdx = Math.min(IMPORTANCE_LEVELS.length - 1, Math.max(0, Math.round(a.importanceScore + (beforeJev116(a.model) ? 0 : IMPORTANCE_LIFT))));
   const importance = IMPORTANCE_LEVELS[levelIdx]!;
   // The importance question reads the user's message ("how did the captions go?"), so it says nothing about a failed
-  // approach that only the reply reports. The dead-end noul has already checked that the reply gives its reason. A reply
-  // about a dead end that is already listed adds nothing, so the importance still counts there.
-  const deadEndInReply = !beforeJev116(a.model) && a.source === "assistant_reply" && a.kindChoice === "dead-end" && (a.families["dead-end"] ?? 0) >= t.deadEndMin && (a.touchesKind !== "dead-end" || Boolean(a.retestId));
+  // approach that only the reply reports. The dead-end noul has already checked that the reply gives its reason, and the
+  // follow-up question (FAILS_AGAIN_NOUL) that the same try would fail again, so a detour of the session stays minor. A
+  // reply about a dead end that is already listed adds nothing, so the importance still counts there.
+  const deadEndInReply = !beforeJev116(a.model) && a.failsAgain === true && a.source === "assistant_reply" && a.kindChoice === "dead-end" && (a.families["dead-end"] ?? 0) >= t.deadEndMin && (a.touchesKind !== "dead-end" || Boolean(a.retestId));
   const content = Math.max(...KIND_FAMILIES.map((k) => a.families[k]));
   // A message that reverses a listed memory is memory-worthy by definition, even when it is too terse for the kind
   // nouls ("Money columns become Decimal."). Without this the old line stayed live while the reversal was skipped.

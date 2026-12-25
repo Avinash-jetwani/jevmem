@@ -1,7 +1,7 @@
 import type { JevCaller } from "./jev.js";
 import { beforeJev116 } from "./model.js";
 import { combine, defaultWeights, evaluatePolicy, mergeWeights, resolveKind, supersedeTarget, type PolicyInput, type Weights } from "./combine.js";
-import { ALWAYS_NOUL, ATOMIC_NOULS, atomicNoulsFor, buildDecideQuestions, buildReplyQuestions, REPLY_CAUSE_NOUL, buildNoReasonQuestions, NO_REASON_CHOICE, buildTier1Questions, DUP_NOUL, NEW_REASON_NOUL, REPLY_NOUL, RETEST_CHOICE, RETEST_NOUL, TIER1_INJECTION_NOULS, TIER1_KIND_NOULS, tier1Families, tier1NoulsFor, WORKS_NOW_CHOICE, WORKS_NOW_NOUL, type Family } from "./questions.js";
+import { ALWAYS_NOUL, ATOMIC_NOULS, atomicNoulsFor, buildDecideQuestions, buildReplyQuestions, REPLY_CAUSE_NOUL, buildNoReasonQuestions, NO_REASON_CHOICE, buildFailsAgainQuestions, FAILS_AGAIN_NOUL, buildTier1Questions, DUP_NOUL, NEW_REASON_NOUL, REPLY_NOUL, RETEST_CHOICE, RETEST_NOUL, TIER1_INJECTION_NOULS, TIER1_KIND_NOULS, tier1Families, tier1NoulsFor, WORKS_NOW_CHOICE, WORKS_NOW_NOUL, type Family } from "./questions.js";
 import { scrubSecrets } from "./scrub.js";
 import { mergeTurn } from "./transcript.js";
 import { DEFAULT_CONFIG, type BorderlineRule, type Importance, type Kind, type Memory, type Thresholds, type TiersConfig } from "./types.js";
@@ -211,6 +211,11 @@ export const REPLY_MIN = 0.4;
 export const REPLY_MIN_BEFORE_116 = 0.5;
 /** The noul at or above which a reply that names the cause of a problem is read (Jev 1.16 and later). */
 export const REPLY_CAUSE_MIN = 0.7;
+/**
+ * The noul at or above which a dead end that only the reply reports is saved although the turn reads as minor (Jev 1.16
+ * and later). On eval/reply-detours-dev.jsonl the detours that got this far had at most 0.54, the dead ends 0.81 or more.
+ */
+export const FAILS_AGAIN_MIN = 0.7;
 /** A shorter reply ("Done.", "Noted, I'll do that.") names no cause and reports no attempt, so nothing is asked about it. */
 export const REPLY_ASK_CHARS = 80;
 
@@ -513,7 +518,19 @@ async function decideOnce(jev: JevCaller, input: DecideInput, opts: DecideOption
     followUp = { inputTokens: asked.usage.input_tokens, outputTokens: asked.usage.output_tokens };
   }
   const { kind, note } = resolveKind(final.kind, final.kindProbabilities, final.families, supersedeTarget(policyIn, t) !== null, t, Boolean(worksNowId), noReason);
-  const policy = evaluatePolicy({ ...policyIn, kindChoice: kind }, t);
+  let policy = evaluatePolicy({ ...policyIn, kindChoice: kind }, t);
+  // A dead end that only the reply reports, held back by nothing but its importance: is it one the project would meet again?
+  let again = "";
+  if (!policy.save && state.assistant_reply !== undefined) {
+    const saved = evaluatePolicy({ ...policyIn, kindChoice: kind, failsAgain: true }, t);
+    if (saved.save) {
+      const asked = await jev.call({ user_message: state.user_message, assistant_reply: state.assistant_reply }, buildFailsAgainQuestions(), { label: "decide", tier: 1, timeoutMs: opts.timeoutMs });
+      const p = (asked.answers as any)[FAILS_AGAIN_NOUL]?.noul ?? 0;
+      if (p >= FAILS_AGAIN_MIN) policy = saved;
+      again = ` (would fail again: ${p.toFixed(2)})`;
+      followUp = { inputTokens: followUp.inputTokens + asked.usage.input_tokens, outputTokens: followUp.outputTokens + asked.usage.output_tokens };
+    }
+  }
   const usage = { inputTokens: (tier1?.usage.inputTokens ?? 0) + (tier2?.usage.inputTokens ?? 0) + followUp.inputTokens, outputTokens: (tier1?.usage.outputTokens ?? 0) + (tier2?.usage.outputTokens ?? 0) + followUp.outputTokens };
   return {
     save: policy.save,
@@ -534,7 +551,7 @@ async function decideOnce(jev: JevCaller, input: DecideInput, opts: DecideOption
     content: policy.content,
     kindProbabilities: final.kindProbabilities,
     confidence: final.kindConfidence,
-    reason: `${policy.reason}${note} [tier ${final.tier}${tier2 && tier1 ? ", escalated" : ""}]`,
+    reason: `${policy.reason}${note}${again} [tier ${final.tier}${tier2 && tier1 ? ", escalated" : ""}]`,
     usage,
     cacheHit: Boolean(tier1?.cacheHit || tier2?.cacheHit) && !(tier1 && !tier1.cacheHit) && !(tier2 && !tier2.cacheHit),
     thresholds: t,

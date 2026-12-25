@@ -1,11 +1,11 @@
 /**
  * Jev 1.16 and later (docs/how-it-works.md): the reply is also read when it names the cause of a problem the user only
  * reported, a turn called a dead end without a reason is asked about once more before it is thrown away, and a dead end
- * that only the reply reports does not need an important user message. Up to Jev 1.13 nothing changes. Jev is mocked.
+ * that only the reply reports does not need an important user message when the same try would fail again. Up to Jev 1.13 nothing changes. Jev is mocked.
  */
 import { describe, expect, it } from "vitest";
-import { decide, REPLY_ASK_CHARS, REPLY_CAUSE_MIN } from "../src/decide.js";
-import { NO_REASON_CHOICE, REPLY_CAUSE_NOUL, REPLY_NOUL } from "../src/questions.js";
+import { decide, FAILS_AGAIN_MIN, REPLY_ASK_CHARS, REPLY_CAUSE_MIN } from "../src/decide.js";
+import { FAILS_AGAIN_NOUL, NO_REASON_CHOICE, REPLY_CAUSE_NOUL, REPLY_NOUL } from "../src/questions.js";
 import { mockJev, SAVE_DECISION, T1_QUIET, type AnswerOverrides } from "./helpers.js";
 
 const BUG: AnswerOverrides = { ...T1_QUIET, contains_bug_finding: 0.97, kind: "bug", importance: 3, content_source: "assistant_reply", assistant_reply_is_meta: 0.02 };
@@ -78,9 +78,29 @@ describe("a dead end without a reason", () => {
 describe("a dead end that only the reply reports", () => {
   const REPLY: AnswerOverrides = { ...T1_QUIET, contains_dead_end: 0.95, tried_an_approach_that_failed_or_was_dropped: 0.95, kind: "dead-end", importance: 0, content_source: "assistant_reply", assistant_reply_is_meta: 0.02 };
   const input = { userMessage: "How did the captions go?", assistantReply: "I tried the hosted captions and dropped them: they drift by two seconds after ten minutes.", existingMemories: [] };
+  const again = (p: number, more: AnswerOverrides = {}): AnswerOverrides => ({ ...REPLY, ...more, [FAILS_AGAIN_NOUL]: p });
+  const asked = (jev: ReturnType<typeof mockJev>) => jev.calls.filter((c) => FAILS_AGAIN_NOUL in c.questions).length;
+
   it("is saved although the user's question is not important, on Jev 1.16 only", async () => {
-    expect((await decide(mockJev(() => REPLY), input)).save).toBe(true);
-    expect((await decide(mockJev(() => REPLY, "jev-1.13.0"), input)).save).toBe(false);
-    expect((await decide(mockJev(() => ({ ...REPLY, content_source: "user_message" })), input)).save).toBe(false);
+    expect((await decide(mockJev(() => again(FAILS_AGAIN_MIN)), input)).save).toBe(true);
+    const old = mockJev(() => again(0.99), "jev-1.13.0");
+    expect([(await decide(old, input)).save, asked(old)]).toEqual([false, 0]);
+    expect((await decide(mockJev(() => again(0.99, { content_source: "user_message" })), input)).save).toBe(false);
+  });
+
+  it("is skipped when it was a detour of the session: the same try would not fail again", async () => {
+    const jev = mockJev(() => again(FAILS_AGAIN_MIN - 0.01));
+    const d = await decide(jev, { userMessage: "How many invoices are open?", assistantReply: "There are 212. My first command ran in the wrong folder, so I repeated it from the root.", existingMemories: [] });
+    expect([d.save, asked(jev)]).toEqual([false, 1]);
+    // The question gets the user's message and the reply, nothing else.
+    expect(Object.keys(jev.calls.find((c) => FAILS_AGAIN_NOUL in c.questions)!.state as object).sort()).toEqual(["assistant_reply", "user_message"]);
+  });
+
+  it("is asked about only when the save depends on it", async () => {
+    for (const more of [{ importance: 3 }, { contains_dead_end: 0.05, tried_an_approach_that_failed_or_was_dropped: 0.05 }, { kind: "none" }] as AnswerOverrides[]) {
+      const jev = mockJev(() => again(0.01, more));
+      await decide(jev, input);
+      expect([more, asked(jev)]).toEqual([more, 0]);
+    }
   });
 });
