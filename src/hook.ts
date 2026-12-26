@@ -256,7 +256,7 @@ async function runHookInner(event: string, input: HookInput, store: MemoryStore,
       if (prompt && memories.length === 0) writeLocalJson(store.root, LAST_RECALL_FILE, { ts: new Date().toISOString(), session_id: input.session_id ?? null, prompt_hash: hashOf(prompt), path: "none", served: [], withheld: [], gated: 0, deferred: 0, ms: 0, lines: 0 });
       if (!prompt || memories.length === 0) return { event, action: "noop", detail: "no prompt or no memories" };
       // Unverified lines (not written here by jevmem) go through the poisoning gate in the same Jev call. When the call
-      // fails or runs past its budget, the prompt gets the lines sharing the most words with it instead (src/recall.ts).
+      // fails or runs past its budget, the prompt gets the lines sharing its rarest words instead (src/recall.ts).
       const t0 = performance.now();
       // 0.7.2: the always-on lines still awaiting a gate verdict are gated in this call ahead of the others, so that a
       // rule from a pull request gets its verdict on the first prompt after it lands (the fallback below then serves it).

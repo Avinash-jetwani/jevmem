@@ -129,7 +129,7 @@ describe("jevmem stats and doctor show the failures the hooks logged", () => {
     // The SDK's own timeout (at the budget) usually fires before the guard's timer (25 ms later); either counts.
     expect(block.slice(4, 6).some((l) => /APITimeoutError: Request timed out|timed out after \d+ ms \(guard\.budgetMs\)/.test(l))).toBe(true);
     expect(block.slice(4, 6).some((l) => /APIConnectionError|fetch failed|ECONNREFUSED/.test(l))).toBe(true);
-    expect(block[6]).toBe("  recalls by word match, Jev failed or ran late, so the prompt got the lines sharing the most words with it:");
+    expect(block[6]).toBe("  recalls by word match, Jev failed or ran late, so the prompt got the lines sharing its rarest words:");
     expect(block[7]).toMatch(/^ {4}1× InternalServerError: 500/);
     expect(stats).toContain("recall: 1 prompt(s): 0 served by Jev, 1 by word match because Jev failed or ran past jev.recallTimeoutMs; 1 got no line");
     // doctor: the same, under its own label.

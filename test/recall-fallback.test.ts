@@ -1,6 +1,6 @@
 /**
  * A slow or failed Jev call must not mean no memory (v0.6 part 3b). When the prompt hook's Jev call fails or runs past
- * `jev.recallTimeoutMs`, the prompt gets the lines sharing the most words with it (0.5.9's word count), with the same
+ * `jev.recallTimeoutMs`, the prompt gets the lines sharing its rarest words, with the same
  * cap, never a superseded line and never a line the poisoning gate withholds or has not checked; which path served each
  * prompt is logged, and `jevmem stats` counts it. The failing Jev here is a mock that throws (simulated failures).
  */
@@ -26,16 +26,34 @@ const timesOut = () =>
   });
 
 describe("wordMatch", () => {
-  it("picks lines sharing at least two words with the prompt, most shared first, newest first on a tie, at most topK", () => {
-    const lines = [mem("a", "Deploys to staging run from the release branch"), mem("b", "Staging deploys need the release checklist signed"), mem("c", "The staging database is reset every night"), mem("d", "Use pnpm for scripts")];
+  it("picks lines sharing at least two topic words with the prompt, the best first, the newer first on a tie, at most topK", () => {
+    const lines = [mem("a", "Deploys to staging run from the release branch"), mem("b", "Staging deploys need the release checklist signed on the branch"), mem("c", "The staging database is reset every night"), mem("d", "Use pnpm for scripts")];
     const r = wordMatch("How do staging deploys from the release branch work?", lines, { topK: 5 });
     expect(r.map((x) => [x.memory.id, x.sharedWords])).toEqual([
+      ["b", 4],
       ["a", 4],
-      ["b", 3],
     ]);
-    expect(wordMatch("staging deploys", lines, { topK: 1 }).map((x) => x.memory.id)).toEqual(["b"]); // a tie at 2: the newer line
+    expect(wordMatch("staging deploys", lines, { topK: 1 }).map((x) => x.memory.id)).toEqual(["b"]);
     expect(wordMatch("Tell me about staging", lines, { topK: 5 })).toEqual([]); // one shared word is not enough
     expect(WORD_MATCH_MIN).toBe(2);
+  });
+
+  it("counts a shared word by how few lines hold it, so words most lines hold do not bring a line in", () => {
+    const common = Array.from({ length: 40 }, (_, i) => mem(`c${i}`, `Booking service rule ${i} about the ${"abcdefghijklmnopqrstuvwxyz"[i % 26]}${i} screen`));
+    const lines = [...common, mem("refund", "Refunds in the booking service go out through Stripe within five days")];
+    expect(wordMatch("What does the booking service do on this screen?", lines, { topK: 5 })).toEqual([]);
+    expect(wordMatch("Do refunds in the booking service go through Stripe?", lines, { topK: 5 }).map((x) => x.memory.id)).toEqual(["refund"]);
+  });
+
+  it("leaves out lines far behind the best one", () => {
+    const lines = [mem("best", "Invoices are numbered per country and year by the ledger job"), mem("far", "The country list and the year picker share one component")];
+    expect(wordMatch("How does the ledger job number invoices per country and year?", lines, { topK: 5 }).map((x) => x.memory.id)).toEqual(["best"]);
+  });
+
+  it("reads a word's endings as one word, and skips the words any prompt has", () => {
+    const lines = [mem("a", "Migration files are squashed before a release"), mem("b", "How new pages get added: one folder each")];
+    expect(wordMatch("Squash the migrations", lines, { topK: 5 }).map((x) => x.memory.id)).toEqual(["a"]);
+    expect(wordMatch("How do I get one new thing here?", lines, { topK: 5 })).toEqual([]);
   });
 
   it("is marked as a word match in the injected context", () => {

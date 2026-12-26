@@ -117,7 +117,7 @@ export interface JevmemConfig {
     timeoutMs: number;
     /**
      * The prompt hook's budget for its Jev call (v0.6 part 3b; `timeoutMs` until then). When the call fails or runs past
-     * it, the prompt gets the lines that share the most words with it instead (src/recall.ts), so it never waits longer
+     * it, the prompt gets the lines that share its rarest words instead (src/recall.ts), so it never waits longer
      * and never goes without memory because of Jev.
      */
     recallTimeoutMs: number;
