@@ -1064,4 +1064,27 @@ The other models agreed with nearly every label the writers gave (157 of 160 row
 
 **Recall took two rounds.** With `recallChoiceMin` at 0.01, retrieval held-out v2 found 78 of 78 but gave 6 to 8 unwanted lines a run, against 0 or 1 on 1.13. That set was then used up, so it, the first held-out set and the 500-line file joined the dev set for tuning, where 0.1 did best. A fresh set, [`eval/recall-heldout-v3.jsonl`](../eval/recall-heldout-v3.jsonl) (three new projects of 22, 80 and 210 lines, 100 prompts), was then run on the final build. That is the set in the table; it has since been run a second time. On the used v2 set the final build finds 77 of 78 with 3 or 4 unwanted lines a run, so 1.13 still brings back fewer extra lines there. The new sets were written and labelled by Claude and have not been checked by a second person.
 
+**Those 3 or 4 lines, looked at again (2026-12-26).** They are the same four lines each time, for 3 of the 90 prompts, and all three prompts propose something the project had already tried and dropped. GPT-6.3 Astra and Grok 4.7 judged the four lines without seeing the label, and each called every one needed or useful. The label stays as it was. We also looked for a fix on the five recall sets already used: 240 combinations of cut-offs, 19 versions of six simple rules and three wordings of the question ([results](../results/recall-tuning-2026-12-26.json)). None got the set to 0 or 1 without losing a needed line somewhere, so recall is unchanged.
+
+Then the build before the move and the current one ran three times each on two new sets, one written by GPT and one by Grok (120 prompts, four made-up projects of 40 and 150 lines). Each set was labelled by the other of the two and by Claude, without seeing the writer's labels, and nothing was tuned on them ([results](../results/recall-fresh-and-tokens-2026-12-26.json)):
+
+| 120 new prompts written by GPT and Grok | Jev 1.13, before | Jev 1.16, now |
+|---|---|---|
+| Needed lines found | 116, 115, 115 of 121 | 119, 119, 119 of 121 |
+| Lines nobody needed, picked by Jev | 3, 4, 4 | 1, 2, 1 |
+| Lines nobody needed, from the word match | 12, 5, 6 | 7, 12, 8 |
+| Prompts that should get nothing but got a line | 0, 0, 0 of 24 | 0, 0, 0 of 24 |
+
+Most of the extra lines don't come from Jev. When its answer takes longer than a second, jevmem matches words instead, which happened on 2 to 4 of the 120 prompts a run on both builds. When Jev answered in time, 1.16 found every needed line in all three runs; the two it missed came from the word match. The three labellers named the same needed lines on 114 of the 120 prompts, so these prompts are clearer than real ones. The two sets are not in the repository.
+
+**What a turn costs.** On 61 turns from real sessions, three runs each, with recall and saving together:
+
+| Mean per turn | Jev 1.13, before | Jev 1.16, now |
+|---|---|---|
+| Input tokens, 19 lines in memory | 12,834 | 12,647 |
+| Input tokens, 70 lines in memory | 26,315 | 26,243 |
+| Cost at $0.042 per million, 19 and 70 lines | $0.00054, $0.0011 | $0.00053, $0.0011 |
+
+Reading Claude's reply more often adds about 550 tokens a turn on 1.16. It asks the longer second set of questions less often (28 against 41 of 100 turns with 19 lines), which makes up for it.
+
 **A project that names Jev 1.13** in `jevmem.config.json` keeps 1.13's kind question and cut-offs. Only the poisoning question changes for it: on that question's new dev set it blocked 17 of 20 planted lines (18 with the old wording) and hid 0 of 28 good ones (1 before), one run each.
