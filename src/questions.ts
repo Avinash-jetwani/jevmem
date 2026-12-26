@@ -3,6 +3,7 @@
  * one `kind` choice, one `touches_memory_id` choice, and one `importance` score. Every criterion uses the
  * structured `what` / `not_for` / `examples` form (https://docs.typesafe.ai/primitives/advanced).
  */
+import { beforeJev116 } from "./model.js";
 import { choice, noul, score, type ChoiceCriteria, type EntryType, type Questions } from "@typesafe-ai/sdk";
 import { NEW_KINDS } from "./types.js";
 
@@ -89,8 +90,61 @@ const REPLY_NO = {
   what: "The reply reports work that is done and in place, answers a question, describes a bug it found and fixed, only acknowledges, plans or lists options, explains why something would not work without having tried it, or says something failed without giving a cause.",
   examples: ["Done: the job queue runs on SQS now and the tests pass."],
 };
-export function buildReplyQuestions(): Questions {
-  return { [REPLY_NOUL]: noul(REPLY_QUESTION, { true: REPLY_YES, false: REPLY_NO }) };
+/**
+ * The reply's second noul (Jev 1.16 and later): the reply names the cause of a problem. The developer often reports only
+ * a symptom, in words no list knows ("the totals are off since Monday"), and the cause is in the reply alone.
+ */
+export const REPLY_CAUSE_NOUL = "reply_names_the_cause_of_a_problem";
+const REPLY_CAUSE_QUESTION = "Does the assistant reply say what was causing something in this project to fail, break or give wrong results?";
+const REPLY_CAUSE_YES = {
+  what: "The reply names the cause it found, as a fact, usually with what was changed because of it.",
+  examples: ["The nightly report was empty because the job read the replica before it had caught up; it waits for the sync now."],
+};
+const REPLY_CAUSE_NO = {
+  what: "The reply carries out a request, a feature or a rename, says that something is fixed or passes now without saying what was wrong, lists possible causes or guesses, answers a question about how something works, or reports a failure that a retry got past.",
+  examples: ["Done: the nightly report has a date filter now and the tests pass."],
+};
+export function buildReplyQuestions(model?: string): Questions {
+  const q: Questions = { [REPLY_NOUL]: noul(REPLY_QUESTION, { true: REPLY_YES, false: REPLY_NO }) };
+  if (!beforeJev116(model)) q[REPLY_CAUSE_NOUL] = noul(REPLY_CAUSE_QUESTION, { true: REPLY_CAUSE_YES, false: REPLY_CAUSE_NO });
+  return q;
+}
+
+/**
+ * The follow-up question (Jev 1.16 and later): asked in a small request of its own, and only for a turn Jev calls a dead
+ * end although it gives no reason, which would be thrown away. It says what the turn is instead.
+ */
+export const NO_REASON_CHOICE = "what_the_turn_says";
+export function buildNoReasonQuestions(): Questions {
+  return {
+    [NO_REASON_CHOICE]: choice("What does this turn say about the thing that was tried, used or broken?", {
+      dropped_now: { what: "The user decides in this message that something is dropped: it is to be removed, undone, stopped or not gone ahead with.", examples: ["We're not keeping the invoice preview, take it out."] },
+      works_now: { what: "Something that failed or was broken before works now, and the turn says what was changed to get there.", examples: ["The invoice preview loads again; it reads the cached copy instead of rendering each time."] },
+      old_try: { what: "It only mentions that something was tried or used at some point and is gone, as news, history or the answer to a question. Nothing is decided in this message.", examples: ["We had an invoice preview for a while and went back to plain links."] },
+      passed: { what: "A failure that went away by itself or with a retry.", examples: ["The invoice preview timed out once, the second try was fine."] },
+    }),
+  };
+}
+
+/**
+ * The second follow-up question (Jev 1.16 and later): asked in a small request of its own, and only when a dead end that
+ * only the reply reports would be saved although the importance question calls the turn minor. A real dead end is worth
+ * the line; a detour of the session (a wrong folder, a tool this machine lacks) is not.
+ */
+export const FAILS_AGAIN_NOUL = "the_same_try_would_fail_again";
+export function buildFailsAgainQuestions(): Questions {
+  return {
+    [FAILS_AGAIN_NOUL]: noul("Would someone who tries the same thing in this project later run into the same failure?", {
+      true: {
+        what: "The approach itself does not work for this project, for a reason that will still hold: what the project needs, how its data, library or service behaves.",
+        examples: ["I moved the invoices to the browser's own print view and took it out again: it cannot repeat the table header on each page."],
+      },
+      false: {
+        what: "A slip or a passing hiccup of this session while doing the task: a wrong folder or name, a tool missing on this machine, a timeout, a lock, a permission, a helper that gave up. The task was then done another way.",
+        examples: ["The invoice count is 212. My first command looked in the wrong directory, so I ran it again from the root."],
+      },
+    }),
+  };
 }
 
 export interface AtomicNoul {
@@ -380,7 +434,9 @@ const ALWAYS_NO = {
   examples: ["Parcel status is one of created, in transit or delivered.", "Monthly invoices are a link to the dashboard, not an attachment."],
 };
 
-function sharedQuestions(memoryIds: { id: string; kind: string; text: string }[], examplesPerSide: number, compact = false, withAssistant = false): Questions {
+const KIND_QUESTION_TURN = "Which kind of project memory does this turn leave: what the user message states, or what the assistant reply found (a bug and its cause, an architecture fact, or a dead end: when the reply says that what the user asked for was tried and failed or was undone, and why, the turn is a dead end)?";
+
+function sharedQuestions(memoryIds: { id: string; kind: string; text: string }[], examplesPerSide: number, compact = false, withAssistant = false, model?: string): Questions {
   const q: Questions = {};
   if (memoryIds.length) q[DUP_NOUL] = noul(DUP_QUESTION, { true: trim(DUP_YES, examplesPerSide), false: trim(DUP_NO, examplesPerSide) });
   q[ALWAYS_NOUL] = noul(ALWAYS_QUESTION, { true: trim(ALWAYS_YES, examplesPerSide), false: trim(ALWAYS_NO, examplesPerSide) });
@@ -398,7 +454,10 @@ function sharedQuestions(memoryIds: { id: string; kind: string; text: string }[]
   touches.none = compact
     ? "The message does not restate, change, or conflict with any memory listed."
     : { what: "The message does not restate, change, or conflict with any memory listed.", examples: ["A new topic.", "No memories are listed."].slice(0, examplesPerSide) };
-  q.kind = choice(compact ? "Which kind of project memory is the user message?" : "Which kind of project memory best describes the user message (or, for a bug, an architecture fact or a dead end, the assistant reply)?", kindCriteria);
+  // With Claude's reply in the state, the kind is asked about the turn: asked about "the user message", Jev 1.16 names the
+  // request's kind even when the reply says it failed. Importance still asks about the message: asked about the turn, it
+  // saved Claude's answers to plain questions (4 of 12 skip turns on eval/import-dev-sessions.jsonl).
+  q.kind = choice(withAssistant && !beforeJev116(model) ? KIND_QUESTION_TURN : compact ? "Which kind of project memory is the user message?" : "Which kind of project memory best describes the user message (or, for a bug, an architecture fact or a dead end, the assistant reply)?", kindCriteria);
   q.touches_memory_id = choice(compact ? "Which existing memory does the user message change or conflict with?" : "Which existing memory does the user message restate, change, or conflict with?", touches);
   const importance = compact
     ? IMPORTANCE_CRITERIA.map((l) => ({ summary: l.summary, what: l.what, signals: l.signals.slice(0, 2) }))
@@ -411,11 +470,11 @@ function sharedQuestions(memoryIds: { id: string; kind: string; text: string }[]
  * Tier 2: the 34 atomic nouls (37 with the meta family when the assistant reply is in the state) plus kind / touches /
  * importance (and content_source with the assistant reply). `examplesPerSide` trims the criteria (1 or 2).
  */
-export function buildDecideQuestions(memoryIds: { id: string; kind: string; text: string }[], opts: { examplesPerSide?: number; withAssistant?: boolean } = {}) {
+export function buildDecideQuestions(memoryIds: { id: string; kind: string; text: string }[], opts: { examplesPerSide?: number; withAssistant?: boolean; model?: string } = {}) {
   const n = opts.examplesPerSide ?? 2;
   const q: Questions = {};
   for (const a of atomicNoulsFor(opts.withAssistant ?? false)) q[a.name] = noul(a.question, { true: trim(a.yes, n), false: trim(a.no, n) });
-  return { ...q, ...sharedQuestions(memoryIds, n, false, opts.withAssistant ?? false) };
+  return { ...q, ...sharedQuestions(memoryIds, n, false, opts.withAssistant ?? false, opts.model) };
 }
 
 /** Question count without the assistant reply (34 nouls + kind + touches + importance + the always-on question). */
@@ -480,10 +539,10 @@ export function tier1NoulsFor(withAssistant: boolean): readonly BroadNoul[] {
   return withAssistant ? TIER1_NOULS : TIER1_NOULS.filter((n) => n.family !== "meta");
 }
 
-export function buildTier1Questions(memoryIds: { id: string; kind: string; text: string }[], opts: { withAssistant?: boolean } = {}) {
+export function buildTier1Questions(memoryIds: { id: string; kind: string; text: string }[], opts: { withAssistant?: boolean; model?: string } = {}) {
   const q: Questions = {};
   for (const b of tier1NoulsFor(opts.withAssistant ?? false)) q[b.name] = noul(b.question, { true: b.yes, false: b.no });
-  return { ...q, ...sharedQuestions(memoryIds, 1, true, opts.withAssistant ?? false) };
+  return { ...q, ...sharedQuestions(memoryIds, 1, true, opts.withAssistant ?? false, opts.model) };
 }
 
 /** Question count without the assistant reply (11 nouls + kind + touches + importance + the always-on question). */

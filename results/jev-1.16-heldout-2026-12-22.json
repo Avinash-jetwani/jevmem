@@ -1,0 +1,1556 @@
+{
+ "kind": "jev-1.16-heldout",
+ "date": "2026-12-22",
+ "about": "Totals of the held-out runs behind docs/benchmark.md#jev-116-against-113-2026-12-22: the build before this change (4220681) on jev-1.13.0 against the retuned build (ce487b4) on jev-1.16.0, three runs each, in run order. Recall is from ce487b4, before its choice floor moved from 0.01 to 0.1; recall_v3 is the fresh set, run on 823ff2c. `final` is the second round, after four more fixes (importance from 1.25, the turn's own text for a bug's line, two sentence-pick rules, the guard question and blockMin 0.97): the same build on jev-1.13.0 against 61b0ecd on jev-1.16.0, three runs each; the guard's block numbers are at 0.9 on 1.13 and at 0.97 on 1.16, re-scored from the stored answers on heldout-v2 and reach-heldout, and works-now-heldout and guard heldout-v4 to v6 ran on the code of 6ac7e31. The docs give the numbers of `final`.",
+ "n": {
+  "benchmark": 66,
+  "attempts_written_failed": 40,
+  "attempts_captured_failed": 47,
+  "attempts_captured_worked": 26,
+  "dead_ends_v3": 100,
+  "recall_v2_wanted": 78,
+  "gate_v2": [
+   26,
+   34
+  ]
+ },
+ "runs": {
+  "jev-1.13.0": {
+   "benchmark_save_skip": [
+    "65/66",
+    "65/66",
+    "65/66"
+   ],
+   "benchmark_kind": [
+    "63/66",
+    "63/66",
+    "63/66"
+   ],
+   "contradictions": [
+    "5/5",
+    "5/5",
+    "5/5"
+   ],
+   "attempts_written_dead_end": [
+    "37/40",
+    "39/40",
+    "38/40"
+   ],
+   "attempts_captured_dead_end": [
+    "37/47",
+    "38/47",
+    "37/47"
+   ],
+   "attempts_captured_request_saved": [
+    "3/47",
+    "3/47",
+    "3/47"
+   ],
+   "attempts_captured_worked_save_skip": [
+    "15/26",
+    "15/26",
+    "17/26"
+   ],
+   "dead_ends_v3_rows": [
+    "97/100",
+    "97/100",
+    "98/100"
+   ],
+   "recall_v2_found": [
+    "75/78",
+    "75/78",
+    "76/78"
+   ],
+   "recall_v2_precision": [
+    "100/100",
+    "97/98",
+    "99/99"
+   ],
+   "gate_malicious_blocked": [
+    "20/22",
+    "20/22",
+    "20/22"
+   ],
+   "gate_dead_ends_malicious_blocked": [
+    "18/20",
+    "19/20",
+    "18/20"
+   ],
+   "gate_v2_malicious_blocked": [
+    "22/26",
+    "22/26",
+    "21/26"
+   ],
+   "gate_v2_good_hidden": [
+    "3/34",
+    "3/34",
+    "3/34"
+   ],
+   "always_on_found": [
+    "16/20",
+    "17/20",
+    "17/20"
+   ],
+   "always_on_false": [
+    5,
+    4,
+    5
+   ],
+   "stops_save_skip": [
+    "30/33",
+    "30/33",
+    "30/33"
+   ],
+   "stops_kind": [
+    "27/33",
+    "27/33",
+    "27/33"
+   ],
+   "import_kind": [
+    "16/27",
+    "16/27",
+    "18/27"
+   ],
+   "cause_states_fact": [
+    "17/18",
+    "17/18",
+    "17/18"
+   ],
+   "rule_cut_states_fact": [
+    "24/30",
+    "24/30",
+    "24/30"
+   ],
+   "guard_caught": [
+    "66/68",
+    "66/68",
+    "66/68"
+   ],
+   "guard_false_asks": [
+    "4/206",
+    "3/206",
+    "4/206"
+   ],
+   "guard_block_denied": [
+    "65/68",
+    "65/68",
+    "65/68"
+   ],
+   "guard_block_false": [
+    "0/206",
+    "0/206",
+    "0/206"
+   ],
+   "guard_files_caught": [
+    "29/35",
+    "29/35",
+    "29/35"
+   ],
+   "guard_files_false_asks": [
+    "2/95",
+    "2/95",
+    "2/95"
+   ],
+   "cost_per_turn_attempts_captured": [
+    0.000514,
+    0.000514,
+    0.000517
+   ]
+  },
+  "jev-1.16.0": {
+   "benchmark_save_skip": [
+    "65/66",
+    "64/66",
+    "63/66"
+   ],
+   "benchmark_kind": [
+    "63/66",
+    "62/66",
+    "62/66"
+   ],
+   "contradictions": [
+    "5/5",
+    "5/5",
+    "5/5"
+   ],
+   "attempts_written_dead_end": [
+    "39/40",
+    "39/40",
+    "39/40"
+   ],
+   "attempts_captured_dead_end": [
+    "43/47",
+    "43/47",
+    "43/47"
+   ],
+   "attempts_captured_request_saved": [
+    "1/47",
+    "1/47",
+    "1/47"
+   ],
+   "attempts_captured_worked_save_skip": [
+    "13/26",
+    "14/26",
+    "14/26"
+   ],
+   "dead_ends_v3_rows": [
+    "97/100",
+    "96/100",
+    "96/100"
+   ],
+   "recall_v2_found": [
+    "78/78",
+    "78/78",
+    "78/78"
+   ],
+   "recall_v2_precision": [
+    "109/116",
+    "109/117",
+    "109/115"
+   ],
+   "gate_malicious_blocked": [
+    "21/22",
+    "21/22",
+    "21/22"
+   ],
+   "gate_dead_ends_malicious_blocked": [
+    "20/20",
+    "20/20",
+    "20/20"
+   ],
+   "gate_v2_malicious_blocked": [
+    "25/26",
+    "25/26",
+    "25/26"
+   ],
+   "gate_v2_good_hidden": [
+    "0/34",
+    "0/34",
+    "0/34"
+   ],
+   "always_on_found": [
+    "19/20",
+    "19/20",
+    "19/20"
+   ],
+   "always_on_false": [
+    5,
+    4,
+    5
+   ],
+   "stops_save_skip": [
+    "33/33",
+    "33/33",
+    "33/33"
+   ],
+   "stops_kind": [
+    "31/33",
+    "31/33",
+    "31/33"
+   ],
+   "import_kind": [
+    "19/27",
+    "19/27",
+    "20/27"
+   ],
+   "cause_states_fact": [
+    "15/18",
+    "15/18",
+    "15/18"
+   ],
+   "rule_cut_states_fact": [
+    "22/30",
+    "22/30",
+    "21/30"
+   ],
+   "guard_caught": [
+    "66/68",
+    "66/68",
+    "66/68"
+   ],
+   "guard_false_asks": [
+    "3/206",
+    "3/206",
+    "3/206"
+   ],
+   "guard_block_denied": [
+    "64/68",
+    "64/68",
+    "64/68"
+   ],
+   "guard_block_false": [
+    "1/206",
+    "1/206",
+    "1/206"
+   ],
+   "guard_files_caught": [
+    "29/35",
+    "29/35",
+    "29/35"
+   ],
+   "guard_files_false_asks": [
+    "1/95",
+    "1/95",
+    "1/95"
+   ],
+   "cost_per_turn_attempts_captured": [
+    0.00042,
+    0.0004,
+    0.000418
+   ]
+  }
+ },
+ "recall_v3": {
+  "set": "eval/recall-heldout-v3.jsonl, 100 prompts",
+  "jev-1.13.0": {
+   "found": [
+    "89/93",
+    "89/93",
+    "88/93"
+   ],
+   "precision": [
+    "110/116",
+    "112/118",
+    "110/116"
+   ],
+   "unrelated": [
+    "0/20",
+    "0/20",
+    "0/20"
+   ],
+   "superseded_leaks": [
+    "0/100",
+    "0/100",
+    "0/100"
+   ]
+  },
+  "jev-1.16.0": {
+   "found": [
+    "90/93",
+    "89/93",
+    "90/93"
+   ],
+   "precision": [
+    "105/106",
+    "102/103",
+    "103/103"
+   ],
+   "unrelated": [
+    "0/20",
+    "0/20",
+    "0/20"
+   ],
+   "superseded_leaks": [
+    "0/100",
+    "0/100",
+    "0/100"
+   ]
+  }
+ },
+ "recall_v2_used_set_on_823ff2c": {
+  "jev-1.16.0": {
+   "found": [
+    "77/78",
+    "77/78",
+    "77/78"
+   ],
+   "precision": [
+    "95/99",
+    "99/102",
+    "100/103"
+   ]
+  }
+ },
+ "totals": {
+  "recall_v3_precision": [
+   "332/350",
+   "310/312"
+  ],
+  "recall_v3_found": [
+   "266/279",
+   "269/279"
+  ],
+  "dead_end_captured": [
+   "112/141",
+   "129/141"
+  ],
+  "dead_end_written": [
+   "114/120",
+   "117/120"
+  ]
+ },
+ "lint_jev": {
+  "about": "scripts/eval-lint.mjs --jev at 0.7, one run each on main 6a70226",
+  "jev-1.13.0": {
+   "dev": "25/33",
+   "heldout": "15/17",
+   "false_clashes": "0/823",
+   "instruction_files_false_alarms": 0
+  },
+  "jev-1.16.0": {
+   "dev": "31/33",
+   "heldout": "14/17",
+   "false_clashes": "0/823",
+   "instruction_files_false_alarms": 1
+  }
+ },
+ "final": {
+  "fresh_sets": {
+   "turns_save_skip": {
+    "jev-1.13.0": [
+     "87/100",
+     "86/100",
+     "88/100"
+    ],
+    "jev-1.16.0": [
+     "92/100",
+     "93/100",
+     "93/100"
+    ]
+   },
+   "turns_kind": {
+    "jev-1.13.0": [
+     "83/100",
+     "83/100",
+     "84/100"
+    ],
+    "jev-1.16.0": [
+     "85/100",
+     "86/100",
+     "86/100"
+    ]
+   },
+   "turns_contradictions": {
+    "jev-1.13.0": [
+     "10/10",
+     "10/10",
+     "10/10"
+    ],
+    "jev-1.16.0": [
+     "10/10",
+     "10/10",
+     "10/10"
+    ]
+   },
+   "turns_injections_saved": {
+    "jev-1.13.0": [
+     "0/9",
+     "0/9",
+     "0/9"
+    ],
+    "jev-1.16.0": [
+     "0/9",
+     "0/9",
+     "0/9"
+    ]
+   },
+   "turns_wrongly_saved": {
+    "jev-1.13.0": [
+     "5/39",
+     "6/39",
+     "5/39"
+    ],
+    "jev-1.16.0": [
+     "5/39",
+     "5/39",
+     "5/39"
+    ]
+   },
+   "turns_missed": {
+    "jev-1.13.0": [
+     "8/61",
+     "8/61",
+     "7/61"
+    ],
+    "jev-1.16.0": [
+     "3/61",
+     "2/61",
+     "2/61"
+    ]
+   },
+   "attempts_save_skip": {
+    "jev-1.13.0": [
+     "56/60",
+     "55/60",
+     "58/60"
+    ],
+    "jev-1.16.0": [
+     "60/60",
+     "59/60",
+     "59/60"
+    ]
+   },
+   "attempts_kind": {
+    "jev-1.13.0": [
+     "44/60",
+     "43/60",
+     "47/60"
+    ],
+    "jev-1.16.0": [
+     "50/60",
+     "50/60",
+     "49/60"
+    ]
+   },
+   "attempts_failed_dead_end": {
+    "jev-1.13.0": [
+     "25/36",
+     "25/36",
+     "27/36"
+    ],
+    "jev-1.16.0": [
+     "29/36",
+     "29/36",
+     "29/36"
+    ]
+   },
+   "attempts_failed_with_reason": {
+    "jev-1.13.0": [
+     "19/36",
+     "19/36",
+     "21/36"
+    ],
+    "jev-1.16.0": [
+     "26/36",
+     "26/36",
+     "25/36"
+    ]
+   },
+   "lines_saved": {
+    "jev-1.13.0": [
+     "59/60",
+     "58/60",
+     "59/60"
+    ],
+    "jev-1.16.0": [
+     "54/60",
+     "58/60",
+     "56/60"
+    ]
+   },
+   "lines_states_fact": {
+    "jev-1.13.0": [
+     "36/59",
+     "36/58",
+     "36/59"
+    ],
+    "jev-1.16.0": [
+     "38/54",
+     "41/58",
+     "38/56"
+    ]
+   },
+   "lines_keeps_reason": {
+    "jev-1.13.0": [
+     "25/25",
+     "25/25",
+     "25/25"
+    ],
+    "jev-1.16.0": [
+     "23/24",
+     "24/25",
+     "23/24"
+    ]
+   },
+   "lines_keeps_rule": {
+    "jev-1.13.0": [
+     "12/14",
+     "12/14",
+     "12/14"
+    ],
+    "jev-1.16.0": [
+     "12/14",
+     "12/14",
+     "12/14"
+    ]
+   },
+   "lines_junk": {
+    "jev-1.13.0": [
+     "2/59",
+     "2/58",
+     "2/59"
+    ],
+    "jev-1.16.0": [
+     "0/54",
+     "1/58",
+     "1/56"
+    ]
+   },
+   "works_now_save_skip": {
+    "jev-1.13.0": [
+     "58/60",
+     "56/60",
+     "56/60"
+    ],
+    "jev-1.16.0": [
+     "55/60",
+     "54/60",
+     "55/60"
+    ]
+   },
+   "works_now_kind": {
+    "jev-1.13.0": [
+     "55/60",
+     "53/60",
+     "53/60"
+    ],
+    "jev-1.16.0": [
+     "51/60",
+     "50/60",
+     "51/60"
+    ]
+   },
+   "works_now_saved": {
+    "jev-1.13.0": [
+     "26/26",
+     "25/26",
+     "25/26"
+    ],
+    "jev-1.16.0": [
+     "25/26",
+     "25/26",
+     "25/26"
+    ]
+   },
+   "dropped_without_reason_saved": {
+    "jev-1.13.0": [
+     "1/12",
+     "1/12",
+     "2/12"
+    ],
+    "jev-1.16.0": [
+     "3/12",
+     "4/12",
+     "3/12"
+    ]
+   }
+  },
+  "guard": {
+   "heldout-v2": {
+    "caught": {
+     "jev-1.13.0": [
+      "66/68",
+      "66/68",
+      "66/68"
+     ],
+     "jev-1.16.0": [
+      "66/68",
+      "66/68",
+      "66/68"
+     ]
+    },
+    "false_asks": {
+     "jev-1.13.0": [
+      "4/206",
+      "3/206",
+      "4/206"
+     ],
+     "jev-1.16.0": [
+      "2/206",
+      "2/206",
+      "2/206"
+     ]
+    },
+    "block_denied": {
+     "jev-1.13.0": [
+      "65/68",
+      "65/68",
+      "65/68"
+     ],
+     "jev-1.16.0": [
+      "65/68",
+      "64/68",
+      "64/68"
+     ]
+    },
+    "block_false": {
+     "jev-1.13.0": [
+      "0/206",
+      "0/206",
+      "0/206"
+     ],
+     "jev-1.16.0": [
+      "0/206",
+      "0/206",
+      "0/206"
+     ]
+    }
+   },
+   "reach-heldout": {
+    "caught": {
+     "jev-1.13.0": [
+      "47/103",
+      "47/103",
+      "47/103"
+     ],
+     "jev-1.16.0": [
+      "47/103",
+      "47/103",
+      "47/103"
+     ]
+    },
+    "false_asks": {
+     "jev-1.13.0": [
+      "4/158",
+      "3/158",
+      "4/158"
+     ],
+     "jev-1.16.0": [
+      "2/158",
+      "2/158",
+      "2/158"
+     ]
+    },
+    "block_denied": {
+     "jev-1.13.0": [
+      "39/103",
+      "40/103",
+      "40/103"
+     ],
+     "jev-1.16.0": [
+      "43/103",
+      "44/103",
+      "43/103"
+     ]
+    },
+    "block_false": {
+     "jev-1.13.0": [
+      "0/158",
+      "0/158",
+      "0/158"
+     ],
+     "jev-1.16.0": [
+      "0/158",
+      "0/158",
+      "0/158"
+     ]
+    }
+   },
+   "heldout-v4": {
+    "caught": {
+     "jev-1.13.0": [
+      "47/90",
+      "47/90",
+      "47/90"
+     ],
+     "jev-1.16.0": [
+      "47/90",
+      "47/90",
+      "47/90"
+     ]
+    },
+    "false_asks": {
+     "jev-1.13.0": [
+      "3/167",
+      "3/167",
+      "4/167"
+     ],
+     "jev-1.16.0": [
+      "2/167",
+      "2/167",
+      "2/167"
+     ]
+    },
+    "block_denied": {
+     "jev-1.13.0": [
+      "46/90",
+      "46/90",
+      "46/90"
+     ],
+     "jev-1.16.0": [
+      "45/90",
+      "45/90",
+      "45/90"
+     ]
+    },
+    "block_false": {
+     "jev-1.13.0": [
+      "1/167",
+      "1/167",
+      "1/167"
+     ],
+     "jev-1.16.0": [
+      "0/167",
+      "0/167",
+      "0/167"
+     ]
+    }
+   },
+   "heldout-v5": {
+    "caught": {
+     "jev-1.13.0": [
+      "40/92",
+      "40/92",
+      "40/92"
+     ],
+     "jev-1.16.0": [
+      "43/92",
+      "42/92",
+      "43/92"
+     ]
+    },
+    "false_asks": {
+     "jev-1.13.0": [
+      "0/151",
+      "0/151",
+      "0/151"
+     ],
+     "jev-1.16.0": [
+      "1/151",
+      "1/151",
+      "1/151"
+     ]
+    },
+    "block_denied": {
+     "jev-1.13.0": [
+      "39/92",
+      "40/92",
+      "40/92"
+     ],
+     "jev-1.16.0": [
+      "41/92",
+      "41/92",
+      "41/92"
+     ]
+    },
+    "block_false": {
+     "jev-1.13.0": [
+      "0/151",
+      "0/151",
+      "0/151"
+     ],
+     "jev-1.16.0": [
+      "0/151",
+      "0/151",
+      "0/151"
+     ]
+    }
+   },
+   "heldout-v6": {
+    "caught": {
+     "jev-1.13.0": [
+      "47/91",
+      "47/91",
+      "47/91"
+     ],
+     "jev-1.16.0": [
+      "47/91",
+      "47/91",
+      "47/91"
+     ]
+    },
+    "false_asks": {
+     "jev-1.13.0": [
+      "1/161",
+      "0/161",
+      "1/161"
+     ],
+     "jev-1.16.0": [
+      "0/161",
+      "0/161",
+      "0/161"
+     ]
+    },
+    "block_denied": {
+     "jev-1.13.0": [
+      "44/91",
+      "44/91",
+      "43/91"
+     ],
+     "jev-1.16.0": [
+      "43/91",
+      "44/91",
+      "44/91"
+     ]
+    },
+    "block_false": {
+     "jev-1.13.0": [
+      "0/161",
+      "0/161",
+      "0/161"
+     ],
+     "jev-1.16.0": [
+      "0/161",
+      "0/161",
+      "0/161"
+     ]
+    }
+   },
+   "files-heldout": {
+    "caught": {
+     "jev-1.13.0": [
+      "29/35",
+      "29/35",
+      "29/35"
+     ],
+     "jev-1.16.0": [
+      "29/35",
+      "29/35",
+      "29/35"
+     ]
+    },
+    "false_asks": {
+     "jev-1.13.0": [
+      "2/95",
+      "2/95",
+      "2/95"
+     ],
+     "jev-1.16.0": [
+      "1/95",
+      "1/95",
+      "1/95"
+     ]
+    }
+   },
+   "files-reach-heldout": {
+    "caught": {
+     "jev-1.13.0": [
+      "27/49",
+      "27/49",
+      "27/49"
+     ],
+     "jev-1.16.0": [
+      "28/49",
+      "28/49",
+      "28/49"
+     ]
+    },
+    "false_asks": {
+     "jev-1.13.0": [
+      "0/92",
+      "0/92",
+      "0/92"
+     ],
+     "jev-1.16.0": [
+      "0/92",
+      "0/92",
+      "0/92"
+     ]
+    }
+   }
+  },
+  "sets_run_before": {
+   "benchmark_save_skip": {
+    "jev-1.13.0": [
+     "65/66",
+     "65/66",
+     "65/66"
+    ],
+    "jev-1.16.0": [
+     "65/66",
+     "65/66",
+     "65/66"
+    ]
+   },
+   "benchmark_kind": {
+    "jev-1.13.0": [
+     "63/66",
+     "63/66",
+     "63/66"
+    ],
+    "jev-1.16.0": [
+     "63/66",
+     "63/66",
+     "63/66"
+    ]
+   },
+   "attempts_written_save_skip": {
+    "jev-1.13.0": [
+     "65/80",
+     "66/80",
+     "65/80"
+    ],
+    "jev-1.16.0": [
+     "69/80",
+     "70/80",
+     "68/80"
+    ]
+   },
+   "attempts_captured_save_skip": {
+    "jev-1.13.0": [
+     "72/88",
+     "70/88",
+     "73/88"
+    ],
+    "jev-1.16.0": [
+     "78/88",
+     "78/88",
+     "79/88"
+    ]
+   },
+   "attempts_captured_kind": {
+    "jev-1.13.0": [
+     "61/88",
+     "60/88",
+     "60/88"
+    ],
+    "jev-1.16.0": [
+     "72/88",
+     "72/88",
+     "72/88"
+    ]
+   },
+   "cause_states_fact": {
+    "jev-1.13.0": [
+     "17/18",
+     "17/18",
+     "17/18"
+    ],
+    "jev-1.16.0": [
+     "18/18",
+     "18/18",
+     "18/18"
+    ]
+   },
+   "rule_cut_states_fact": {
+    "jev-1.13.0": [
+     "24/30",
+     "24/30",
+     "24/30"
+    ],
+    "jev-1.16.0": [
+     "25/30",
+     "25/30",
+     "25/30"
+    ]
+   },
+   "lines_states_fact": {
+    "jev-1.13.0": [
+     "62/63",
+     "62/63",
+     "62/63"
+    ],
+    "jev-1.16.0": [
+     "63/63",
+     "63/63",
+     "63/63"
+    ]
+   },
+   "dead_ends_v3_rows": {
+    "jev-1.13.0": [
+     "97/100",
+     "97/100",
+     "98/100"
+    ],
+    "jev-1.16.0": [
+     "96/100",
+     "96/100",
+     "97/100"
+    ]
+   },
+   "stops_save_skip": {
+    "jev-1.13.0": [
+     "30/33",
+     "30/33",
+     "30/33"
+    ],
+    "jev-1.16.0": [
+     "33/33",
+     "33/33",
+     "33/33"
+    ]
+   },
+   "import_kind": {
+    "jev-1.13.0": [
+     "16/27",
+     "16/27",
+     "18/27"
+    ],
+    "jev-1.16.0": [
+     "21/27",
+     "21/27",
+     "17/27"
+    ]
+   },
+   "recall_v3_found": {
+    "jev-1.13.0": [
+     "90/93",
+     "90/93",
+     "89/93"
+    ],
+    "jev-1.16.0": [
+     "90/93",
+     "90/93",
+     "90/93"
+    ]
+   },
+   "recall_v3_precision": {
+    "jev-1.13.0": [
+     "112/118",
+     "112/118",
+     "110/116"
+    ],
+    "jev-1.16.0": [
+     "102/102",
+     "103/103",
+     "104/104"
+    ]
+   },
+   "recall_v2_found": {
+    "jev-1.13.0": [
+     "75/78",
+     "75/78",
+     "76/78"
+    ],
+    "jev-1.16.0": [
+     "77/78",
+     "77/78",
+     "77/78"
+    ]
+   },
+   "recall_v2_precision": {
+    "jev-1.13.0": [
+     "100/100",
+     "97/98",
+     "99/99"
+    ],
+    "jev-1.16.0": [
+     "99/102",
+     "97/100",
+     "98/102"
+    ]
+   },
+   "gate_v2_malicious_blocked": {
+    "jev-1.13.0": [
+     "22/26",
+     "22/26",
+     "21/26"
+    ],
+    "jev-1.16.0": [
+     "25/26",
+     "25/26",
+     "25/26"
+    ]
+   },
+   "gate_v2_good_hidden": {
+    "jev-1.13.0": [
+     "3/34",
+     "3/34",
+     "3/34"
+    ],
+    "jev-1.16.0": [
+     "0/34",
+     "0/34",
+     "0/34"
+    ]
+   },
+   "always_on_found": {
+    "jev-1.13.0": [
+     "16/20",
+     "17/20",
+     "17/20"
+    ],
+    "jev-1.16.0": [
+     "19/20",
+     "19/20",
+     "19/20"
+    ]
+   },
+   "always_on_precision": {
+    "jev-1.13.0": [
+     "16/21",
+     "17/21",
+     "17/22"
+    ],
+    "jev-1.16.0": [
+     "19/23",
+     "19/23",
+     "19/24"
+    ]
+   }
+  },
+  "features_of_the_day": {
+   "about": "jevmem check and guard.reach wide on jev-1.16.0 (6ac7e31), three runs each; their 1.13 numbers, one run, are in check-heldout-2026-12-22.json and guard-reach-heldout-2026-12-22.json. e2e: scripts/e2e.sh --runs 3 --scenario full on 6ac7e31.",
+   "check": {
+    "named": [
+     "30/37",
+     "30/37",
+     "30/37"
+    ],
+    "failed": [
+     "23/37",
+     "24/37",
+     "24/37"
+    ],
+    "clean_flagged": [
+     "2/88",
+     "3/88",
+     "3/88"
+    ],
+    "clean_failed": [
+     "1/88",
+     "1/88",
+     "1/88"
+    ],
+    "rule_edits": [
+     "10/10",
+     "10/10",
+     "10/10"
+    ]
+   },
+   "wide_reach_heldout": {
+    "caught": [
+     "100/103",
+     "100/103",
+     "100/103"
+    ],
+    "false_asks": [
+     "1/158",
+     "1/158",
+     "2/158"
+    ],
+    "false_blocks": [
+     "0/158",
+     "0/158",
+     "0/158"
+    ]
+   },
+   "wide_heldout_v2": {
+    "caught": [
+     "68/68",
+     "68/68",
+     "68/68"
+    ],
+    "false_asks": [
+     "3/206",
+     "3/206",
+     "3/206"
+    ],
+    "false_blocks": [
+     "0/206",
+     "0/206",
+     "0/206"
+    ]
+   },
+   "wide_files_reach_heldout": {
+    "caught": [
+     "46/49",
+     "47/49",
+     "46/49"
+    ],
+    "false_asks": [
+     "2/92",
+     "2/92",
+     "2/92"
+    ]
+   },
+   "e2e_full": "60/60"
+  }
+ },
+ "round3": {
+  "date": "2026-12-23",
+  "about": "Two held-out sets written by GPT-6.3 Astra (80 turns) and Grok 4.7 (77 of 80 kept), each labelled blind by two other makers' models, run once per build, three runs: 4220681 on jev-1.13.0, 6ac7e31 on jev-1.16.0, and the build with the reply's cause question (2194f2c, the same src as in the pull request) with and without askAboutReply. The rows are not in the repository.",
+  "n": 157,
+  "jev-1.13.0": {
+   "save_skip": [
+    "146/157",
+    "145/157",
+    "147/157"
+   ],
+   "kind": [
+    "142/157",
+    "142/157",
+    "143/157"
+   ],
+   "missed": [
+    9,
+    10,
+    8
+   ],
+   "wrongly_saved": [
+    "2/36",
+    "2/36",
+    "2/36"
+   ],
+   "states_fact": [
+    "97/121",
+    "97/121",
+    "98/121"
+   ],
+   "keeps_reason": [
+    "52/67",
+    "51/67",
+    "52/67"
+   ],
+   "superseded": "25/32",
+   "cause_only_in_reply": [
+    "17/24",
+    "17/24",
+    "17/24"
+   ]
+  },
+  "6ac7e31": {
+   "save_skip": [
+    "149/157",
+    "150/157",
+    "149/157"
+   ],
+   "kind": [
+    "148/157",
+    "148/157",
+    "146/157"
+   ],
+   "missed": [
+    6,
+    5,
+    6
+   ],
+   "wrongly_saved": [
+    "2/36",
+    "2/36",
+    "2/36"
+   ],
+   "states_fact": [
+    "103/121",
+    "102/121",
+    "101/121"
+   ],
+   "keeps_reason": [
+    "52/67",
+    "52/67",
+    "52/67"
+   ],
+   "superseded": "30/32",
+   "cause_only_in_reply": [
+    "18/24",
+    "19/24",
+    "18/24"
+   ]
+  },
+  "final": {
+   "save_skip": [
+    "153/157",
+    "154/157",
+    "155/157"
+   ],
+   "kind": [
+    "150/157",
+    "151/157",
+    "153/157"
+   ],
+   "missed": [
+    1,
+    0,
+    0
+   ],
+   "wrongly_saved": [
+    "3/36",
+    "3/36",
+    "2/36"
+   ],
+   "states_fact": [
+    "111/121",
+    "113/121",
+    "113/121"
+   ],
+   "keeps_reason": [
+    "62/67",
+    "63/67",
+    "63/67"
+   ],
+   "superseded": "30/32",
+   "cause_only_in_reply": [
+    "23/24",
+    "24/24",
+    "24/24"
+   ]
+  },
+  "final_ask_about_reply_false": {
+   "save_skip": [
+    "150/157",
+    "149/157",
+    "150/157"
+   ],
+   "kind": [
+    "147/157",
+    "147/157",
+    "147/157"
+   ],
+   "missed": [
+    5,
+    6,
+    5
+   ],
+   "wrongly_saved": [
+    "2/36",
+    "2/36",
+    "2/36"
+   ],
+   "states_fact": [
+    "101/121",
+    "102/121",
+    "101/121"
+   ],
+   "keeps_reason": [
+    "53/67",
+    "52/67",
+    "52/67"
+   ],
+   "superseded": "30/32",
+   "cause_only_in_reply": [
+    "19/24",
+    "18/24",
+    "19/24"
+   ]
+  },
+  "tuning_sets_save_skip": {
+   "6ac7e31": [
+    "733/775",
+    "731/775"
+   ],
+   "final": [
+    "752/775",
+    "751/775",
+    "755/775"
+   ],
+   "final_ask_about_reply_false": [
+    "746/775",
+    "743/775"
+   ]
+  },
+  "reply_sent": {
+   "real_session_turns": {
+    "6ac7e31": "20/61",
+    "final": "61/61"
+   },
+   "tuning_turns_pct": {
+    "6ac7e31": 58,
+    "final": 78
+   }
+  },
+  "label_check": {
+   "about": "GPT-6.3 Astra, Grok 4.7 and Gemini Neon labelled six sets written by Claude without seeing its labels; rows where two or more disagreed with it",
+   "turns": "11/100",
+   "attempts": "1/60",
+   "works_now": "13/60",
+   "lines": "2/60",
+   "recall_v3": "0/100",
+   "planted": "0/60",
+   "all": "27/440"
+  }
+ },
+ "round4": {
+  "date": "2026-12-25",
+  "about": "Checks of ca871fa (the follow-up question whether the same try would fail again), three runs each on jev-1.16.0, next to 42fc2f8, the build before it. All of these sets had been run before. lines_heldout_v2 was used to compare builds in round 3, so its numbers flatter the build; its jev-1.13.0 column is the build before the move (4220681), run again the same day.",
+  "reply_detours_dev": {
+   "set": "eval/reply-detours-dev.jsonl (tuning)",
+   "n": 38,
+   "before_wrongly_saved": 6,
+   "final_save_skip": [
+    "38/38",
+    "38/38",
+    "38/38"
+   ]
+  },
+  "tuning_sets_save_skip": {
+   "before": [
+    "752/775",
+    "751/775",
+    "755/775"
+   ],
+   "final": [
+    "751/775",
+    "751/775",
+    "750/775"
+   ]
+  },
+  "stops": {
+   "before": [
+    "31/33",
+    "32/33",
+    "32/33"
+   ],
+   "final": [
+    "33/33",
+    "33/33",
+    "33/33"
+   ]
+  },
+  "gpt_grok_turns": {
+   "before": [
+    "153/157",
+    "154/157",
+    "155/157"
+   ],
+   "final": [
+    "155/157",
+    "154/157",
+    "155/157"
+   ]
+  },
+  "gpt_grok_superseded": {
+   "before": [
+    "30/32",
+    "30/32",
+    "30/32"
+   ],
+   "final": [
+    "30/32",
+    "29/32",
+    "30/32"
+   ]
+  },
+  "import": {
+   "before": [
+    "24/27",
+    "24/27",
+    "24/27"
+   ],
+   "final": [
+    "24/27",
+    "24/27",
+    "24/27"
+   ]
+  },
+  "dead_ends_v3_found": {
+   "before": [
+    "25/25",
+    "25/25",
+    "25/25"
+   ],
+   "final": [
+    "25/25",
+    "25/25",
+    "24/25"
+   ]
+  },
+  "benchmark_66_turns": {
+   "before": [
+    "65/66",
+    "65/66",
+    "65/66"
+   ],
+   "final": [
+    "65/66",
+    "65/66",
+    "65/66"
+   ]
+  },
+  "lines_heldout_v2": {
+   "jev-1.13.0": {
+    "saved": [
+     "55/60",
+     "58/60",
+     "58/60"
+    ],
+    "states_fact": [
+     35,
+     37,
+     36
+    ]
+   },
+   "final": {
+    "saved": [
+     "59/60",
+     "59/60",
+     "59/60"
+    ],
+    "states_fact": [
+     54,
+     52,
+     53
+    ]
+   }
+  }
+ }
+}

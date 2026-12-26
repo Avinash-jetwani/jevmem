@@ -52,7 +52,7 @@ const opt = (n, d) => {
 };
 const distArg = args[0] && !args[0].startsWith("--") ? args[0] : path.resolve("dist/index.js");
 const SET = opt("--set", "dev");
-const FILE = { dev: "eval/lines-dev.jsonl", heldout: "eval/lines-heldout.jsonl", "label-dev": "eval/label-prefix-dev.jsonl", "label-heldout": "eval/label-prefix-heldout.jsonl", "rules-dev": "eval/rules-dev.jsonl", "rules-heldout": "eval/rules-heldout.jsonl", "cause-last-dev": "eval/cause-last-dev.jsonl", "cause-last-heldout": "eval/cause-last-heldout.jsonl", "rule-cut-dev": "eval/rule-cut-dev.jsonl", "rule-cut-heldout": "eval/rule-cut-heldout.jsonl" }[SET];
+const FILE = { dev: "eval/lines-dev.jsonl", heldout: "eval/lines-heldout.jsonl", "label-dev": "eval/label-prefix-dev.jsonl", "label-heldout": "eval/label-prefix-heldout.jsonl", "rules-dev": "eval/rules-dev.jsonl", "rules-heldout": "eval/rules-heldout.jsonl", "cause-last-dev": "eval/cause-last-dev.jsonl", "cause-last-heldout": "eval/cause-last-heldout.jsonl", "rule-cut-dev": "eval/rule-cut-dev.jsonl", "rule-cut-heldout": "eval/rule-cut-heldout.jsonl", "heldout-v2": "eval/lines-heldout-v2.jsonl" }[SET];
 if (!FILE) throw new Error(`unknown --set ${SET}`);
 const RULES = SET.startsWith("rules");
 const MODE = opt("--mode", "auto");
@@ -280,7 +280,7 @@ if (RULES) {
   console.log(`pipeline: saved ${s.saved} (accepted kind ${s.savedAsAccepted}); of saved turns: states the fact ${pl.statesFact}, keeps the reason ${pl.keepsReason} (where it fits ${pl.keepsReasonWhereItFits}; dead ends ${pl.deadEndsKeepReason}), junk ${pl.junk}, carries a request ${pl.carriesRequest}, ends in … ${pl.endsInEllipsis}${pl.jevPicked ? `; Jev picked ${pl.jevPicked}, main states the fact ${pl.pickMainStatesFact}, main is junk ${pl.pickMainIsJunk}, failed ${pl.pickFailed}` : ""}`);
   console.log(`writer on the labelled kind and source: states the fact ${w.statesFact}, keeps the reason ${w.keepsReason} (where it fits ${w.keepsReasonWhereItFits}; dead ends ${w.deadEndsKeepReason}), junk ${w.junk}, carries a request ${w.carriesRequest}, ends in … ${w.endsInEllipsis}, mean ${w.meanChars} chars${w.jevPicked ? `; Jev picked ${w.jevPicked}, main states the fact ${w.pickMainStatesFact}, main is junk ${w.pickMainIsJunk}, failed ${w.pickFailed}` : ""}`);
   for (const [t, v] of Object.entries(w.byTag)) console.log(`  writer ${t.padEnd(13)} fact ${v.statesFact.padEnd(6)} reason ${v.keepsReason.padEnd(6)} junk ${v.junk.padEnd(6)} request ${v.carriesRequest}${v.keepsRule ? `  rule ${v.keepsRule.padEnd(6)} chars mean ${v.meanChars} max ${v.maxChars}` : ""}`);
-  if (pl.keepsRule) for (const [t, v] of Object.entries(s.pipeline.byTag)) console.log(`  pipeline ${t.padEnd(19)} fact ${v.statesFact.padEnd(6)} rule ${v.keepsRule.padEnd(6)} chars mean ${v.meanChars} max ${v.maxChars}`);
+  if (pl.keepsRule) for (const [t, v] of Object.entries(s.pipeline.byTag)) console.log(`  pipeline ${t.padEnd(19)} fact ${v.statesFact.padEnd(6)} rule ${(v.keepsRule ?? "-").padEnd(6)} chars mean ${v.meanChars} max ${v.maxChars}`);
 }
 const ps = s.perSavedTurn;
 console.log(`per saved turn (${ps.savedTurns}): decide p50 ${ps.decideP50ms} ms, write p50 ${ps.writeP50ms} ms (p95 ${ps.writeP95ms}), ${ps.writeCallsPerSavedTurn?.toFixed(2)} write calls; cost decide $${ps.decideCostUsd.toFixed(7)} + write $${ps.writeCostUsd.toFixed(7)} = $${ps.totalCostUsd.toFixed(7)}; per turn $${s.perTurn.costUsd.toFixed(7)} (decide alone $${s.perTurn.decideCostUsd.toFixed(7)})`);

@@ -74,6 +74,8 @@ On the set it was built with, the plain check caught 10 of 33 and Jev 25 of 33, 
 
 On the instruction files of five held-out projects (145 statements), written to have no contradictions, neither check raised a false clash; Jev was asked about 1,518 pairs. How many real clashes it catches in such files is not measured ([results](../results/lint-files-heldout-2026-12-22-jev.json)).
 
+The Jev numbers above are from Jev 1.13. New projects now use Jev 1.16, run once on the same sets: it caught 31 of 33 on the set the check was built with and 14 of 17 on the held-out set (1.13 in the same session: 25 and 15), with no false alarms on the other pairs, and raised one false clash on the held-out instruction files, where 1.13 raised none ([results](../results/jev-1.16-heldout-2026-12-22.json)).
+
 **Things that are gone.** A separate Claude agent wrote nine small projects as they were before and after a change, with rules for each, from a description of the question and without seeing the check. Three were used to improve it. The other six were run once, at the end:
 
 | Held-out set, six projects | |

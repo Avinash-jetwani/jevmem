@@ -43,6 +43,8 @@ export interface LabelRecord {
     touchesMemoryId: string;
     families: Record<string, number>;
     source?: string;
+    /** The Jev model that answered; absent on labels from before 1.16 was the default, which 1.13 or 1.14 answered. */
+    model?: string;
     /** Tier 1 answers, present whenever tier 1 ran (auto and fast modes). */
     tier1?: { nouls: Record<string, number>; families: Record<string, number>; kindChoice: string; importanceScore: number; touchesMemoryId: string };
     /** Tier 2 answers, present whenever tier 2 ran (auto-escalated and full modes). */
@@ -105,7 +107,7 @@ export function addLabel(root: string, label: Omit<LabelRecord, "ts">): number {
 }
 
 function answersOf(d: Decision): LabelRecord["answers"] {
-  const a: LabelRecord["answers"] = { tier: d.tier, nouls: d.nouls, kindChoice: d.kind, importanceScore: d.importanceScore, touchesMemoryId: d.touchesMemoryId ?? "none", families: d.families, source: d.source };
+  const a: LabelRecord["answers"] = { tier: d.tier, nouls: d.nouls, kindChoice: d.kind, importanceScore: d.importanceScore, touchesMemoryId: d.touchesMemoryId ?? "none", families: d.families, source: d.source, model: d.model };
   if (d.tier1) a.tier1 = { nouls: d.tier1.nouls, families: d.tier1.families, kindChoice: d.tier1.kind, importanceScore: d.tier1.importanceScore, touchesMemoryId: d.tier1.touchesMemoryId };
   if (d.tier2) a.tier2 = { nouls: d.tier2.nouls, kindChoice: d.tier2.kind, importanceScore: d.tier2.importanceScore, touchesMemoryId: d.tier2.touchesMemoryId };
   return a;
@@ -161,10 +163,11 @@ export function examplesByTier(labels: LabelRecord[]): { tier1: LabelledExample[
   const tier2: LabelledExample[] = [];
   for (const l of labels) {
     const a = l.answers;
-    if (a.tier2) tier2.push({ nouls: a.tier2.nouls, source: a.source, kindChoice: a.tier2.kindChoice, importanceScore: a.tier2.importanceScore, touchesMemoryId: a.tier2.touchesMemoryId, label: l.label });
-    else if (!a.tier1 && (a.tier === undefined || a.tier === 2)) tier2.push({ nouls: a.nouls, source: a.source, kindChoice: a.kindChoice, importanceScore: a.importanceScore, touchesMemoryId: a.touchesMemoryId, label: l.label });
-    if (a.tier1) tier1.push({ nouls: a.tier1.nouls, families: a.tier1.families as any, source: a.source, kindChoice: a.tier1.kindChoice, importanceScore: a.tier1.importanceScore, touchesMemoryId: a.tier1.touchesMemoryId, label: l.label });
-    else if (a.tier === 1) tier1.push({ nouls: a.nouls, families: a.families as any, source: a.source, kindChoice: a.kindChoice, importanceScore: a.importanceScore, touchesMemoryId: a.touchesMemoryId, label: l.label });
+    const model = a.model ?? "jev-1.13.0";
+    if (a.tier2) tier2.push({ nouls: a.tier2.nouls, source: a.source, model, kindChoice: a.tier2.kindChoice, importanceScore: a.tier2.importanceScore, touchesMemoryId: a.tier2.touchesMemoryId, label: l.label });
+    else if (!a.tier1 && (a.tier === undefined || a.tier === 2)) tier2.push({ nouls: a.nouls, source: a.source, model, kindChoice: a.kindChoice, importanceScore: a.importanceScore, touchesMemoryId: a.touchesMemoryId, label: l.label });
+    if (a.tier1) tier1.push({ nouls: a.tier1.nouls, families: a.tier1.families as any, source: a.source, model, kindChoice: a.tier1.kindChoice, importanceScore: a.tier1.importanceScore, touchesMemoryId: a.tier1.touchesMemoryId, label: l.label });
+    else if (a.tier === 1) tier1.push({ nouls: a.nouls, families: a.families as any, source: a.source, model, kindChoice: a.kindChoice, importanceScore: a.importanceScore, touchesMemoryId: a.touchesMemoryId, label: l.label });
   }
   return { tier1, tier2 };
 }

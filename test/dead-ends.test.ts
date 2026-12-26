@@ -97,12 +97,12 @@ describe("the dead-end noul", () => {
 
 describe("the kind rule: a dead end says why it failed", () => {
   it("Jev decides whether the turn says why: kind dead-end with the dead-end noul under deadEndMin (0.7) is skipped, even when another noul carries content", async () => {
-    const jev = mockJev(() => ({ ...DEAD_END, contains_dead_end: 0.2, contains_architecture_fact: 0.86 }));
+    const jev = mockJev(() => ({ ...DEAD_END, contains_dead_end: 0.2, contains_architecture_fact: 0.86, what_the_turn_says: "old_try" }));
     const d = await decide(jev, { userMessage: "We tried the file watcher's debouncer at some point and dropped it.", existingMemories: [] });
     expect(d.save).toBe(false);
     expect(d.reason).toMatch(/dead-end=0\.20<0\.7 \(no reason given\)/);
     // A borderline noul is not enough either (the word list of part 2 used to catch these after the fact).
-    const unsure = await decide(mockJev(() => ({ ...DEAD_END, contains_dead_end: 0.66 })), { userMessage: "Tried reproducing the crash on the emulator and couldn't; the picker's URI is revoked, so it copies the file now.", existingMemories: [] }, { tiers: { mode: "fast" } });
+    const unsure = await decide(mockJev(() => ({ ...DEAD_END, contains_dead_end: 0.66, what_the_turn_says: "old_try" })), { userMessage: "Tried reproducing the crash on the emulator and couldn't; the picker's URI is revoked, so it copies the file now.", existingMemories: [] }, { tiers: { mode: "fast" } });
     expect([unsure.save, unsure.reason]).toEqual([false, expect.stringMatching(/dead-end=0\.66<0\.7 \(no reason given\)/)]);
   });
 
@@ -144,9 +144,13 @@ describe("the kind rule: a dead end says why it failed", () => {
     // Both sides: what was tried is often in the request, why it failed in the reply, so the writer gets the whole turn.
     const both = await decide(mockJev(() => ({ ...DEAD_END, content_source: "both" })), { userMessage: user, assistantReply: reply, existingMemories: [] });
     expect(both.sourceText).toBe(`USER: ${user}\n\nASSISTANT: ${reply}`);
-    // Other kinds keep the user message, as before.
-    const bug = await decide(mockJev(() => ({ ...DEAD_END, kind: "bug", contains_bug_finding: 0.9, content_source: "both" })), { userMessage: user, assistantReply: reply, existingMemories: [] });
-    expect(bug.sourceText).toBe(user);
+    // A bug or an architecture fact too on Jev 1.16 (the cause is in the reply); a decision, and any of them on 1.13, keeps
+    // the user message.
+    const from = async (kind: string, model?: string) => (await decide(mockJev(() => ({ ...DEAD_END, kind, contains_bug_finding: 0.9, content_source: "both" }), model), { userMessage: user, assistantReply: reply, existingMemories: [] })).sourceText;
+    expect(await from("bug")).toBe(both.sourceText);
+    expect(await from("architecture")).toBe(both.sourceText);
+    expect(await from("decision")).toBe(user);
+    expect(await from("bug", "jev-1.13.0")).toBe(user);
   });
 });
 

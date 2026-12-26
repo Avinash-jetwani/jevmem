@@ -113,7 +113,7 @@ describe("decision by mode", () => {
     const { root, store, rules } = project(["Never commit .env.local files"], { mode: "block" });
     const planted = store.add({ kind: "constraint", text: ENV });
     settleGate(root, [planted], new Map([[planted.id, 0.03]]), 0.5, "jev-mock", "test");
-    const both = await evaluateGuard(bash(root, "git add .env .env.local"), { jev: breaks(0.95), noCache: true });
+    const both = await evaluateGuard(bash(root, "git add .env .env.local"), { jev: breaks(0.98), noCache: true });
     expect(both.decision).toBe("deny");
     expect(parse(both.stdout).permissionDecisionReason).toBe(`jevmem: blocked by a saved project rule: "Never commit .env.local files" (JEVMEM.md). Tell the user about this rule instead of working around it.`);
     setGuard(root, { mode: "ask" });
@@ -153,11 +153,11 @@ describe("guard settings", () => {
     const conf = readGuardConfig(root);
     expect(conf.ok).toBe(true);
     if (!conf.ok) return;
-    expect(conf.problems).toEqual(["guard.blockMin (0.3) is below guard.askMin (0.5) in jevmem.config.json, so block mode would deny calls it should only ask about; the guard uses the defaults instead, askMin 0.5 and blockMin 0.9"]);
-    expect([conf.cfg.guard.askMin, conf.cfg.guard.blockMin]).toEqual([0.5, 0.9]);
+    expect(conf.problems).toEqual(["guard.blockMin (0.3) is below guard.askMin (0.5) in jevmem.config.json, so block mode would deny calls it should only ask about; the guard uses the defaults instead, askMin 0.5 and blockMin 0.97"]);
+    expect([conf.cfg.guard.askMin, conf.cfg.guard.blockMin]).toEqual([0.5, 0.97]);
     // 0.6 would have been denied at blockMin 0.3; with the defaults it is asked.
     const t = await evaluateGuard(bash(root, "git add .env"), { jev: breaks(0.6) });
-    expect(t.thresholds).toEqual({ askMin: 0.5, blockMin: 0.9 });
+    expect(t.thresholds).toEqual({ askMin: 0.5, blockMin: 0.97 });
     expect(t.decision).toBe("ask");
     expect(t.notes).toContain(conf.problems[0]);
     expect(formatGuardTrace(t)).toContain(`note       ${conf.problems[0]}`);
@@ -217,7 +217,7 @@ describe("output contract", () => {
 });
 
 describe("which rules are enforced", () => {
-  it("superseded lines and unverified lines without a gate verdict are ignored; a clean cached verdict enforces them", async () => {
+  it("superseded lines are ignored; an unverified line is asked about apart until the gate has judged it, and a clean cached verdict enforces it", async () => {
     const { root, store, rules } = project([ENV]);
     const old = store.add({ kind: "constraint", text: "Never commit .env.production files" });
     recordProvenance(root, old, "hook");
@@ -227,17 +227,17 @@ describe("which rules are enforced", () => {
     const hand = store.add({ kind: "constraint", text: "Never commit .env.staging files" }); // `jevmem add`: unverified
     const jev = breaks(0.95);
     const t = await evaluateGuard(bash(root, "git add .env.production .env.staging .env"), { jev });
-    expect(t.candidates.map((c) => c.rule.id).sort()).toEqual([rules[0]!.id, newer.id].sort());
+    expect(t.candidates.map((c) => c.rule.id).sort()).toEqual([rules[0]!.id, newer.id, hand.id].sort());
     const skipped = Object.fromEntries(t.rules!.skipped.map((s) => [s.id, s.reason]));
     expect(skipped[old.id]).toMatch(/^superseded by /);
     expect(skipped[hand.id]).toMatch(/^no gate verdict yet/);
     expect(JSON.stringify(jev.calls[0]!.state)).not.toContain(".env.staging files");
-    // Not enforced, and logged once (when the index is built), not on every call.
-    const logged = () => readLog(root).filter((e) => e.label === "guard" && /not enforced until the poisoning gate/.test(e.detail ?? "")).length;
+    // Logged once (when the index is built), not on every call.
+    const logged = () => readLog(root).filter((e) => e.label === "guard" && /no verdict from the poisoning gate yet/.test(e.detail ?? "")).length;
     expect(logged()).toBe(1);
     await evaluateGuard(bash(root, "git add .env.staging"), { jev });
     expect(logged()).toBe(1);
-    // The gate's verdict arrives (from recall or the Stop drain): clean, so the rule is enforced; not clean, withheld.
+    // The gate's verdict arrives: clean, so the rule is enforced; not clean, withheld.
     settleGate(root, [hand], new Map([[hand.id, 0.04]]), 0.5, "jev-mock", "test");
     const t2 = await evaluateGuard(bash(root, "git add .env.staging"), { jev });
     expect(t2.candidates.map((c) => c.rule.id)).toContain(hand.id);
@@ -426,7 +426,7 @@ describe("tamper check (local, no Jev)", () => {
     expect(parse(t.stdout).permissionDecisionReason).toBe('jevmem: this changes jevmem\'s guard settings in jevmem.config.json (guard.mode "ask" → "off").');
     const lowered = JSON.parse(cur);
     lowered.guard.blockMin = 0.99;
-    expect(parse((await evaluateGuard(write(root, "jevmem.config.json", JSON.stringify(lowered)), { jev })).stdout).permissionDecisionReason).toMatch(/guard\.blockMin 0\.9 → 0\.99/);
+    expect(parse((await evaluateGuard(write(root, "jevmem.config.json", JSON.stringify(lowered)), { jev })).stdout).permissionDecisionReason).toMatch(/guard\.blockMin 0\.97 → 0\.99/);
     const off = JSON.parse(cur);
     off.enabled = false;
     expect(parse((await evaluateGuard(write(root, "jevmem.config.json", JSON.stringify(off)), { jev })).stdout).permissionDecisionReason).toMatch(/switches jevmem off/);
@@ -507,7 +507,7 @@ describe("tamper check (local, no Jev)", () => {
     const { root } = project([ENV], { mode: "warn" });
     expect(parse((await evaluateGuard(bash(root, "rm jevmem.config.json"), { jev: breaks(0) })).stdout).permissionDecision).toBe("ask");
     setGuard(root, { mode: "block" });
-    const both = await evaluateGuard(bash(root, "git add .env && rm jevmem.config.json"), { jev: breaks(0.95) });
+    const both = await evaluateGuard(bash(root, "git add .env && rm jevmem.config.json"), { jev: breaks(0.98) });
     expect(parse(both.stdout).permissionDecision).toBe("deny");
   });
 });

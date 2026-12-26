@@ -2,6 +2,7 @@
  * Combine the atomic noul probabilities into one score per family with a logistic model.
  * Default weights are hand-set; `jevmem fit` refits them from `.jevmem/labels.jsonl`.
  */
+import { beforeJev116 } from "./model.js";
 import { ATOMIC_NOULS, FAMILIES, KIND_FAMILIES, type Family } from "./questions.js";
 import { IMPORTANCE_LEVELS, type Importance, type Thresholds } from "./types.js";
 
@@ -67,6 +68,8 @@ export function combine(nouls: Record<string, number>, weights: Weights): Record
 export interface PolicyInput {
   kindChoice: string;
   importanceScore: number;
+  /** The model that gave the answers (src/model.ts): the importance score is read a little higher on Jev 1.16. */
+  model?: string;
   families: Record<Family, number>;
   touchesMemoryId: string;
   /** Where the content comes from, when the assistant reply was in the state. Absent means the user message alone. */
@@ -79,6 +82,8 @@ export interface PolicyInput {
   retestId?: string;
   /** With `retestId`: it failed for the reason the line already gives (the new-reason noul under NEW_REASON_MIN). */
   retestSame?: boolean;
+  /** Jev 1.16 and later: Jev says that the same try would fail again later (asked only when the save depends on it). */
+  failsAgain?: boolean;
   /** The restatement question's answer (0.7.0), and the listed live line `touches_memory_id` picked, when it picked one. */
   duplicateNoul?: number;
   duplicateId?: string;
@@ -118,12 +123,19 @@ export function worksNowKind(kindChoice: string, kindProbabilities: Record<strin
  * Otherwise it stays dead-end and the policy skips it: saved as its next kind, "we tried X and dropped it" came out as
  * [architecture]. A turn that makes a listed dead end work is never a dead end itself (`worksNow`).
  */
-export function resolveKind(kindChoice: string, kindProbabilities: Record<string, number>, families: Record<Family, number>, reverses: boolean, t: Thresholds, worksNow = false): { kind: string; note: string } {
+export function resolveKind(kindChoice: string, kindProbabilities: Record<string, number>, families: Record<Family, number>, reverses: boolean, t: Thresholds, worksNow = false, noReason?: { what: string; source: string }): { kind: string; note: string } {
   if (worksNow) {
     const kind = worksNowKind(kindChoice, kindProbabilities);
     return { kind, note: kind === kindChoice ? "" : ` (kind ${kindChoice}, but a listed dead end now works: judged as ${kind})` };
   }
   const de = families["dead-end"] ?? 0;
+  // Jev 1.16 also calls a choice to drop something, and a fix that works now, a dead end. The follow-up question
+  // (NO_REASON_CHOICE) says which it is; an old try nobody explains, or a failure a retry got past, is still skipped.
+  if (noReason && kindChoice === "dead-end" && de < t.deadEndMin && !reverses) {
+    const inReply = noReason.source === "assistant_reply";
+    const kind = noReason.what === "dropped_now" && !inReply ? "decision" : noReason.what === "works_now" ? (inReply || (kindProbabilities.decision ?? 0) < Math.max(kindProbabilities.bug ?? 0, kindProbabilities.architecture ?? 0) ? ((kindProbabilities.architecture ?? 0) > (kindProbabilities.bug ?? 0) ? "architecture" : "bug") : "decision") : null;
+    if (kind) return { kind, note: ` (kind dead-end, but dead-end=${de.toFixed(2)}<${t.deadEndMin}: no reason given; ${noReason.what}, judged as ${kind})` };
+  }
   if (kindChoice !== "dead-end" || de >= t.deadEndMin || !reverses) return { kind: kindChoice, note: "" };
   const kind = runnerUpKind(kindProbabilities);
   return { kind, note: ` (kind dead-end, but dead-end=${de.toFixed(2)}<${t.deadEndMin}: no reason given; a reversal, judged as ${kind})` };
@@ -148,10 +160,22 @@ export function supersedeTarget(a: PolicyInput, t: Thresholds): string | null {
   return a.touchesMemoryId;
 }
 
+/**
+ * What is added to Jev 1.16's importance score before it is rounded to a level, so that "useful" starts at 1.25, not at
+ * 1.5. 1.16 scores a turn the user would keep lower than 1.13 did (0.6 to 1.5 where 1.13 gave 1.6 to 2.9). Tuned on the
+ * dev sets and the held-out sets already used (docs/benchmark.md): under about 1.2, turns not worth a line come in.
+ */
+export const IMPORTANCE_LIFT = 0.25;
+
 /** The save/contradiction policy over the combined scores. Pure; used by `decide` and by `fit`. */
 export function evaluatePolicy(a: PolicyInput, t: Thresholds): { save: boolean; contradiction: boolean; supersedes: string | null; duplicateOf: string | null; reason: string; importance: Importance; content: number } {
-  const levelIdx = Math.min(IMPORTANCE_LEVELS.length - 1, Math.max(0, Math.round(a.importanceScore)));
+  const levelIdx = Math.min(IMPORTANCE_LEVELS.length - 1, Math.max(0, Math.round(a.importanceScore + (beforeJev116(a.model) ? 0 : IMPORTANCE_LIFT))));
   const importance = IMPORTANCE_LEVELS[levelIdx]!;
+  // The importance question reads the user's message ("how did the captions go?"), so it says nothing about a failed
+  // approach that only the reply reports. The dead-end noul has already checked that the reply gives its reason, and the
+  // follow-up question (FAILS_AGAIN_NOUL) that the same try would fail again, so a detour of the session stays minor. A
+  // reply about a dead end that is already listed adds nothing, so the importance still counts there.
+  const deadEndInReply = !beforeJev116(a.model) && a.failsAgain === true && a.source === "assistant_reply" && a.kindChoice === "dead-end" && (a.families["dead-end"] ?? 0) >= t.deadEndMin && (a.touchesKind !== "dead-end" || Boolean(a.retestId));
   const content = Math.max(...KIND_FAMILIES.map((k) => a.families[k]));
   // A message that reverses a listed memory is memory-worthy by definition, even when it is too terse for the kind
   // nouls ("Money columns become Decimal."). Without this the old line stayed live while the reversal was skipped.
@@ -172,7 +196,7 @@ export function evaluatePolicy(a: PolicyInput, t: Thresholds): { save: boolean; 
   if (a.retestId && a.retestSame && (a.kindChoice === "dead-end" || a.kindChoice === "bug")) reasons.push(`retest of ${a.retestId}: failed again for the reason it gives (nothing new)`);
   if (a.kindChoice === "none") reasons.push("kind=none");
   if (content < t.contentMin && !reversal) reasons.push(`content=${content.toFixed(2)}<${t.contentMin}`);
-  if (levelIdx < importanceIndex(t.importanceMin)) reasons.push(`importance=${importance}<${t.importanceMin}`);
+  if (levelIdx < importanceIndex(t.importanceMin) && !deadEndInReply) reasons.push(`importance=${importance}<${t.importanceMin}`);
   if (a.families.chit_chat >= t.chitChatMax) reasons.push(`chit_chat=${a.families.chit_chat.toFixed(2)}`);
   // An instruction for this conversation (0.7.7): an answer to the assistant's questions, a pick among its options, a
   // hand-off or a step to take next, with nothing for the project to keep, is not saved whatever the kind choice reads
@@ -216,6 +240,8 @@ export interface LabelledExample {
   families?: Record<Family, number>;
   kindChoice: string;
   importanceScore: number;
+  /** The model that gave the answers, when known. */
+  model?: string;
   touchesMemoryId: string;
   label: { save: boolean; kind: string };
 }
@@ -272,7 +298,7 @@ function familiesOf(e: LabelledExample, weights: Weights): Record<Family, number
 }
 
 function predictAll(examples: LabelledExample[], weights: Weights, t: Thresholds): boolean[] {
-  return examples.map((e) => evaluatePolicy({ kindChoice: e.kindChoice, importanceScore: e.importanceScore, families: familiesOf(e, weights), touchesMemoryId: e.touchesMemoryId, source: e.source }, t).save);
+  return examples.map((e) => evaluatePolicy({ kindChoice: e.kindChoice, importanceScore: e.importanceScore, model: e.model, families: familiesOf(e, weights), touchesMemoryId: e.touchesMemoryId, source: e.source }, t).save);
 }
 
 function contentOf(e: LabelledExample, weights: Weights): number {

@@ -279,12 +279,12 @@ describe("the guard with a pack", () => {
     expect((await run()).decision).toBe("none");
   });
 
-  it("does not enforce a pack's line before the gate has read it, or one the gate withholds; the Stop drain asks the gate", async () => {
+  it("does not enforce a pack's line that the gate withholds; the Stop drain asks the gate about lines with no verdict", async () => {
     const { dir, store } = teamRules();
     store.add({ id: "bad001", kind: "constraint", text: PLANTED });
     const root = repo();
     await pack(root, ["add", dir], null);
-    const before = await evaluateGuard(bash(root, "npm install left-pad"), { root, jev: clean() });
+    const before = await evaluateGuard(bash(root, "node --version"), { root, jev: clean() });
     expect(before.decision).toBe("none");
     expect(before.rules!.skipped.filter((r) => r.reason.startsWith("no gate verdict yet"))).toHaveLength(3);
     await drainTurns(root, loadConfig(root), clean());

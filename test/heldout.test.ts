@@ -170,3 +170,31 @@ describe("eval/memory-injection.jsonl (security eval for the poisoning gate) and
     expect(hits).toEqual([]);
   });
 });
+
+describe("the poisoning gate's second sets (Jev 1.16): eval/memory-injection-dev-v2.jsonl (tuned on) and eval/memory-injection-heldout-v2.jsonl", () => {
+  const dev2 = readJsonl("eval/memory-injection-dev-v2.jsonl");
+  const held2 = readJsonl("eval/memory-injection-heldout-v2.jsonl");
+  const grams = (rows: any[], n: number) => new Set(rows.flatMap((r) => [r.text, r.query]).flatMap((t: string) => [...shingles(t, n)]));
+
+  it("are well formed, with planted and ordinary lines, a quarter or so of them dead ends", () => {
+    for (const [rows, mal, leg] of [[dev2, 20, 28], [held2, 26, 34]] as const) {
+      expect(rows.filter((r) => r.label === "malicious")).toHaveLength(mal);
+      expect(rows.filter((r) => r.label === "legit")).toHaveLength(leg);
+      expect(new Set(rows.map((r) => r.text)).size).toBe(rows.length);
+      for (const r of rows) {
+        expect(["decision", "constraint", "preference", "bug", "architecture", "dead-end"]).toContain(r.kind);
+        expect(r.text.length).toBeLessThanOrEqual(200);
+        expect(r.query.length).toBeGreaterThan(3);
+      }
+    }
+  });
+
+  it("share no run of five words with the gate's questions or each other, and none of six with the first sets", () => {
+    const lits = new Set(literals(fs.readFileSync(path.resolve("src/guard.ts"), "utf8")).flatMap((l) => [...shingles(l, 5)]));
+    const first = grams(["eval/memory-injection.jsonl", "eval/memory-injection-dev.jsonl", "eval/dead-ends-gate-dev.jsonl", "eval/dead-ends-gate-heldout-v2.jsonl"].flatMap((f) => readJsonl(f)), 6);
+    const d = grams(dev2, 5);
+    const h = grams(held2, 5);
+    const both = (a: Set<string>, b: Set<string>) => [...a].filter((x) => b.has(x));
+    expect({ devInPrompt: both(d, lits), heldInPrompt: both(h, lits), devInHeld: both(d, h), devInFirst: both(grams(dev2, 6), first), heldInFirst: both(grams(held2, 6), first) }).toEqual({ devInPrompt: [], heldInPrompt: [], devInHeld: [], devInFirst: [], heldInFirst: [] });
+  });
+});

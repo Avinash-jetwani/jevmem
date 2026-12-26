@@ -1192,7 +1192,7 @@ export async function main(argv: string[], ioArg: CliIo = defaultIo, opts: { std
       const installs = pluginInstalls(root);
       io.out(source ? `key      TypeSafe key found (${source})\n` : `key      ${missingKeyHelp({ configure: canConfigure(installs) }).replace(/\n/g, "\n         ")}\n`);
       const model = loadConfig(root).jev.model;
-      io.out(`model    ${model}${model === "jev-latest" ? `: an alias TypeSafe moves to each new Jev release (jev-1.14.0 about a week after 2026-10-14); this jevmem's default is jev-1.13.0, the model its numbers were measured on. To stay on it, set "jev": {"model": "jev-1.13.0"} in jevmem.config.json` : ""}\n`);
+      io.out(`model    ${model}${model === "jev-latest" ? `: an alias TypeSafe moves to each new Jev release (jev-1.14.0 about a week after 2026-10-14); this jevmem's default is ${DEFAULT_CONFIG.jev.model}, the model its thresholds were tuned on. To stay on it, set "jev": {"model": "${DEFAULT_CONFIG.jev.model}"} in jevmem.config.json` : ""}\n`);
       loadEnvFallbacks(root); // the writer keys may live in .jevmem/.env or ~/.jevmem/env even when TYPESAFE_API_KEY doesn't
       const w = resolveWriter(loadConfig(root).writer);
       io.out(`writer   ${w.provider === "none" ? "jevmem (local, no LLM)" : `${w.provider} (${w.model})`}: ${w.reason}\n`);

@@ -136,7 +136,8 @@ export interface JevmemConfig {
     cache: boolean;
     /**
      * Ask the reply question after each turn (0.6.6): a small request with your message and the first 2,000 characters
-     * of Claude's reply, asking whether the reply reports a failed attempt and why; when it does, the turn is decided
+     * of Claude's reply, asking whether the reply reports a failed attempt and why and, on Jev 1.16, whether it names the cause of a
+     * problem (then asked on every turn with a reply of 80 characters or more); when it does, the turn is decided
      * with the reply (docs/how-it-works.md, PRIVACY.md). `false`: the reply is read only as 0.6.5 read it.
      */
     askAboutReply: boolean;
@@ -220,7 +221,7 @@ export interface GuardConfig {
   mode: GuardMode;
   /** Jev's "does this call break this rule?" probability at or above which the guard acts. */
   askMin: number;
-  /** In `block` mode, deny at or above this; between `askMin` and `blockMin`, ask. */
+  /** In `block` mode, deny at or above this; between `askMin` and `blockMin`, ask. 0.97 on Jev 1.16, 0.9 before (config.ts). */
   blockMin: number;
   /**
    * The hook's own time budget in milliseconds (2,000 by default, at most 2,500 under the hook entry's 3 s timeout).
@@ -298,16 +299,17 @@ export const DEFAULT_CONFIG: JevmemConfig = {
     contradictionMin: 0.7,
     staleBelow: 0.4,
     duplicateMin: 0.7,
-    alwaysMin: 0.5,
+    alwaysMin: 0.7,
     recallTopK: 5,
     recallMin: 0.05,
-    recallChoiceMin: 0.03,
+    recallChoiceMin: 0.1,
     recallRelevanceMin: 0.8,
   },
   jev: {
     // Pinned since 0.7.2: jev-latest is an alias TypeSafe moves to each new release (jev-1.14.0 from about 2026-10-21).
-    // 1.14.0 was measured worse on the attempts held-out sets and the benchmark's contradictions (results/*-2026-10-15-jev114*).
-    model: "jev-1.13.0",
+    // Moved from 1.13.0 to 1.16.0 with the thresholds retuned for it (alwaysMin, recallChoiceMin, RELEVANCE_SURE, REPLY_MIN;
+    // docs/benchmark.md): 1.16 answers closer to 0 and 1, so 1.13's cut-offs let more through.
+    model: "jev-1.16.0",
     timeoutMs: 2000,
     recallTimeoutMs: 1000,
     maxIdsPerCall: 200,
@@ -348,7 +350,7 @@ export const DEFAULT_CONFIG: JevmemConfig = {
   guard: {
     mode: "ask",
     askMin: 0.5,
-    blockMin: 0.9,
+    blockMin: 0.97,
     budgetMs: 2000,
     maxCandidates: 3,
     files: false,

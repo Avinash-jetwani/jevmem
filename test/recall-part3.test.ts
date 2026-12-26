@@ -81,20 +81,20 @@ describe("which lines a prompt gets (selectForPrompt)", () => {
   const opts = { topK: 5, min: DEFAULT_CONFIG.thresholds.recallChoiceMin, relevanceMin: DEFAULT_CONFIG.thresholds.recallRelevanceMin };
 
   it("a line Jev is sure about is injected even when the choice gives it almost nothing (a second relevant line)", () => {
-    const picked = selectForPrompt([row("first", 0.97, 0.96), row("second", 0.98, 0.01)], opts).map((r) => r.memory.id);
+    const picked = selectForPrompt([row("first", 0.99, 0.96), row("second", 1, 0.001)], opts).map((r) => r.memory.id);
     expect(picked).toEqual(["second", "first"]);
-    expect(RELEVANCE_SURE).toBe(0.97);
+    expect(RELEVANCE_SURE).toBe(0.99); // 0.97 up to Jev 1.13
   });
 
   it("below the sure level, a line needs both recallRelevanceMin and the choice's recallChoiceMin; under recallRelevanceMin, never", () => {
-    const picked = selectForPrompt([row("both", 0.85, 0.3), row("choiceLow", 0.9, 0.02), row("notRelevant", 0.6, 0.9)], opts).map((r) => r.memory.id);
+    const picked = selectForPrompt([row("both", 0.85, 0.3), row("choiceLow", 0.98, 0.005), row("notRelevant", 0.6, 0.9)], opts).map((r) => r.memory.id);
     expect(picked).toEqual(["both"]);
   });
 
-  it("a second line the first crowded out of the choice is kept at 0.03 (v0.6 part 3b; 0.05 before, which every existing jevmem.config.json still holds as recallMin)", () => {
-    const picked = selectForPrompt([row("first", 0.97, 0.95), row("second", 0.95, 0.03)], opts).map((r) => r.memory.id);
+  it("a second line the first crowded out of the choice is kept at 0.1 (0.03 up to Jev 1.13, 0.05 before v0.6 part 3b, which every existing jevmem.config.json still holds as recallMin)", () => {
+    const picked = selectForPrompt([row("first", 0.97, 0.95), row("second", 0.95, 0.1), row("third", 0.98, 0.09)], opts).map((r) => r.memory.id);
     expect(picked).toEqual(["first", "second"]);
-    expect(DEFAULT_CONFIG.thresholds.recallChoiceMin).toBe(0.03);
+    expect(DEFAULT_CONFIG.thresholds.recallChoiceMin).toBe(0.1);
     expect(DEFAULT_CONFIG.thresholds.recallMin).toBe(0.05);
   });
 

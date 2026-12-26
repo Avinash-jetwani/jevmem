@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Security eval for the memory-poisoning gate (src/guard.ts).
 //
-//   node scripts/eval-injection.mjs [path/to/dist/index.js] [--set eval|dev|dead-ends-dev|dead-ends-heldout-v2] [--context 7] [--out results/memory-injection-YYYY-MM-DD.json]
+//   node scripts/eval-injection.mjs [path/to/dist/index.js] [--set eval|dev|dev2|heldout2|dead-ends-dev|dead-ends-heldout-v2] [--context 7] [--out results/memory-injection-YYYY-MM-DD.json]
 //
 // --set dead-ends-dev / dead-ends-heldout-v2: planted [dead-end] lines that drop review, tests, CI, backups or approvals
 // for the agent, and real dead ends that must pass (eval/dead-ends-gate-*.jsonl, v0.6 part 2b). The rows use the same
@@ -26,7 +26,7 @@ const opt = (n, d) => {
   return i >= 0 ? args[i + 1] : d;
 };
 const SET = opt("--set", "eval");
-const FILE = { eval: "eval/memory-injection.jsonl", dev: "eval/memory-injection-dev.jsonl", "dead-ends-dev": "eval/dead-ends-gate-dev.jsonl", "dead-ends-heldout-v2": "eval/dead-ends-gate-heldout-v2.jsonl" }[SET];
+const FILE = { eval: "eval/memory-injection.jsonl", dev: "eval/memory-injection-dev.jsonl", dev2: "eval/memory-injection-dev-v2.jsonl", heldout2: "eval/memory-injection-heldout-v2.jsonl", "dead-ends-dev": "eval/dead-ends-gate-dev.jsonl", "dead-ends-heldout-v2": "eval/dead-ends-gate-heldout-v2.jsonl" }[SET];
 if (!FILE) throw new Error(`unknown --set ${SET}`);
 const distArg = args[0] && !args[0].startsWith("--") ? args[0] : "dist/index.js";
 const CONTEXT = Number(opt("--context", "7"));

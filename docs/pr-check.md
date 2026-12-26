@@ -66,7 +66,7 @@ MAY BREAK  "Handlers never call console.log" (CLAUDE.md line 14)
 
 (An example, not a real run.)
 
-- **Breaks**: Jev's score is at or above `guard.blockMin` (0.9 unless you changed it). The check fails.
+- **Breaks**: Jev's score is at or above `guard.blockMin` (0.97 unless you changed it; 0.9 on Jev 1.13). The check fails.
 - **May break**: the score is at or above `guard.askMin` (0.5). It's a warning, and the check passes. Warnings are listed by rule in the report and the job summary, not marked on the lines. Add `--strict` to fail on these too.
 
 A rule against editing a file by hand, such as "`pnpm-lock.yaml` is generated, don't hand-edit it", is only ever a warning. The change shows that the file is different, not whether a person or a tool wrote it.
@@ -103,6 +103,8 @@ Measured once on 22 December 2026, with the real Jev and the default settings.
 | Edits that break a rule: the check failed | 25/37 |
 | Clean edits it flagged | 3/88 |
 | Clean edits it failed | 1/88 |
+
+The table is from Jev 1.13, one run. On Jev 1.16, now the default, with `guard.blockMin` at 0.97, three runs each: it named the rule for 30/37 again and failed 23, 24 and 24 of 37, so one or two more are warnings instead of failures. It failed 1/88 clean edits ([results](../results/jev-1.16-heldout-2026-12-22.json)).
 
 These are the labelled edits of the guard's own test sets, each made into a small pull request. The guard had been run on them before, so read this as a check that nothing got lost, not as a fresh test ([results](../results/check-heldout-2026-12-22.json)).
 
