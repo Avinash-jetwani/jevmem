@@ -16,7 +16,7 @@
  * - Skipped for want of a TypeSafe key: the hooks' "no key" lines, counted apart from the rest (prompts that got no
  *   memory, finished turns not saved, tool calls not checked), with the one fix, `jevmem key`.
  * - Recalls by word match (v0.6 part 3b): the prompt's Jev call failed or ran past `jev.recallTimeoutMs`, so the prompt
- *   got the lines sharing the most words with it instead of Jev's pick (the `served` events of src/hook.ts).
+ *   got the lines sharing its rarest words instead of Jev's pick (the `served` events of src/hook.ts).
  */
 import type { JevLogEntry } from "./jev.js";
 
@@ -128,7 +128,7 @@ export function formatFailures(f: RecentFailures, head: string, indent: string):
   section("dropped turns", f.dropped, ", never evaluated");
   section("failed recalls", f.recall, ", the prompt got no project memory");
   section("guard checks that failed or timed out", f.guard, ", the call ran unchecked");
-  section("recalls by word match", f.wordMatch, ", Jev failed or ran late, so the prompt got the lines sharing the most words with it");
+  section("recalls by word match", f.wordMatch, ", Jev failed or ran late, so the prompt got the lines sharing its rarest words");
   section("writer fallbacks", f.writer, ", the line was not written as configured: the LLM writer set in jevmem.config.json did not give it as asked, or Jev's pick of its sentences failed");
   section("other hook problems", f.other, "");
   return out;

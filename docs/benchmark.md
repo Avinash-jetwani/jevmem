@@ -276,6 +276,17 @@ Part 3's held-out run left 4 of 90 prompts with nothing because the Jev call fai
 
 On held-out v2 no call ran late, so the fallback served nothing there (above). On dev, one prompt of 102 was served by word match, an unrelated one, and it got nothing (below).
 
+**Word match, stricter (2026-12-26).** Any two shared words were enough until 0.7.11, so when Jev was late a prompt often got lines that only shared common words such as "new" or the name of a feature. Now a shared word counts by how few lines hold it, "deploys" and "deployed" are one word, words like "how" and "new" are skipped, and a line needs a high enough sum and at least three quarters of the best line's. It was tuned on the five recall sets in the repository ([results](../results/word-match-used-sets-2026-12-26.json)): 117 lines nobody needed instead of 482, and 227 of 396 needed lines found instead of 214. Then it ran once (8b1cafc against 798bfc4) on two sets written by GPT and Grok. They had run before with Jev, but were not used to tune this ([results](../results/word-match-fresh-2026-12-26.json)). Both score word match as if Jev had been late on every prompt, with no Jev call:
+
+| 120 prompts written by GPT and Grok | 0.7.11's word match | Now |
+|---|---|---|
+| Lines nobody needed | 228 | 56 |
+| Needed lines found | 91 of 121 | 86 of 121 |
+| Background lines, fine but not needed | 43 | 12 |
+| Prompts that should get nothing but got a line | 8 of 24 | 4 of 24 |
+
+So it brings a quarter of the unneeded lines, at the price of 5 needed ones and most of the background lines. Jev was late on 2 to 4 of these 120 prompts a run, on one Mac.
+
 ### Part 3b: every miss, and why
 
 Each prompt that missed a wanted line was asked again in process, three times, with the hook's own questions, and each wanted line's relevance and choice were kept ([`scripts/diag-recall-misses.mjs`](../scripts/diag-recall-misses.mjs); a diagnosis of finished runs, nothing tuned on it). A miss is a **timeout** (the run's call failed or ran past its budget), a **threshold** (relevance at least `recallRelevanceMin`, 0.8, but under the sure level, 0.97, and the choice under its floor), a **relevance** (under 0.8), or, above 250 live lines, a line **not sent**.

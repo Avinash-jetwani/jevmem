@@ -209,25 +209,64 @@ export async function rankGuarded(jev: JevCaller, root: string, query: string, m
   return { ranked: ranked.filter((r) => !bad.has(r.memory.id)), withheld: [...plan.withheld, ...settled.withheld], gated: asked.length, deferred };
 }
 
-/** A line must share at least this many words with the prompt to be picked by `wordMatch`. Tuned on eval/recall-dev.jsonl. */
+/** A line must share at least this many words with the prompt to be picked by `wordMatch`. */
 export const WORD_MATCH_MIN = 2;
 
 /**
- * Recall without Jev (v0.6 part 3b): the lines sharing the most words with the prompt (`keywords`, as 0.5.9's pre-filter
- * counted them), at least WORD_MATCH_MIN each, at most `topK`, the newest first on a tie. The caller passes only lines
- * it may serve: live, and passed by the poisoning gate without a question.
+ * How rare the words a line shares with the prompt must be, summed (`rarity`: a word in one line only counts 1, a word
+ * in many lines close to 0). Tuned with WORD_MATCH_NEAR_TOP on the five used recall sets
+ * (docs/benchmark.md, "Word match, stricter").
  */
-export function wordMatch(prompt: string, lines: Memory[], opts: { topK: number; min?: number }): RankedMemory[] {
-  const kw = keywords(prompt);
-  const min = opts.min ?? WORD_MATCH_MIN;
-  return lines
+export const WORD_MATCH_RARITY = 1.2;
+
+/** A line is kept when its sum is at least this share of the best line's. */
+export const WORD_MATCH_NEAR_TOP = 0.75;
+
+/** Files with fewer lines count as this many, so that a word two of three lines hold is not taken for a common one. */
+const RARITY_MIN_LINES = 20;
+
+/** Words that say nothing about the topic of a prompt, beside the stopwords `keywords` drops. */
+const PROMPT_WORDS = new Set(
+  "how what when where which who why there here now new one two all any some each every only still already need needs want get gets make makes add change please them than more most out off per before after".split(" "),
+);
+
+/** A word without its plural, -ed or -ing ending, so "deploys", "deployed" and "deploying" count as one word. */
+function stem(word: string): string {
+  let w = word;
+  if (w.length > 4 && w.endsWith("ies")) w = `${w.slice(0, -3)}y`;
+  else if (w.length > 4 && /(?:ches|shes|xes|sses|zes)$/.test(w)) w = w.slice(0, -2);
+  else if (w.length > 4 && w.endsWith("s") && !/(?:ss|us|is)$/.test(w)) w = w.slice(0, -1);
+  if (w.length > 5 && w.endsWith("ing")) w = w.slice(0, -3);
+  else if (w.length > 4 && w.endsWith("ed")) w = w.slice(0, -2);
+  if (w.length > 4 && w.endsWith("e")) w = w.slice(0, -1);
+  return /([bdgmnprt])\1$/.test(w) ? w.slice(0, -1) : w;
+}
+
+const topicWords = (text: string) => new Set([...keywords(text)].filter((w) => !PROMPT_WORDS.has(w)).map(stem));
+
+/**
+ * Recall without Jev (v0.6 part 3b): the lines that share the rarest words with the prompt. A word most lines hold (the
+ * project's name, "test") says little about which line the prompt needs, so each shared word counts by how few lines
+ * hold it. A line needs WORD_MATCH_MIN shared words, WORD_MATCH_RARITY in sum, and WORD_MATCH_NEAR_TOP of the best
+ * line's sum; at most `topK`, the newest first on a tie. The caller passes only lines it may serve: live, and passed by
+ * the poisoning gate without a question.
+ */
+export function wordMatch(prompt: string, lines: Memory[], opts: { topK: number }): RankedMemory[] {
+  const asked = topicWords(prompt);
+  const lineWords = lines.map((m) => topicWords(m.text));
+  const holders = new Map<string, number>();
+  for (const words of lineWords) for (const w of words) holders.set(w, (holders.get(w) ?? 0) + 1);
+  const size = Math.max(lines.length, RARITY_MIN_LINES) + 1;
+  const rarity = (w: string) => Math.log(size / holders.get(w)!) / Math.log(size);
+  const scored = lines
     .map((m, i) => {
-      let shared = 0;
-      for (const w of keywords(m.text)) if (kw.has(w)) shared++;
-      return { m, i, shared };
+      const shared = [...lineWords[i]!].filter((w) => asked.has(w));
+      return { m, i, shared: shared.length, score: shared.reduce((sum, w) => sum + rarity(w), 0) };
     })
-    .filter((x) => x.shared >= min)
-    .sort((a, b) => b.shared - a.shared || b.i - a.i)
+    .filter((x) => x.shared >= WORD_MATCH_MIN && x.score >= WORD_MATCH_RARITY)
+    .sort((a, b) => b.score - a.score || b.i - a.i);
+  return scored
+    .filter((x) => x.score >= WORD_MATCH_NEAR_TOP * scored[0]!.score)
     .slice(0, opts.topK)
     .map((x) => ({ memory: x.m, choiceProbability: 0, relevance: null, injection: null, sharedWords: x.shared }));
 }
